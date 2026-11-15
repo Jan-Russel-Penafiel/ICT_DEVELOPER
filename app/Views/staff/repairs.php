@@ -2,83 +2,524 @@
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
-$equipment = $equipment ?? [];
+$offices = $offices ?? [];
 ?>
 <header class="page-heading">
     <div>
-        <h1>Hardware repair queue</h1>
-        <p class="muted">Track assessment, external service, and equipment release.</p>
+        <h1>ICT Service Requests</h1>
+        <p class="muted">Process service requests through diagnosis, assessment, and completion.</p>
     </div>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'repair-requests-table',
-    'ariaLabel' => 'Hardware repair queue filters',
-    'summary' => 'Matching repairs',
+    'ariaLabel' => 'Service requests filters',
+    'summary' => 'Matching requests',
     'count' => count($requests),
     'filters' => [
-        ['label' => 'Status', 'column' => 3, 'options' => array_merge([['value' => '', 'label' => 'All statuses']], array_map(static fn ($value) => ['value' => $value, 'label' => $value], ['assessed', 'sent', 'returned', 'released', 'rejected']))],
-        ['label' => 'Office', 'column' => 2, 'options' => array_merge([['value' => '', 'label' => 'All offices']], array_map(static fn ($item) => ['value' => $item['equipment'], 'label' => $item['equipment']], $equipment))],
+        ['label' => 'Status', 'column' => 3, 'options' => array_merge(
+            [['value' => '', 'label' => 'All statuses']], 
+            array_map(static fn ($value) => ['value' => $value, 'label' => ucfirst($value)], 
+                ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected']
+            )
+        )],
+        ['label' => 'Office', 'column' => 2, 'options' => array_merge(
+            [['value' => '', 'label' => 'All offices']], 
+            array_map(static fn ($item) => ['value' => $item['office'], 'label' => $item['office']], $offices)
+        )],
     ],
 ]) ?>
 <section class="table-workspace">
-    <?= view('components/table_toolbar', ['tableId' => 'repair-requests-table', 'title' => 'Repair requests', 'count' => count($requests), 'searchPlaceholder' => 'Search repairs']) ?>
+    <?= view('components/table_toolbar', [
+        'tableId' => 'repair-requests-table', 
+        'title' => 'Service requests', 
+        'count' => count($requests), 
+        'searchPlaceholder' => 'Search requests'
+    ]) ?>
     <div class="table-wrap">
         <table id="repair-requests-table" class="data-table">
             <thead>
                 <tr>
                     <th>Reference</th>
-                    <th>Equipment</th>
+                    <th>Client</th>
                     <th>Office</th>
                     <th>Status</th>
+                    <th>Priority</th>
+                    <th>Assigned To</th>
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody><?php foreach ($requests as $item): ?><tr>
-                        <td><?= esc($item['request_no']) ?><span class="row-detail"><a href="<?= site_url('repair-request/' . $item['request_no'] . '/print') ?>" target="_blank" rel="noopener">Print form</a></span></td>
-                        <td><?= esc($item['equipment']) ?><span class="row-detail"><?= esc($item['serial_no']) ?></span></td>
-                        <td><?= esc($item['office']) ?></td>
-                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
-                        <td>
-                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="repair-edit-<?= $item['id'] ?>">Edit</button><button type="button" class="button small outline" data-modal-open="repair-status-<?= $item['id'] ?>">Status</button>
-                                
-                                <?= view('components/assign_button', [
-                                    'requestId' => $item['id'],
-                                    'requestNo' => $item['request_no'],
-                                    'requestType' => 'repair'
-                                ]) ?>
-                                
-                                <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Archive this repair request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
-                        </td>
-                    </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="5">No hardware repair requests found.</td>
-                    </tr><?php endif ?></tbody>
+            <tbody>
+            <?php foreach ($requests as $item): 
+                $serviceTypes = [];
+                if (!empty($item['service_type_network'])) $serviceTypes[] = 'Network';
+                if (!empty($item['service_type_hardware'])) $serviceTypes[] = 'Hardware';
+                if (!empty($item['service_type_software'])) $serviceTypes[] = 'Software';
+                if (!empty($item['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
+                if (!empty($item['service_type_others'])) $serviceTypes[] = 'Others';
+            ?>
+                <tr>
+                    <td>
+                        <?= esc($item['request_no']) ?>
+                        <span class="row-detail">
+                            <?= implode(', ', $serviceTypes) ?>
+                        </span>
+                    </td>
+                    <td>
+                        <?= esc($item['client_name']) ?>
+                        <span class="row-detail"><?= esc($item['contact_number']) ?></span>
+                    </td>
+                    <td><?= esc($item['office']) ?></td>
+                    <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                    <td><?= !empty($item['is_priority']) ? '<span style="color: #dc2626; font-weight: 600;">YES</span>' : '<span class="muted">No</span>' ?></td>
+                    <td>
+                        <?php if (!empty($item['assigned_to_username'])): ?>
+                            <strong>Assigned:</strong> <?= esc($item['assigned_to_username']) ?>
+                            <br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small>
+                        <?php else: ?>
+                            <span class="muted">Unassigned</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            <button type="button" class="button small outline" data-modal-open="repair-view-<?= $item['id'] ?>">View</button>
+                            
+                            <?php if ($item['status'] === 'submitted'): ?>
+                                <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/receive') ?>" style="display: inline;">
+                                    <?= csrf_field() ?>
+                                    <button class="button small">Receive</button>
+                                </form>
+                            <?php endif; ?>
+                            
+                            <?php if (in_array($item['status'], ['received', 'diagnosed', 'assessed', 'completed'], true)): ?>
+                                <?php if (empty($item['assigned_to_username'])): ?>
+                                    <?= view('components/assign_button', [
+                                        'requestId' => $item['id'],
+                                        'requestNo' => $item['request_no'],
+                                        'requestType' => 'repair'
+                                    ]) ?>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            
+                            <?php if (!empty($item['assigned_to_username']) && in_array(strtolower($item['status']), ['received', 'diagnosed', 'assigned'], true)): ?>
+                                <button type="button" class="button small" data-modal-open="repair-diagnosis-<?= $item['id'] ?>">Diagnosis</button>
+                            <?php endif; ?>
+                            
+                            <?php if (in_array($item['status'], ['diagnosed', 'assessed'], true) && !empty($item['assigned_to_username'])): ?>
+                                <button type="button" class="button small" data-modal-open="repair-assessment-<?= $item['id'] ?>">Assessment</button>
+                            <?php endif; ?>
+                            
+                            <?php if ($item['status'] === 'assessed' && !empty($item['assigned_to_username'])): ?>
+                                <button type="button" class="button small" data-modal-open="repair-conforme-<?= $item['id'] ?>">Conforme</button>
+                            <?php endif; ?>
+                            
+                            <a href="<?= site_url('repair-request/' . $item['request_no'] . '/print') ?>" target="_blank" rel="noopener" class="button small outline">Print</a>
+                            
+                            <?php if (staff_can('admin')): ?>
+                                <button type="button" class="button small outline" data-modal-open="repair-edit-<?= $item['id'] ?>">Edit</button>
+                                <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Archive this service request? Its audit history will be retained." style="display: inline;">
+                                    <?= csrf_field() ?>
+                                    <button class="button small danger">Delete</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if ($requests === []): ?>
+                <tr class="empty-row">
+                    <td colspan="6">No service requests found.</td>
+                </tr>
+            <?php endif; ?>
+            </tbody>
         </table>
     </div>
 </section>
-<?php foreach ($requests as $item): ?><dialog id="repair-edit-<?= $item['id'] ?>" class="modal">
-        <header class="modal-header">
-            <h2>Edit repair request</h2><button type="button" class="modal-close" data-modal-close>×</button>
-        </header>
-        <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Requester<input name="requester" value="<?= esc($item['requester']) ?>" required></label><label>Contact<input name="contact" value="<?= esc($item['contact']) ?>" required></label><label>Office<input name="office" value="<?= esc($item['office']) ?>" required></label><label>Equipment<input name="equipment" value="<?= esc($item['equipment']) ?>" required></label><label>Serial number<input name="serial_no" value="<?= esc($item['serial_no'] ?? '') ?>"></label><label class="full">Issue<textarea name="issue" required><?= esc($item['issue']) ?></textarea></label>
-                <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Save changes</button></div>
-            </form>
+
+<?php foreach ($requests as $item): ?>
+<!-- View Modal -->
+<dialog id="repair-view-<?= $item['id'] ?>" class="modal modal-large">
+    <header class="modal-header">
+        <h2>Service Request Details</h2>
+        <button type="button" class="modal-close" data-modal-close>×</button>
+    </header>
+    <div class="modal-body">
+        <div class="detail-grid">
+            <div class="detail-section">
+                <h3>Request Information</h3>
+                <dl>
+                    <dt>Reference No:</dt>
+                    <dd><?= esc($item['request_no']) ?></dd>
+                    <dt>Status:</dt>
+                    <dd><span class="chip"><?= esc($item['status']) ?></span></dd>
+                    <dt>Date Submitted:</dt>
+                    <dd><?= date('F j, Y g:i A', strtotime($item['created_at'])) ?></dd>
+                    <?php if (!empty($item['is_priority'])): ?>
+                    <dt>Priority:</dt>
+                    <dd><span style="color: #dc2626; font-weight: 600;">YES</span></dd>
+                    <?php endif; ?>
+                    <?php if (!empty($item['schedule'])): ?>
+                    <dt>Preferred Schedule:</dt>
+                    <dd><?= esc($item['schedule']) ?></dd>
+                    <?php endif; ?>
+                </dl>
+            </div>
+            
+            <div class="detail-section">
+                <h3>Client Information</h3>
+                <dl>
+                    <dt>Client Name:</dt>
+                    <dd><?= esc($item['client_name']) ?></dd>
+                    <dt>Office:</dt>
+                    <dd><?= esc($item['office']) ?></dd>
+                    <dt>Contact:</dt>
+                    <dd><?= esc($item['contact_number']) ?></dd>
+                </dl>
+            </div>
+            
+            <div class="detail-section full">
+                <h3>Service Type</h3>
+                <ul class="service-type-list">
+                    <?php if (!empty($item['service_type_network'])): ?><li>Network</li><?php endif; ?>
+                    <?php if (!empty($item['service_type_hardware'])): ?><li>Hardware</li><?php endif; ?>
+                    <?php if (!empty($item['service_type_software'])): ?><li>Software</li><?php endif; ?>
+                    <?php if (!empty($item['service_type_it_assistance'])): ?><li>IT Assistance</li><?php endif; ?>
+                    <?php if (!empty($item['service_type_others'])): ?>
+                        <li>Others<?= !empty($item['service_type_others_specify']) ? ': ' . esc($item['service_type_others_specify']) : '' ?></li>
+                    <?php endif; ?>
+                </ul>
+            </div>
+            
+            <div class="detail-section full">
+                <h3>Service Description</h3>
+                <p><?= nl2br(esc($item['service_description'])) ?></p>
+            </div>
+            
+            <?php if (!empty($item['received_at'])): ?>
+            <div class="detail-section full">
+                <h3>Processing Information</h3>
+                <dl>
+                    <dt>Received By:</dt>
+                    <dd><?= esc($item['received_by_name'] ?? 'Technical Staff') ?> on <?= date('F j, Y g:i A', strtotime($item['received_at'])) ?></dd>
+                </dl>
+            </div>
+            <?php endif; ?>
+            
+            <?php if (isset($item['can_be_repaired'])): ?>
+            <div class="detail-section full">
+                <h3>Diagnosis</h3>
+                <dl>
+                    <dt>Can be repaired/installed:</dt>
+                    <dd><strong><?= $item['can_be_repaired'] ? 'YES' : 'NO' ?></strong></dd>
+                    <?php if (!$item['can_be_repaired']): ?>
+                        <?php if (!empty($item['diagnosis_parts_replacement'])): ?>
+                        <dt></dt>
+                        <dd>☑ Parts needs replacement</dd>
+                        <?php endif; ?>
+                        <?php if (!empty($item['diagnosis_cost_exceeds_30_percent'])): ?>
+                        <dt></dt>
+                        <dd>☑ Repair cost exceeds 30% of acquisition cost</dd>
+                        <?php endif; ?>
+                        <?php if (!empty($item['diagnosis_incompatible_software'])): ?>
+                        <dt></dt>
+                        <dd>☑ Incompatible Software Requirement</dd>
+                        <?php endif; ?>
+                        <?php if (!empty($item['acquisition_cost'])): ?>
+                        <dt>Acquisition Cost:</dt>
+                        <dd>₱<?= number_format($item['acquisition_cost'], 2) ?></dd>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </dl>
+            </div>
+            <?php endif; ?>
+            
+            <?php if (!empty($item['assessment'])): ?>
+            <div class="detail-section full">
+                <h3>Assessment</h3>
+                <p><?= nl2br(esc($item['assessment'])) ?></p>
+                <dl>
+                    <?php if (!empty($item['assessment_date'])): ?>
+                    <dt>Date:</dt>
+                    <dd><?= date('F j, Y', strtotime($item['assessment_date'])) ?></dd>
+                    <?php endif; ?>
+                    <?php if (!empty($item['assessed_by_name'])): ?>
+                    <dt>Assessed By:</dt>
+                    <dd><?= esc($item['assessed_by_name']) ?></dd>
+                    <?php endif; ?>
+                </dl>
+            </div>
+            <?php endif; ?>
+            
+            <?php if (!empty($item['conforme_client_name'])): ?>
+            <div class="detail-section full">
+                <h3>Client Acknowledgment (Conforme)</h3>
+                <dl>
+                    <dt>Client Name:</dt>
+                    <dd><?= esc($item['conforme_client_name']) ?></dd>
+                    <dt>Date:</dt>
+                    <dd><?= date('F j, Y g:i A', strtotime($item['conforme_date'])) ?></dd>
+                </dl>
+            </div>
+            <?php endif; ?>
         </div>
-    </dialog>
-    <dialog id="repair-status-<?= $item['id'] ?>" class="modal">
-        <header class="modal-header">
-            <h2>Update repair status</h2><button type="button" class="modal-close" data-modal-close>×</button>
-        </header>
-        <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status">
-                        <option>assessed</option>
-                        <option>sent</option>
-                        <option>returned</option>
-                        <option>released</option>
-                        <option>rejected</option>
-                    </select></label><label>Service destination<input name="sent_to"></label><label>Released to<input name="released_to"></label>
-                <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update status</button></div>
-            </form>
+        <div class="modal-footer">
+            <button type="button" class="button secondary" data-modal-close>Close</button>
         </div>
-    </dialog><?php endforeach ?>
+    </div>
+</dialog>
+
+<!-- Diagnosis Modal -->
+<dialog id="repair-diagnosis-<?= $item['id'] ?>" class="modal">
+    <header class="modal-header">
+        <h2>Diagnosis — <?= esc($item['request_no']) ?></h2>
+        <button type="button" class="modal-close" data-modal-close>×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/diagnosis') ?>">
+            <?= csrf_field() ?>
+            
+            <label class="full">Can be repaired/installed?
+                <select name="can_be_repaired" required>
+                    <option value="">-- Select --</option>
+                    <option value="1" <?= isset($item['can_be_repaired']) && $item['can_be_repaired'] == 1 ? 'selected' : '' ?>>YES</option>
+                    <option value="0" <?= isset($item['can_be_repaired']) && $item['can_be_repaired'] == 0 ? 'selected' : '' ?>>NO</option>
+                </select>
+            </label>
+            
+            <div class="full">
+                <label style="display: block; margin-bottom: 0.5rem;">If NO, select applicable reasons:</label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="diagnosis_parts_replacement" value="1" <?= !empty($item['diagnosis_parts_replacement']) ? 'checked' : '' ?>>
+                    Parts needs replacement
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="diagnosis_cost_exceeds_30_percent" value="1" <?= !empty($item['diagnosis_cost_exceeds_30_percent']) ? 'checked' : '' ?>>
+                    Repair cost exceeds 30% of acquisition cost
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="diagnosis_incompatible_software" value="1" <?= !empty($item['diagnosis_incompatible_software']) ? 'checked' : '' ?>>
+                    Incompatible Software Requirement
+                </label>
+            </div>
+            
+            <label class="full">Acquisition Cost (Optional)
+                <input type="number" name="acquisition_cost" step="0.01" value="<?= esc($item['acquisition_cost'] ?? '') ?>" placeholder="0.00">
+            </label>
+            
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Save Diagnosis</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Assessment Modal -->
+<dialog id="repair-assessment-<?= $item['id'] ?>" class="modal">
+    <header class="modal-header">
+        <h2>Assessment — <?= esc($item['request_no']) ?></h2>
+        <button type="button" class="modal-close" data-modal-close>×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/assessment') ?>">
+            <?= csrf_field() ?>
+            
+            <label class="full">Assessment
+                <textarea name="assessment" rows="6" required><?= esc($item['assessment'] ?? '') ?></textarea>
+            </label>
+            
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Save Assessment</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Conforme Modal -->
+<dialog id="repair-conforme-<?= $item['id'] ?>" class="modal">
+    <header class="modal-header">
+        <h2>Client Acknowledgment — <?= esc($item['request_no']) ?></h2>
+        <button type="button" class="modal-close" data-modal-close>×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/conforme') ?>">
+            <?= csrf_field() ?>
+            
+            <label class="full">Client Name & Signature
+                <input name="conforme_client_name" value="<?= esc($item['conforme_client_name'] ?? $item['client_name']) ?>" required>
+            </label>
+            
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Complete Request</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<?php if (staff_can('admin')): ?>
+<!-- Edit Modal -->
+<dialog id="repair-edit-<?= $item['id'] ?>" class="modal">
+    <header class="modal-header">
+        <h2>Edit service request</h2>
+        <button type="button" class="modal-close" data-modal-close>×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/edit') ?>">
+            <?= csrf_field() ?>
+            
+            <label>Office
+                <input name="office" value="<?= esc($item['office']) ?>" required>
+            </label>
+            <label>Client Name
+                <input name="client_name" value="<?= esc($item['client_name']) ?>" required>
+            </label>
+            <label>Contact Number
+                <input name="contact_number" value="<?= esc($item['contact_number']) ?>" required>
+            </label>
+            
+            <div class="full">
+                <label>Service Types</label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_network" value="1" <?= !empty($item['service_type_network']) ? 'checked' : '' ?>>
+                    Network
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_hardware" value="1" <?= !empty($item['service_type_hardware']) ? 'checked' : '' ?>>
+                    Hardware
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_software" value="1" <?= !empty($item['service_type_software']) ? 'checked' : '' ?>>
+                    Software
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_it_assistance" value="1" <?= !empty($item['service_type_it_assistance']) ? 'checked' : '' ?>>
+                    IT Assistance
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_others" value="1" <?= !empty($item['service_type_others']) ? 'checked' : '' ?>>
+                    Others
+                </label>
+                <input type="text" name="service_type_others_specify" value="<?= esc($item['service_type_others_specify'] ?? '') ?>" placeholder="Specify if Others">
+            </div>
+            
+            <label class="full">Service Description
+                <textarea name="service_description" rows="4" required><?= esc($item['service_description']) ?></textarea>
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="is_priority" value="1" <?= !empty($item['is_priority']) ? 'checked' : '' ?>>
+                Priority
+            </label>
+            
+            <label class="full">Schedule
+                <input name="schedule" value="<?= esc($item['schedule'] ?? '') ?>">
+            </label>
+            
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Save changes</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<?php endif; ?>
+
+<?php endforeach; ?>
+
+<style>
+.detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+.detail-section {
+    background: #f8fafc;
+    padding: 1rem;
+    border-radius: 0.5rem;
+}
+
+.detail-section.full {
+    grid-column: 1 / -1;
+}
+
+.detail-section h3 {
+    margin: 0 0 1rem 0;
+    font-size: 1rem;
+    color: #047857;
+    border-bottom: 2px solid #047857;
+    padding-bottom: 0.5rem;
+}
+
+.detail-section dl {
+    margin: 0;
+}
+
+.detail-section dt {
+    font-weight: 600;
+    margin-top: 0.75rem;
+}
+
+.detail-section dt:first-child {
+    margin-top: 0;
+}
+
+.detail-section dd {
+    margin: 0.25rem 0 0 0;
+}
+
+.service-type-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.service-type-list li {
+    background: #047857;
+    color: white;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+.modal-large {
+    max-width: 900px;
+}
+
+.status-message {
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    margin-top: 1rem;
+    font-weight: 500;
+}
+
+.status-message.success {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #10b981;
+}
+
+.status-message.error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #ef4444;
+}
+</style>
+
 <?= $this->endSection() ?>

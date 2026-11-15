@@ -108,8 +108,8 @@ $availableUsers = $availableUsers ?? [];
     <div class="modal-body">
         <form id="create-staff-account-form" class="grid">
             <label class="full">Username *
-                <input type="text" id="create-username" name="username" required minlength="3" maxlength="30" placeholder="e.g., jsmith">
-                <small class="muted">Minimum 3 characters, letters, numbers, and underscores only</small>
+                <input type="text" id="create-username" name="username" required minlength="3" maxlength="50" placeholder="e.g., john.smith, jsmith">
+                <small class="muted">Minimum 3 characters, maximum 50 characters</small>
                 <small class="error" id="username-error" style="display:none;"></small>
             </label>
             
@@ -127,6 +127,17 @@ $availableUsers = $availableUsers ?? [];
             <label class="full">Confirm Password *
                 <input type="password" id="create-password-confirm" name="password_confirm" required minlength="8" placeholder="Re-enter password">
                 <small class="error" id="password-confirm-error" style="display:none;"></small>
+            </label>
+            
+            <label class="full">Role *
+                <select id="create-role" name="role" required>
+                    <option value="">Select role...</option>
+                    <option value="ict">ICT Staff - ID production, accounts, resets and repairs</option>
+                    <option value="registrar">Registrar - Campus ID release work</option>
+                    <option value="cashier">Cashier - Campus replacement payments</option>
+                </select>
+                <small class="muted">Determines access permissions for the staff member</small>
+                <small class="error" id="role-error" style="display:none;"></small>
             </label>
             
             <?php if ($viewType === 'all'): ?>
@@ -243,7 +254,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             fetch('<?= base_url('staff/my-staff/create-account') ?>', {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify(data)
             })
             .then(res => res.json())
@@ -281,7 +294,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             fetch('<?= base_url('staff/my-staff/add') ?>', {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify(data)
             })
             .then(res => res.json())
@@ -367,7 +382,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             fetch(`<?= base_url('staff/my-staff/') ?>${userId}/remove`, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'}
+                headers: {
+                    'Content-Type': 'application/json'
+                }
             })
             .then(res => res.json())
             .then(result => {

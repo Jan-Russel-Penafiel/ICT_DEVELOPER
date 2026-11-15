@@ -78,7 +78,7 @@ if (!$canAssign) {
 
     // Load staff members
     function loadStaff() {
-        return fetch('<?= base_url('staff/tasks/staff/available') ?>')
+        return fetch('<?= base_url('staff/task-assignment/staff/available') ?>')
             .then(res => res.json())
             .then(data => {
                 if (data.success && data.staff) {
@@ -138,12 +138,16 @@ if (!$canAssign) {
             const formData = new FormData(this);
             const data = Object.fromEntries(formData);
 
-            // Remove request_type as it's not needed for the API
-            delete data.request_type;
+            // Keep request_type for the API
+            // data already has request_type from the hidden field
 
-            fetch('<?= base_url('staff/tasks/assign') ?>', {
+            fetch('<?= base_url('staff/task-assignment/assign') ?>', {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    '<?= csrf_header() ?>': '<?= csrf_hash() ?>'
+                },
                 body: JSON.stringify(data)
             })
             .then(res => res.json())

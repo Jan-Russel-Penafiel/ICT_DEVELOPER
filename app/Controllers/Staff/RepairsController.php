@@ -12,22 +12,118 @@ final class RepairsController extends BaseController
 {
     public function __construct(private readonly RepairRequestService $repairs = new RepairRequestService()) {}
 
-    public function index(): string { return view('staff/repairs', $this->repairs->indexData()); }
+    public function index(): string 
+    { 
+        return view('staff/repairs', $this->repairs->indexData()); 
+    }
 
     public function update(int $id)
     {
         $data = $this->request->getPost();
-        $rules = ['requester'=>'required|max_length[160]','contact'=>'required|max_length[160]','office'=>'required|max_length[160]','equipment'=>'required|max_length[160]','serial_no'=>'permit_empty|max_length[100]','issue'=>'required|max_length[2000]'];
-        if (! $this->validateData($data, $rules)) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'repair-edit-' . $id);
+        $rules = [
+            'office' => 'required|max_length[160]',
+            'client_name' => 'required|max_length[160]',
+            'contact_number' => 'required|max_length[30]',
+            'service_description' => 'required|max_length[2000]'
+        ];
+        
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('errors', $this->validator->getErrors())
+                ->with('open_modal', 'repair-edit-' . $id);
+        }
+        
         $this->repairs->update($id, $data);
-        return redirect()->to('staff/repairs')->with('success', 'Repair request details updated.');
+        return redirect()->to('staff/repairs')->with('success', 'Service request details updated.');
     }
 
-    public function delete(int $id) { $this->repairs->archive($id); return redirect()->to('staff/repairs')->with('success', 'Repair request archived.'); }
+    public function delete(int $id) 
+    { 
+        $this->repairs->archive($id); 
+        return redirect()->to('staff/repairs')->with('success', 'Service request archived.'); 
+    }
 
-    public function changeStatus(int $id)
+    public function receive(int $id)
     {
-        try { $this->repairs->transition($id, (string) $this->request->getPost('status'), $this->request->getPost()); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
-        return redirect()->back()->with('success', 'Repair request updated.');
+        try {
+            $staffId = auth()->id();
+            $this->repairs->receiveRequest($id, $staffId);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+        return redirect()->back()->with('success', 'Request marked as received.');
+    }
+
+    public function diagnosis(int $id)
+    {
+        $data = $this->request->getPost();
+        
+        try {
+            $staffId = auth()->id();
+            $this->repairs->saveDiagnosis($id, $data, $staffId);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+        
+        return redirect()->back()->with('success', 'Diagnosis saved successfully.');
+    }
+
+    public function assessment(int $id)
+    {
+        $data = $this->request->getPost();
+        $rules = ['assessment' => 'required|max_length[2000]'];
+        
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+        
+        try {
+            $staffId = auth()->id();
+            $this->repairs->saveAssessment($id, $data, $staffId);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+        
+        return redirect()->back()->with('success', 'Assessment saved successfully.');
+    }
+
+    public function conforme(int $id)
+    {
+        $data = $this->request->getPost();
+        $rules = ['conforme_client_name' => 'required|max_length[160]'];
+        
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+        
+        try {
+            $this->repairs->saveConforme($id, $data);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+        
+        return redirect()->back()->with('success', 'Service request completed.');
+    }
+
+    public function reject(int $id)
+    {
+        $reason = $this->request->getPost('reason');
+        
+        if (empty($reason)) {
+            return redirect()->back()->with('error', 'Rejection reason is required.');
+        }
+        
+        try {
+            $this->repairs->rejectRequest($id, $reason);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+        
+        return redirect()->back()->with('success', 'Request rejected.');
     }
 }

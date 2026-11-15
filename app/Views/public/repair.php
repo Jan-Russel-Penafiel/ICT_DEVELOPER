@@ -2,31 +2,129 @@
 
 <?= $this->section('content') ?>
 <section class="panel public-form-page repair-form-page">
-    <h1>Hardware repair request</h1>
-    <p class="muted">Provide the equipment details and ICT will issue a tracking reference.</p>
+    <h1>ICT Service Request Form</h1>
+    <p class="muted">Complete the form below to request ICT services. You will receive a tracking reference number.</p>
     <form method="post" class="grid inline-request-form">
         <?= csrf_field() ?>
-        <label>Requester
-            <input name="requester" value="<?= esc(old('requester')) ?>" autocomplete="name" required>
+        
+        <fieldset class="full">
+            <legend>Client Information</legend>
+            <div class="grid">
+                <label>Office / Unit
+                    <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
+                </label>
+                <label>Client Name
+                    <input name="client_name" value="<?= esc(old('client_name')) ?>" autocomplete="name" required>
+                </label>
+                <label>Contact Number
+                    <input name="contact_number" value="<?= esc(old('contact_number')) ?>" autocomplete="tel" required>
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset class="full">
+            <legend>Type of Service</legend>
+            <div class="checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_network" value="1" <?= old('service_type_network') ? 'checked' : '' ?>>
+                    Network
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_hardware" value="1" <?= old('service_type_hardware') ? 'checked' : '' ?>>
+                    Hardware
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_software" value="1" <?= old('service_type_software') ? 'checked' : '' ?>>
+                    Software
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_it_assistance" value="1" <?= old('service_type_it_assistance') ? 'checked' : '' ?>>
+                    IT Assistance
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="service_type_others" value="1" <?= old('service_type_others') ? 'checked' : '' ?> id="service-type-others">
+                    Others (specify)
+                </label>
+                <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>" 
+                       placeholder="Please specify" id="others-specify-input">
+            </div>
+        </fieldset>
+
+        <label class="full">Description of Service Requirements
+            <textarea name="service_description" rows="5" required><?= esc(old('service_description')) ?></textarea>
         </label>
-        <label>Contact
-            <input name="contact" value="<?= esc(old('contact')) ?>" autocomplete="tel" required>
-        </label>
-        <label>Office / unit
-            <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
-        </label>
-        <label>Equipment
-            <input name="equipment" value="<?= esc(old('equipment')) ?>" required>
-        </label>
-        <label class="full">Serial number <span class="field-optional">Optional</span>
-            <input name="serial_no" value="<?= esc(old('serial_no')) ?>">
-        </label>
-        <label class="full">Issue
-            <textarea name="issue" rows="5" required><?= esc(old('issue')) ?></textarea>
-        </label>
+
+        <fieldset class="full">
+            <legend>Priority and Schedule</legend>
+            <div class="grid">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="is_priority" value="1" <?= old('is_priority') ? 'checked' : '' ?>>
+                    Mark as PRIORITY
+                </label>
+                <label>Preferred Schedule <span class="field-optional">Optional</span>
+                    <input name="schedule" value="<?= esc(old('schedule')) ?>" placeholder="e.g., Monday morning, December 15">
+                </label>
+            </div>
+        </fieldset>
+
         <div class="full form-actions">
-            <button class="button" type="submit">Submit request</button>
+            <button class="button" type="submit">Submit Request</button>
         </div>
     </form>
 </section>
+
+<style>
+.checkbox-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+#others-specify-input {
+    margin-top: 0.5rem;
+    margin-left: 1.5rem;
+}
+
+fieldset {
+    border: 1px solid #e2e8f0;
+    padding: 1.5rem;
+    border-radius: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+fieldset legend {
+    font-weight: 600;
+    color: #047857;
+    padding: 0 0.5rem;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const othersCheckbox = document.getElementById('service-type-others');
+    const othersInput = document.getElementById('others-specify-input');
+    
+    function toggleOthersInput() {
+        othersInput.disabled = !othersCheckbox.checked;
+        if (!othersCheckbox.checked) {
+            othersInput.value = '';
+        }
+    }
+    
+    toggleOthersInput();
+    othersCheckbox.addEventListener('change', toggleOthersInput);
+});
+</script>
+
 <?= $this->endSection() ?>

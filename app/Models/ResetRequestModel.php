@@ -12,7 +12,11 @@ final class ResetRequestModel extends BaseIctModel
 
     public function newestFirst(): array
     {
-        return $this->orderBy('created_at', 'DESC')->findAll();
+        return $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at')
+            ->join('task_assignments ta', 'ta.request_id = reset_requests.id AND ta.request_type = "reset" AND ta.deleted_at IS NULL', 'left')
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
+            ->orderBy('reset_requests.created_at', 'DESC')
+            ->findAll();
     }
 
     public function findForTracking(string $reference): ?array

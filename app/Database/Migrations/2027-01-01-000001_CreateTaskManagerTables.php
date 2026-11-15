@@ -206,52 +206,6 @@ class CreateTaskManagerTables extends Migration
         $this->forge->addForeignKey('request_id', 'repair_requests', 'id', 'CASCADE', 'CASCADE');
         $this->forge->createTable('assignment_history', true);
 
-        // Create task_notes table for general notes
-        $this->forge->addField([
-            'id' => [
-                'type' => 'BIGINT',
-                'constraint' => 20,
-                'unsigned' => true,
-                'auto_increment' => true,
-            ],
-            'request_id' => [
-                'type' => 'INT',
-                'constraint' => 11,
-                'unsigned' => true,
-            ],
-            'author_user_id' => [
-                'type' => 'INT',
-                'constraint' => 11,
-                'unsigned' => true,
-            ],
-            'note_type' => [
-                'type' => 'ENUM',
-                'constraint' => ['assignment', 'status_update', 'general'],
-                'default' => 'general',
-            ],
-            'note' => [
-                'type' => 'TEXT',
-            ],
-            'is_edited' => [
-                'type' => 'TINYINT',
-                'constraint' => 1,
-                'default' => 0,
-            ],
-            'created_at' => [
-                'type' => 'DATETIME',
-                'null' => true,
-            ],
-            'updated_at' => [
-                'type' => 'DATETIME',
-                'null' => true,
-            ],
-        ]);
-        $this->forge->addKey('id', true);
-        $this->forge->addKey(['request_id', 'created_at']);
-        $this->forge->addForeignKey('request_id', 'repair_requests', 'id', 'CASCADE', 'CASCADE');
-        $this->forge->addForeignKey('author_user_id', 'users', 'id', 'CASCADE', 'CASCADE');
-        $this->forge->createTable('task_notes', true);
-
         // Add indexes for performance
         $this->db->query('CREATE INDEX idx_repair_requests_status_created ON repair_requests (status, created_at)');
         $this->db->query('CREATE INDEX idx_repair_requests_equipment ON repair_requests (equipment)');
@@ -261,7 +215,6 @@ class CreateTaskManagerTables extends Migration
     public function down(): void
     {
         // Drop tables in reverse order
-        $this->forge->dropTable('task_notes', true);
         $this->forge->dropTable('assignment_history', true);
         $this->forge->dropTable('notifications', true);
         $this->forge->dropTable('task_assignments', true);

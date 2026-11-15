@@ -15,7 +15,7 @@ $activeRequest = $activeRequest ?? '';
 <?php
 $requestChoices = [
     'id' => 'Campus ID registration',
-    'repair' => 'Hardware repair request',
+    'repair' => 'ICT Service Request',
     'reset' => 'Password reset request',
     'replacement' => 'Lost-ID replacement request',
     'track' => 'Request tracking',
@@ -63,34 +63,88 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
         </div>
 
         <div class="send-request-panel" data-request-panel="repair" <?= $selectedRequest === 'repair' ? '' : 'hidden' ?>>
-            <h2>Hardware repair request</h2>
-            <p class="muted">Provide the equipment details and ICT will issue a tracking reference.</p>
+            <h2>ICT Service Request</h2>
+            <p class="muted">Request ICT services for network, hardware, software, or IT assistance needs.</p>
             <form method="post" action="<?= site_url('repair-request') ?>" class="grid inline-request-form">
                 <?= csrf_field() ?>
                 <input type="hidden" name="form_type" value="repair">
-                <label>Requester
-                    <input name="requester" value="<?= esc(old('requester')) ?>" autocomplete="name" required>
-                </label>
-                <label>Contact
-                    <input name="contact" value="<?= esc(old('contact')) ?>" autocomplete="tel" required>
-                </label>
-                <label>Office / unit
+                
+                <label>Office / Unit
                     <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
                 </label>
-                <label>Equipment
-                    <input name="equipment" value="<?= esc(old('equipment')) ?>" required>
+                <label>Client Name
+                    <input name="client_name" value="<?= esc(old('client_name')) ?>" autocomplete="name" required>
                 </label>
-                <label class="full">Serial number <span class="field-optional">Optional</span>
-                    <input name="serial_no" value="<?= esc(old('serial_no')) ?>">
+                <label>Contact Number
+                    <input name="contact_number" value="<?= esc(old('contact_number')) ?>" autocomplete="tel" required>
                 </label>
-                <label class="full">Issue
-                    <textarea name="issue" rows="5" required><?= esc(old('issue')) ?></textarea>
+                
+                <fieldset class="full" style="border: 1px solid #e2e8f0; padding: 1rem; border-radius: 0.5rem; margin: 0.5rem 0;">
+                    <legend style="font-weight: 600; color: #047857; padding: 0 0.5rem; font-size: 13px;">Type of Service</legend>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                            <input type="checkbox" name="service_type_network" value="1" <?= old('service_type_network') ? 'checked' : '' ?> style="width: auto; margin: 0;">
+                            Network
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                            <input type="checkbox" name="service_type_hardware" value="1" <?= old('service_type_hardware') ? 'checked' : '' ?> style="width: auto; margin: 0;">
+                            Hardware
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                            <input type="checkbox" name="service_type_software" value="1" <?= old('service_type_software') ? 'checked' : '' ?> style="width: auto; margin: 0;">
+                            Software
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                            <input type="checkbox" name="service_type_it_assistance" value="1" <?= old('service_type_it_assistance') ? 'checked' : '' ?> style="width: auto; margin: 0;">
+                            IT Assistance
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                            <input type="checkbox" name="service_type_others" value="1" <?= old('service_type_others') ? 'checked' : '' ?> id="inline-service-type-others" style="width: auto; margin: 0;">
+                            Others (specify)
+                        </label>
+                        <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>" 
+                               placeholder="Please specify" id="inline-others-specify-input" style="margin-left: 1.5rem;">
+                    </div>
+                </fieldset>
+
+                <label class="full">Description of Service Requirements
+                    <textarea name="service_description" rows="5" required><?= esc(old('service_description')) ?></textarea>
                 </label>
+                
+                <div class="full" style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                        <input type="checkbox" name="is_priority" value="1" <?= old('is_priority') ? 'checked' : '' ?> style="width: auto; margin: 0;">
+                        Mark as PRIORITY
+                    </label>
+                    <label style="margin: 0;">Preferred Schedule <span class="field-optional">Optional</span>
+                        <input name="schedule" value="<?= esc(old('schedule')) ?>" placeholder="e.g., Monday morning">
+                    </label>
+                </div>
+                
                 <div class="full form-actions">
                     <button class="button" type="submit">Submit request</button>
                 </div>
             </form>
         </div>
+
+        <script>
+        (function() {
+            const othersCheckbox = document.getElementById('inline-service-type-others');
+            const othersInput = document.getElementById('inline-others-specify-input');
+            
+            if (othersCheckbox && othersInput) {
+                function toggleOthersInput() {
+                    othersInput.disabled = !othersCheckbox.checked;
+                    if (!othersCheckbox.checked) {
+                        othersInput.value = '';
+                    }
+                }
+                
+                toggleOthersInput();
+                othersCheckbox.addEventListener('change', toggleOthersInput);
+            }
+        })();
+        </script>
 
         <div class="send-request-panel" data-request-panel="reset" <?= $selectedRequest === 'reset' ? '' : 'hidden' ?>>
             <h2>Password reset request</h2>

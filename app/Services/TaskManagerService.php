@@ -9,7 +9,6 @@ use App\Models\NotificationModel;
 use App\Models\AssignmentHistoryModel;
 use App\Models\RepairRequestModel;
 use App\Models\StaffProfileModel;
-use App\Models\TaskNoteModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
@@ -23,7 +22,6 @@ final class TaskManagerService
     private AssignmentHistoryModel $historyModel;
     private RepairRequestModel $requestModel;
     private StaffProfileModel $profileModel;
-    private TaskNoteModel $noteModel;
 
     public function __construct()
     {
@@ -32,7 +30,6 @@ final class TaskManagerService
         $this->historyModel = new AssignmentHistoryModel();
         $this->requestModel = new RepairRequestModel();
         $this->profileModel = new StaffProfileModel();
-        $this->noteModel = new TaskNoteModel();
     }
 
     /**
@@ -43,14 +40,22 @@ final class TaskManagerService
         int $requestId,
         int $assignedToUserId,
         int $assignedByUserId,
-        ?string $notes = null
+        ?string $notes = null,
+        string $requestType = 'repair_request'
     ): array {
         $db = \Config\Database::connect();
-        $db->transStart();
-
+        
         try {
-            // Get request details
-            $request = $this->requestModel->find($requestId);
+            $db->transBegin();
+            
+            // Get request details based on type
+            if ($requestType === 'id_request') {
+                $idModel = new \App\Models\IdRequestModel();
+                $request = $idModel->find($requestId);
+            } else {
+                $request = $this->requestModel->find($requestId);
+            }
+            
             if ($request === null) {
                 throw new \RuntimeException('Request not found');
             }
@@ -58,6 +63,7 @@ final class TaskManagerService
             // Create assignment
             $assignmentData = [
                 'request_id' => $requestId,
+                'request_type' => $requestType,
                 'assigned_to_user_id' => $assignedToUserId,
                 'assigned_by_user_id' => $assignedByUserId,
                 'assignment_notes' => $notes,
@@ -67,26 +73,42 @@ final class TaskManagerService
             $assignmentId = $this->assignmentModel->insert($assignmentData);
 
             if ($assignmentId === false) {
-                throw new \RuntimeException('Failed to create assignment');
+                throw new \RuntimeException('Failed to create assignment: ' . implode(', ', $this->assignmentModel->errors()));
             }
 
-            // Update request status
-            $updated = $this->requestModel->update($requestId, ['status' => 'assigned']);
+            // Update request status only for repair requests
+            // Set to 'received' so staff can immediately start diagnosis
+            if ($requestType === 'repair_request') {
+                $updated = $this->requestModel->update($requestId, [
+                    'status' => 'received',
+                    'received_by_staff_id' => $assignedToUserId,
+                    'received_at' => date('Y-m-d H:i:s')
+                ]);
 
-            if (! $updated) {
-                throw new \RuntimeException('Failed to update request status');
+                if (! $updated) {
+                    throw new \RuntimeException('Failed to update request status: ' . implode(', ', $this->requestModel->errors()));
+                }
             }
 
             // Record in assignment history
             $this->historyModel->recordAssignment($requestId, $assignedByUserId, $assignedToUserId, $notes);
 
             // Create notification for assigned staff
-            $notificationData = [
-                'request_no' => $request['request_no'],
-                'requester' => $request['requester'],
-                'equipment' => $request['equipment'],
-                'assignment_notes' => $notes ?? 'No notes provided',
-            ];
+            if ($requestType === 'id_request') {
+                $notificationData = [
+                    'request_no' => $request['reference_no'],
+                    'student_name' => ($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? ''),
+                    'campus' => $request['campus'] ?? '',
+                    'assignment_notes' => $notes ?? 'No notes provided',
+                ];
+            } else {
+                $notificationData = [
+                    'request_no' => $request['request_no'],
+                    'client_name' => $request['client_name'],
+                    'office' => $request['office'],
+                    'assignment_notes' => $notes ?? 'No notes provided',
+                ];
+            }
 
             $this->notificationModel->createAssignmentNotification(
                 $assignedToUserId,
@@ -94,11 +116,7 @@ final class TaskManagerService
                 $notificationData
             );
 
-            $db->transComplete();
-
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException('Transaction failed');
-            }
+            $db->transCommit();
 
             return [
                 'success' => true,
@@ -122,14 +140,16 @@ final class TaskManagerService
         int $requestId,
         int $newStaffUserId,
         int $reassignedByUserId,
-        ?string $notes = null
+        ?string $notes = null,
+        string $requestType = 'repair_request'
     ): array {
         $db = \Config\Database::connect();
-        $db->transStart();
-
+        
         try {
+            $db->transBegin();
+            
             // Get current assignment
-            $currentAssignment = $this->assignmentModel->getCurrentAssignment($requestId);
+            $currentAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType);
 
             if ($currentAssignment === null) {
                 throw new \RuntimeException('No current assignment found');
@@ -143,6 +163,7 @@ final class TaskManagerService
             // Create new assignment
             $assignmentData = [
                 'request_id' => $requestId,
+                'request_type' => $requestType,
                 'assigned_to_user_id' => $newStaffUserId,
                 'assigned_by_user_id' => $reassignedByUserId,
                 'assignment_notes' => $notes,
@@ -152,7 +173,7 @@ final class TaskManagerService
             $assignmentId = $this->assignmentModel->insert($assignmentData);
 
             if ($assignmentId === false) {
-                throw new \RuntimeException('Failed to create new assignment');
+                throw new \RuntimeException('Failed to create new assignment: ' . implode(', ', $this->assignmentModel->errors()));
             }
 
             // Record reassignment in history
@@ -176,8 +197,8 @@ final class TaskManagerService
             // Create notification for new staff
             $notificationData = [
                 'request_no' => $request['request_no'],
-                'requester' => $request['requester'],
-                'equipment' => $request['equipment'],
+                'client_name' => $request['client_name'],
+                'office' => $request['office'],
                 'assignment_notes' => $notes ?? 'Task reassigned to you',
             ];
 
@@ -187,11 +208,7 @@ final class TaskManagerService
                 $notificationData
             );
 
-            $db->transComplete();
-
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException('Transaction failed');
-            }
+            $db->transCommit();
 
             return [
                 'success' => true,
@@ -242,14 +259,15 @@ final class TaskManagerService
         }
 
         $db = \Config\Database::connect();
-        $db->transStart();
-
+        
         try {
+            $db->transBegin();
+            
             // Update request status
             $updated = $this->requestModel->update($requestId, ['status' => $newStatus]);
 
             if (! $updated) {
-                throw new \RuntimeException('Failed to update request status');
+                throw new \RuntimeException('Failed to update request status: ' . implode(', ', $this->requestModel->errors()));
             }
 
             // Record in history
@@ -281,11 +299,7 @@ final class TaskManagerService
                 );
             }
 
-            $db->transComplete();
-
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException('Transaction failed');
-            }
+            $db->transCommit();
 
             return [
                 'success' => true,
@@ -316,140 +330,10 @@ final class TaskManagerService
     }
 
     /**
-     * Get requests for a department (for chairpersons)
-     */
-    public function getRequestsForDepartment(string $department, ?string $status = null): array
-    {
-        $builder = $this->requestModel->builder();
-
-        $builder->select('repair_requests.*, ta.assigned_to_user_id, u.username as assigned_to_username, ta.assigned_at')
-            ->join('task_assignments ta', 'ta.request_id = repair_requests.id', 'left')
-            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
-            ->join('staff_profiles sp', 'sp.user_id = u.id', 'left')
-            ->where('sp.department', $department);
-
-        if ($status !== null) {
-            $builder->where('repair_requests.status', $status);
-        }
-
-        $builder->orderBy('repair_requests.created_at', 'DESC');
-
-        return $builder->get()->getResultArray();
-    }
-
-    /**
-     * Get all requests (for ICT Director)
-     */
-    public function getAllRequests(?string $status = null): array
-    {
-        $builder = $this->requestModel->builder();
-
-        $builder->select('repair_requests.*, ta.assigned_to_user_id, u.username as assigned_to_username, ta.assigned_at, sp.department')
-            ->join('task_assignments ta', 'ta.request_id = repair_requests.id', 'left')
-            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
-            ->join('staff_profiles sp', 'sp.user_id = u.id', 'left');
-
-        if ($status !== null) {
-            $builder->where('repair_requests.status', $status);
-        }
-
-        $builder->orderBy('repair_requests.created_at', 'DESC');
-
-        return $builder->get()->getResultArray();
-    }
-
-    /**
      * Get staff members for department
      */
     public function getStaffForDepartment(string $department): array
     {
         return $this->profileModel->getStaffByDepartment($department);
-    }
-
-    /**
-     * Get dashboard metrics for department
-     */
-    public function getDepartmentMetrics(string $department, ?string $startDate = null, ?string $endDate = null): array
-    {
-        $startDate = $startDate ?? date('Y-m-d', strtotime('-30 days'));
-        $endDate = $endDate ?? date('Y-m-d');
-
-        // Get request counts by status
-        $statusCounts = $this->getRequestCountsByStatus($department, $startDate, $endDate);
-
-        // Get staff workload
-        $staffWorkload = $this->getStaffWorkload($department);
-
-        // Get unassigned count
-        $unassignedCount = $this->getUnassignedRequestCount($department);
-
-        // Get overdue count (assigned more than 7 days ago, not completed)
-        $overdueCount = $this->getOverdueTaskCount($department);
-
-        return [
-            'status_counts' => $statusCounts,
-            'staff_workload' => $staffWorkload,
-            'unassigned_count' => $unassignedCount,
-            'overdue_count' => $overdueCount,
-        ];
-    }
-
-    private function getRequestCountsByStatus(string $department, string $startDate, string $endDate): array
-    {
-        $builder = $this->requestModel->builder();
-
-        $results = $builder->select('repair_requests.status, COUNT(*) as count')
-            ->join('task_assignments ta', 'ta.request_id = repair_requests.id', 'left')
-            ->join('staff_profiles sp', 'sp.user_id = ta.assigned_to_user_id', 'left')
-            ->where('sp.department', $department)
-            ->where('repair_requests.created_at >=', $startDate)
-            ->where('repair_requests.created_at <=', $endDate)
-            ->groupBy('repair_requests.status')
-            ->get()
-            ->getResultArray();
-
-        $counts = [];
-        foreach ($results as $row) {
-            $counts[$row['status']] = (int) $row['count'];
-        }
-
-        return $counts;
-    }
-
-    private function getStaffWorkload(string $department): array
-    {
-        $builder = $this->assignmentModel->builder();
-
-        return $builder->select('u.username, sp.user_id, repair_requests.status, COUNT(*) as count')
-            ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
-            ->join('staff_profiles sp', 'sp.user_id = u.id')
-            ->join('repair_requests', 'repair_requests.id = task_assignments.request_id')
-            ->where('sp.department', $department)
-            ->groupBy('u.id, repair_requests.status')
-            ->get()
-            ->getResultArray();
-    }
-
-    private function getUnassignedRequestCount(string $department): int
-    {
-        // Count requests that don't have assignments yet
-        $builder = $this->requestModel->builder();
-
-        return $builder->where('status', 'pending')
-            ->countAllResults();
-    }
-
-    private function getOverdueTaskCount(string $department): int
-    {
-        $sevenDaysAgo = date('Y-m-d H:i:s', strtotime('-7 days'));
-
-        $builder = $this->assignmentModel->builder();
-
-        return $builder->join('repair_requests rr', 'rr.id = task_assignments.request_id')
-            ->join('staff_profiles sp', 'sp.user_id = task_assignments.assigned_to_user_id')
-            ->where('sp.department', $department)
-            ->where('task_assignments.assigned_at <', $sevenDaysAgo)
-            ->where('rr.status !=', 'completed')
-            ->countAllResults();
     }
 }

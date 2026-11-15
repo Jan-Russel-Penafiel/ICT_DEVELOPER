@@ -80,9 +80,10 @@ final class NotificationModel extends BaseIctModel
     public function createAssignmentNotification(int $userId, int $requestId, array $data): int|false
     {
         $message = sprintf(
-            'New task assigned: %s - %s',
+            'New task assigned: %s - %s (%s)',
             $data['request_no'] ?? 'Unknown',
-            $data['equipment'] ?? 'Equipment'
+            $data['client_name'] ?? 'Client',
+            $data['office'] ?? 'Office'
         );
 
         return $this->insert([

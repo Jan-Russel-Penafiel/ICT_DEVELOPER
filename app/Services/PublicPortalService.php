@@ -98,9 +98,28 @@ final class PublicPortalService
 
     public function createRepairRequest(array $data): string
     {
-        $reference = 'RPR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
-        $requestId = $this->repairs->insert(['request_no'=>$reference,'requester'=>trim((string) $data['requester']),'contact'=>trim((string) $data['contact']),'office'=>trim((string) $data['office']),'equipment'=>trim((string) $data['equipment']),'serial_no'=>trim((string) ($data['serial_no'] ?? '')) ?: null,'issue'=>trim((string) $data['issue']),'status'=>'received'], true);
-        $this->statusLogs->record('repair_request', (int) $requestId, 'received');
+        $reference = 'SRF-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        
+        $requestData = [
+            'request_no' => $reference,
+            'office' => trim((string) $data['office']),
+            'client_name' => trim((string) $data['client_name']),
+            'contact_number' => trim((string) $data['contact_number']),
+            'request_date' => date('Y-m-d H:i:s'),
+            'service_type_network' => !empty($data['service_type_network']) ? 1 : 0,
+            'service_type_hardware' => !empty($data['service_type_hardware']) ? 1 : 0,
+            'service_type_software' => !empty($data['service_type_software']) ? 1 : 0,
+            'service_type_it_assistance' => !empty($data['service_type_it_assistance']) ? 1 : 0,
+            'service_type_others' => !empty($data['service_type_others']) ? 1 : 0,
+            'service_type_others_specify' => trim((string) ($data['service_type_others_specify'] ?? '')) ?: null,
+            'service_description' => trim((string) $data['service_description']),
+            'is_priority' => !empty($data['is_priority']) ? 1 : 0,
+            'schedule' => trim((string) ($data['schedule'] ?? '')) ?: null,
+            'status' => 'submitted'
+        ];
+
+        $requestId = $this->repairs->insert($requestData, true);
+        $this->statusLogs->record('repair_request', (int) $requestId, 'submitted');
         return $reference;
     }
 

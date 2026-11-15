@@ -1,7 +1,7 @@
 # Task Manager System Implementation
 
 ## Overview
-The Task Manager system restructures the ICT Service Management System into a hierarchical task assignment platform with three superuser roles and staff members who can be assigned tasks.
+The Task Manager system provides hierarchical task assignment for the ICT Service Management System with three superuser roles (ICT Director, MIT Chairperson, MIS Chairperson) who can assign tasks to staff members.
 
 ## Implementation Summary
 
@@ -13,7 +13,6 @@ The Task Manager system restructures the ICT Service Management System into a hi
   - `task_assignments` - Links requests to assigned staff members
   - `notifications` - In-app notification system
   - `assignment_history` - Complete audit trail of all task events
-  - `task_notes` - General notes and comments on tasks
 - **Extended Tables**:
   - `staff_profiles` - Added `department` column (MIT/MIS enum)
   - Added indexes for performance optimization
@@ -22,7 +21,6 @@ The Task Manager system restructures the ICT Service Management System into a hi
 - **TaskAssignmentModel** - Manages task assignments and reassignments
 - **NotificationModel** - Handles in-app notifications with read/unread tracking
 - **AssignmentHistoryModel** - Records all events for audit trail
-- **TaskNoteModel** - Manages task notes and comments
 - **StaffProfileModel** - Extended with department management methods
 
 #### 3. Services
@@ -39,11 +37,6 @@ The Task Manager system restructures the ICT Service Management System into a hi
   - Assign/reassign tasks to staff members
   - View notifications
   - Dashboard analytics
-- **MyTasksController** - For staff members
-  - View assigned tasks
-  - Update task status with notes
-  - Add general notes
-  - Edit notes (within 15 minutes)
 - **StaffManagementController** - For chairpersons
   - Manage department staff members
   - Add/remove staff
@@ -60,9 +53,9 @@ The Task Manager system restructures the ICT Service Management System into a hi
 
 #### 6. Views & UI Components
 - **staff/tasks/index.php** - Superuser request management interface
-- **staff/my-tasks/index.php** - Staff member task interface
 - **staff/my-staff/index.php** - Staff management page for chairpersons
 - **components/assign_button.php** - Reusable assignment button component
+- **Queue Pages with Assignment** - All existing queue pages (replacements, resets, repairs) include assignment modals
 
 #### 7. Navigation & Integration
 - **Updated base layout** - Added MIT/MIS Chairperson menu items:
@@ -86,7 +79,6 @@ The Task Manager system restructures the ICT Service Management System into a hi
 ✅ Status update workflow with validation  
 ✅ In-app notifications for assignments and status updates  
 ✅ Assignment history and audit trail  
-✅ Task notes system with edit capability (15-minute window)  
 ✅ Dashboard analytics (status counts, workload, overdue tasks)  
 ✅ Search and filtering capabilities  
 ✅ Role-based access control  
@@ -160,19 +152,11 @@ The Task Manager system restructures the ICT Service Management System into a hi
 6. Submit to assign the task
 7. View notifications by clicking the bell icon
 
-### For Staff Members
-1. Navigate to `/staff/my-tasks` to view assigned tasks
-2. Click "Update Status" on any task
-3. Select new status (valid transitions only)
-4. Add status update notes (minimum 10 characters)
-5. Submit to update
-6. View assignment notes by clicking "View Notes"
-
 ## Database Design
 
 ### Task Assignment Flow
 ```
-Request (repair_requests)
+Request (repair_requests / id_requests)
     ↓
 Task Assignment (task_assignments)
     ├─ assigned_to_user_id → Staff Member
@@ -182,8 +166,7 @@ Task Assignment (task_assignments)
 Assignment History (assignment_history)
     ├─ Event: assigned
     ├─ Event: reassigned
-    ├─ Event: status_updated
-    └─ Event: note_added
+    └─ Event: status_updated
     ↓
 Notification (notifications)
     ├─ Type: assignment
@@ -208,14 +191,12 @@ cancelled ← cancelled
 - `GET /staff/tasks/notifications/list` - Get notifications
 - `POST /staff/tasks/notifications/{id}/read` - Mark notification as read
 
-### Staff Endpoints
-- `GET /staff/my-tasks` - View assigned tasks
-- `GET /staff/my-tasks/{id}` - View task detail
-- `POST /staff/my-tasks/status` - Update task status
-- `POST /staff/my-tasks/notes` - Add general note
-- `POST /staff/my-tasks/notes/{id}/edit` - Edit note (within 15 min)
-- `GET /staff/my-tasks/notifications/list` - Get notifications
-- `POST /staff/my-tasks/notifications/{id}/read` - Mark notification as read
+### Staff Management Endpoints
+- `GET /staff/my-staff` - View department staff
+- `POST /staff/my-staff/add` - Add staff member to department
+- `POST /staff/my-staff/create-account` - Create staff account
+- `POST /staff/my-staff/{id}/remove` - Remove staff from department
+- `GET /staff/my-staff/{id}/details` - Get staff details
 
 ## Requirements Coverage
 
@@ -228,10 +209,8 @@ Based on the requirements document, here's what has been implemented:
 | Req 3: Request Viewing | ✅ Complete | Department-filtered views, search, and filtering |
 | Req 4: Task Assignment | ✅ Complete | Modal-based assignment with validation |
 | Req 5: Assignment Notifications | ✅ Complete | In-app notifications created on assignment |
-| Req 6: Staff Task Viewing | ✅ Complete | My Tasks page with filtering |
 | Req 7: Status Updates | ✅ Complete | Validated status transitions with notes |
 | Req 8: Status Update Notifications | ✅ Complete | Superusers notified on status changes |
-| Req 9: Task Notes | ✅ Complete | Notes system with edit capability |
 | Req 10: Assignment History | ✅ Complete | Full audit trail of all events |
 | Req 11: Dashboard Analytics | ⚠️ Partial | Basic metrics implemented, charts pending |
 | Req 12: Database Schema | ✅ Complete | All tables and indexes created |
@@ -264,7 +243,6 @@ Based on the requirements document, here's what has been implemented:
 4. **Task Detail Views**
    - Create comprehensive detail pages
    - Full history timeline
-   - All notes display
    - Request metadata
 
 5. **Audit Log View**
@@ -272,17 +250,11 @@ Based on the requirements document, here's what has been implemented:
    - Advanced filtering options
    - Export functionality
 
-6. **Staff Management Interface**
-   - Department assignment UI
-   - Supervisor assignment
-   - Staff reassignment workflow
-
 ### Low Priority
-7. **Advanced Features**
+6. **Advanced Features**
    - Task priority levels
    - Due dates and reminders
    - File attachments
-   - Task comments/discussion threads
    - Bulk operations
 
 ## Testing Recommendations

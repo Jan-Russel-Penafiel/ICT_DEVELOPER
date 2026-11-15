@@ -37,6 +37,7 @@ $requests = $requests ?? [];
                     <th>Student</th>
                     <th>Official receipt</th>
                     <th>Status</th>
+                    <th>Assigned To</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -46,18 +47,28 @@ $requests = $requests ?? [];
                         <td><?= esc($item['or_number']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
+                            <?php if (!empty($item['assigned_to_username'])): ?>
+                                <strong><?= esc($item['assigned_to_username']) ?></strong>
+                                <br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small>
+                            <?php else: ?>
+                                <span class="muted">Unassigned</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
                             <div class="row-actions"><?php if ($item['or_number'] !== null && trim((string) $item['or_number']) !== ''): ?><a class="button small outline" href="<?= site_url('staff/replacements/' . $item['id'] . '/receipt') ?>" target="_blank" rel="noopener">Print Official Receipt</a><?php endif ?>
                                 
-                                <?= view('components/assign_button', [
-                                    'requestId' => $item['id'],
-                                    'requestNo' => $item['reference_no'],
-                                    'requestType' => 'replacement'
-                                ]) ?>
+                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                                    <?= view('components/assign_button', [
+                                        'requestId' => $item['id'],
+                                        'requestNo' => $item['reference_no'],
+                                        'requestType' => 'replacement'
+                                    ]) ?>
+                                <?php endif; ?>
                                 
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="5">No replacement requests found.</td>
+                        <td colspan="6">No replacement requests found.</td>
                     </tr><?php endif ?></tbody>
         </table>
     </div>

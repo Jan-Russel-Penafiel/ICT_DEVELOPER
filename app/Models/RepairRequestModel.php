@@ -8,27 +8,88 @@ final class RepairRequestModel extends BaseIctModel
 {
     protected $table = 'repair_requests';
     protected $useSoftDeletes = true;
-    protected $allowedFields = ['request_no', 'requester', 'contact', 'office', 'equipment', 'serial_no', 'issue', 'status', 'sent_to', 'sent_at', 'returned_at', 'released_at', 'released_to'];
+    protected $allowedFields = [
+        'request_no',
+        'office',
+        'client_name',
+        'contact_number',
+        'request_date',
+        'service_type_network',
+        'service_type_hardware',
+        'service_type_software',
+        'service_type_it_assistance',
+        'service_type_others',
+        'service_type_others_specify',
+        'service_description',
+        'is_priority',
+        'schedule',
+        'received_by_staff_id',
+        'received_by_signature',
+        'received_at',
+        'can_be_repaired',
+        'diagnosis_parts_replacement',
+        'diagnosis_cost_exceeds_30_percent',
+        'diagnosis_incompatible_software',
+        'acquisition_cost',
+        'assessment',
+        'assessment_date',
+        'assessed_by_staff_id',
+        'assessed_by_signature',
+        'conforme_client_name',
+        'conforme_signature',
+        'conforme_date',
+        'status'
+    ];
 
     public function newestFirst(): array
     {
-        return $this->orderBy('created_at', 'DESC')->findAll();
+        return $this->select('repair_requests.*, 
+                            received_staff.username as received_by_name,
+                            assessed_staff.username as assessed_by_name,
+                            ta.assigned_to_user_id,
+                            assigned_user.username as assigned_to_username,
+                            ta.assigned_at')
+            ->join('users as received_staff', 'received_staff.id = repair_requests.received_by_staff_id', 'left')
+            ->join('users as assessed_staff', 'assessed_staff.id = repair_requests.assessed_by_staff_id', 'left')
+            ->join('task_assignments ta', 'ta.request_id = repair_requests.id AND ta.deleted_at IS NULL', 'left')
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
+            ->orderBy('repair_requests.created_at', 'DESC')
+            ->findAll();
     }
 
-    public function equipmentOptions(): array
+    public function officeOptions(): array
     {
-        return $this->select('equipment')->distinct()->orderBy('equipment')->findAll();
+        return $this->select('office')->distinct()->orderBy('office')->findAll();
     }
 
     public function findByRequestNumber(string $requestNumber): ?array
     {
-        return $this->where('request_no', $requestNumber)->first();
+        return $this->select('repair_requests.*, 
+                            received_staff.username as received_by_name,
+                            assessed_staff.username as assessed_by_name')
+            ->join('users as received_staff', 'received_staff.id = repair_requests.received_by_staff_id', 'left')
+            ->join('users as assessed_staff', 'assessed_staff.id = repair_requests.assessed_by_staff_id', 'left')
+            ->where('request_no', $requestNumber)
+            ->first();
     }
 
     public function findForTracking(string $reference): ?array
     {
-        return $this->select('id, request_no reference_no, status, created_at, sent_at, returned_at, released_at, equipment')
+        return $this->select('id, request_no reference_no, status, created_at, received_at, assessment_date, conforme_date')
             ->where('request_no', $reference)
             ->first();
+    }
+
+    public function getServiceTypes(array $request): array
+    {
+        $types = [];
+        if (!empty($request['service_type_network'])) $types[] = 'Network';
+        if (!empty($request['service_type_hardware'])) $types[] = 'Hardware';
+        if (!empty($request['service_type_software'])) $types[] = 'Software';
+        if (!empty($request['service_type_it_assistance'])) $types[] = 'IT Assistance';
+        if (!empty($request['service_type_others'])) {
+            $types[] = 'Others' . (!empty($request['service_type_others_specify']) ? ' (' . $request['service_type_others_specify'] . ')' : '');
+        }
+        return $types;
     }
 }

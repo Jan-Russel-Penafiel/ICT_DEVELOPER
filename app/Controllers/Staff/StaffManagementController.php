@@ -142,10 +142,12 @@ final class StaffManagementController extends BaseController
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
 
+        $tables = config('Auth')->tables;
         $rules = [
-            'username' => 'required|min_length[3]|max_length[30]|is_unique[users.username]',
-            'email' => 'required|valid_email|is_unique[auth_identities.secret]',
+            'username' => 'required|min_length[3]|max_length[50]|is_unique[' . $tables['users'] . '.username]',
+            'email' => 'required|valid_email|is_unique[' . $tables['identities'] . '.secret]',
             'password' => 'required|min_length[8]',
+            'role' => 'required|in_list[ict,registrar,cashier]',
             'department' => 'required|in_list[MIT,MIS]',
         ];
 
@@ -159,6 +161,7 @@ final class StaffManagementController extends BaseController
 
         $user = auth()->user();
         $department = $data['department'];
+        $role = $data['role'];
 
         // Verify chairperson can create in this department
         if ($user->inGroup('mit_chairperson') && $department !== 'MIT') {
@@ -196,17 +199,19 @@ final class StaffManagementController extends BaseController
                 throw new \RuntimeException('Failed to create user');
             }
 
-            // Add to ICT group
+            // Add to selected role group
             $newUser = $users->findById($userId);
-            $newUser->addGroup('ict');
+            $newUser->addGroup($role);
 
-            // Create staff profile with department assignment
-            $this->profileModel->insert([
-                'user_id' => $userId,
-                'department' => $department,
-                'supervisor_user_id' => (int) $user->id,
-                'campus_id' => null,
-            ]);
+            // Create staff profile with department assignment (only for ICT staff)
+            if ($role === 'ict') {
+                $this->profileModel->insert([
+                    'user_id' => $userId,
+                    'department' => $department,
+                    'supervisor_user_id' => (int) $user->id,
+                    'campus_id' => null,
+                ]);
+            }
 
             $db->transComplete();
 

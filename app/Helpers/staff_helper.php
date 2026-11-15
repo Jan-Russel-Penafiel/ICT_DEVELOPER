@@ -8,7 +8,7 @@ if (! function_exists('staff_campus_id')) {
     function staff_campus_id(): ?int
     {
         $user = auth()->user();
-        if ($user === null || $user->inGroup('admin', 'ict')) return null;
+        if ($user === null || $user->inGroup('admin', 'ict', 'ict_director', 'mit_chairperson', 'mis_chairperson')) return null;
         $campusId = (new StaffProfileModel())->campusIdForUser((int) $user->id);
         return $campusId ?? -1;
     }

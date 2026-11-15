@@ -32,6 +32,7 @@ $campuses = $campuses ?? [];
                     <th>Student</th>
                     <th>Campus</th>
                     <th>Status</th>
+                    <th>Assigned To</th>
                     <th>Action</th>
                 </tr>
             </thead>
@@ -43,20 +44,34 @@ $campuses = $campuses ?? [];
                         <td><?= esc($item['campus']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
+                            <?php if (!empty($item['assigned_to_username'])): ?>
+                                <strong>Assigned:</strong> <?= esc($item['assigned_to_username']) ?>
+                                <br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small>
+                            <?php else: ?>
+                                <span class="muted">Unassigned</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
                             <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button>
                                 
-                                <?= view('components/assign_button', [
-                                    'requestId' => $item['id'],
-                                    'requestNo' => $item['reference_no'],
-                                    'requestType' => 'id'
-                                ]) ?>
+                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                                    <?= view('components/assign_button', [
+                                        'requestId' => $item['id'],
+                                        'requestNo' => $item['reference_no'],
+                                        'requestType' => 'id_request'
+                                    ]) ?>
+                                <?php endif; ?>
+                                
+                                <?php if (!empty($item['assigned_to_username']) && auth()->id() == $item['assigned_to_user_id'] && in_array($item['status'], ['assigned', 'in_progress'], true)): ?>
+                                    <button type="button" class="button small primary" data-modal-open="id-task-status-<?= $item['id'] ?>">Update Task Status</button>
+                                <?php endif; ?>
                                 
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Archive this ID request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr>
                 <?php endforeach ?>
                 <?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="5">No ID requests found.</td>
+                        <td colspan="6">No ID requests found.</td>
                     </tr><?php endif ?>
             </tbody>
         </table>
@@ -88,5 +103,114 @@ $campuses = $campuses ?? [];
                 </form>
             </div>
         </dialog><?php endif ?>
+        
+    <!-- Task Status Update Modal -->
+    <?php if (!empty($item['assigned_to_username']) && auth()->id() == $item['assigned_to_user_id']): ?>
+    <dialog id="id-task-status-<?= $item['id'] ?>" class="modal">
+        <header class="modal-header">
+            <h2>Update Task Status — <?= esc($item['reference_no']) ?></h2>
+            <button type="button" class="modal-close" data-modal-close>×</button>
+        </header>
+        <div class="modal-body">
+            <form id="id-task-status-form-<?= $item['id'] ?>" class="grid">
+                <?= csrf_field() ?>
+                
+                <div class="full">
+                    <p><strong>Current Status:</strong> <span class="chip"><?= esc($item['status']) ?></span></p>
+                </div>
+                
+                <label class="full">New Status
+                    <select name="status" required>
+                        <option value="">-- Select Status --</option>
+                        <?php if ($item['status'] === 'assigned'): ?>
+                            <option value="in_progress">In Progress</option>
+                            <option value="cancelled">Cancelled</option>
+                        <?php elseif ($item['status'] === 'in_progress'): ?>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        <?php endif; ?>
+                    </select>
+                </label>
+                
+                <label class="full">Progress Notes (required, minimum 10 characters)
+                    <textarea name="notes" rows="5" required placeholder="Describe the work done, issues encountered, or reason for status change..."></textarea>
+                    <small class="muted">These notes will be sent to your supervisor.</small>
+                </label>
+                
+                <div class="modal-footer full">
+                    <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                    <button type="submit" class="button primary">Update Status</button>
+                </div>
+            </form>
+            <div id="id-task-status-message-<?= $item['id'] ?>" class="status-message" style="display: none;"></div>
+        </div>
+    </dialog>
+
+    <script>
+    (function() {
+        const form = document.getElementById('id-task-status-form-<?= $item['id'] ?>');
+        const messageDiv = document.getElementById('id-task-status-message-<?= $item['id'] ?>');
+        
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(form);
+            const data = {
+                status: formData.get('status'),
+                notes: formData.get('notes')
+            };
+            
+            try {
+                const response = await fetch('<?= site_url('staff/ids/' . $item['id'] . '/task-status') ?>', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                messageDiv.style.display = 'block';
+                messageDiv.className = 'status-message ' + (result.success ? 'success' : 'error');
+                messageDiv.textContent = result.message;
+                
+                if (result.success) {
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                }
+            } catch (error) {
+                messageDiv.style.display = 'block';
+                messageDiv.className = 'status-message error';
+                messageDiv.textContent = 'An error occurred. Please try again.';
+            }
+        });
+    })();
+    </script>
+    <?php endif; ?>
 <?php endforeach ?>
+
+<style>
+.status-message {
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    margin-top: 1rem;
+    font-weight: 500;
+}
+
+.status-message.success {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #10b981;
+}
+
+.status-message.error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #ef4444;
+}
+</style>
+
 <?= $this->endSection() ?>

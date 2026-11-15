@@ -24,16 +24,15 @@ class AuthGroups extends ShieldAuthGroups
         'links.manage' => 'Manage registration links', 'ids.manage' => 'Manage ID requests',
         'accounts.manage' => 'Manage account batches', 'resets.manage' => 'Manage password resets',
         'repairs.manage' => 'Manage hardware repairs', 'settings.manage' => 'Manage system settings',
-        'tasks.assign' => 'Assign tasks to staff members', 'tasks.view' => 'View assigned tasks',
-        'tasks.update' => 'Update task status', 'audit.view' => 'View audit logs',
+        'tasks.assign' => 'Assign tasks to staff members', 'audit.view' => 'View audit logs',
     ];
 
     public array $matrix = [
         'admin' => ['*'],
-        'ict' => ['ids.manage', 'accounts.manage', 'resets.manage', 'repairs.manage', 'tasks.view', 'tasks.update'],
+        'ict' => ['ids.manage', 'accounts.manage', 'resets.manage', 'repairs.manage'],
         'ict_director' => ['*'],
-        'mit_chairperson' => ['repairs.manage', 'tasks.assign', 'tasks.view', 'audit.view'],
-        'mis_chairperson' => ['repairs.manage', 'tasks.assign', 'tasks.view', 'audit.view'],
+        'mit_chairperson' => ['repairs.manage', 'tasks.assign', 'audit.view'],
+        'mis_chairperson' => ['repairs.manage', 'tasks.assign', 'audit.view'],
         'registrar' => ['ids.manage'],
         'cashier' => ['ids.manage'],
     ];

@@ -43,10 +43,12 @@ final class IdRequestModel extends BaseIctModel
 
     private function detailsQuery(?int $campusId, bool $registrarReleaseQueueOnly): self
     {
-        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date')
+        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at')
             ->join('students', 'students.id = id_requests.student_id')
             ->join('campuses', 'campuses.id = students.campus_id')
-            ->join('registration_links', 'registration_links.id = id_requests.registration_link_id', 'left');
+            ->join('registration_links', 'registration_links.id = id_requests.registration_link_id', 'left')
+            ->join('task_assignments ta', 'ta.request_id = id_requests.id AND (ta.request_type = "id_request" OR ta.request_type = "replacement") AND ta.deleted_at IS NULL', 'left')
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left');
 
         if ($campusId !== null) {
             $query->where('students.campus_id', $campusId);

@@ -74,6 +74,32 @@ final class IdController extends BaseController
         return redirect()->back()->with('success', 'ID request updated.');
     }
 
+    public function updateTaskStatus(int $id): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        
+        // Validation
+        $rules = [
+            'status' => 'required|in_list[in_progress,completed,cancelled]',
+            'notes' => 'required|min_length[10]|max_length[1000]',
+        ];
+        
+        if (! $this->validateData($data, $rules)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $this->validator->getErrors(),
+            ])->setStatusCode(400);
+        }
+        
+        $taskService = new \App\Services\TaskManagerService();
+        $result = $taskService->updateTaskStatus($id, auth()->id(), $data['status'], $data['notes']);
+        
+        $statusCode = $result['success'] ? 200 : 400;
+        
+        return $this->response->setJSON($result)->setStatusCode($statusCode);
+    }
+
     public function export()
     {
         $sheet = (new Spreadsheet())->getActiveSheet();

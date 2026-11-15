@@ -131,8 +131,9 @@ When you add the assign button component, MIT/MIS Chairpersons will be able to:
 3. **Assign the task** to a staff member
 4. **Staff member receives**:
    - In-app notification
-   - Task appears in their "My Tasks" page
 5. **Track progress** via assignment history
+
+Note: Staff members will receive notifications but there is no dedicated "My Tasks" page. Task management is handled through the assignment system and notifications.
 
 ## Navigation Updates
 
@@ -248,17 +249,11 @@ $profileModel->updateDepartmentAssignment(
    - Staff member sees notification
    - Task appears in staff member's "My Tasks" page
 
-### Step 4: Test Staff Workflow
+### Step 4: Verify Staff Notification
 
 1. Login as staff member
-2. Navigate to "My Tasks"
-3. Verify assigned task appears
-4. Click "Update Status"
-5. Change status and add notes
-6. Verify:
-   - Status updates
-   - Chairperson receives notification
-   - History is recorded
+2. Check notifications (if notification UI exists)
+3. Verify assigned task notification appears
 
 ## Troubleshooting
 

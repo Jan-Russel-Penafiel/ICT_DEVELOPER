@@ -12,22 +12,226 @@ final class RepairRequestService
 {
     public function __construct(private readonly RepairRequestModel $requests = new RepairRequestModel()) {}
 
-    public function indexData(): array { return ['requests' => $this->requests->newestFirst(), 'equipment' => $this->requests->equipmentOptions()]; }
+    public function indexData(): array 
+    { 
+        return [
+            'requests' => $this->requests->newestFirst(), 
+            'offices' => $this->requests->officeOptions()
+        ]; 
+    }
+
     public function update(int $id, array $data): void
     {
-        if (! $this->requests->find($id)) throw PageNotFoundException::forPageNotFound();
-        $this->requests->update($id, ['requester'=>trim((string)$data['requester']),'contact'=>trim((string)$data['contact']),'office'=>trim((string)$data['office']),'equipment'=>trim((string)$data['equipment']),'serial_no'=>trim((string)$data['serial_no']) ?: null,'issue'=>trim((string)$data['issue'])]);
+        if (! $this->requests->find($id)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $updateData = [
+            'office' => trim((string)$data['office']),
+            'client_name' => trim((string)$data['client_name']),
+            'contact_number' => trim((string)$data['contact_number']),
+            'service_description' => trim((string)$data['service_description']),
+            'is_priority' => !empty($data['is_priority']) ? 1 : 0,
+            'schedule' => trim((string)($data['schedule'] ?? '')) ?: null,
+        ];
+
+        // Service types
+        $updateData['service_type_network'] = !empty($data['service_type_network']) ? 1 : 0;
+        $updateData['service_type_hardware'] = !empty($data['service_type_hardware']) ? 1 : 0;
+        $updateData['service_type_software'] = !empty($data['service_type_software']) ? 1 : 0;
+        $updateData['service_type_it_assistance'] = !empty($data['service_type_it_assistance']) ? 1 : 0;
+        $updateData['service_type_others'] = !empty($data['service_type_others']) ? 1 : 0;
+        $updateData['service_type_others_specify'] = trim((string)($data['service_type_others_specify'] ?? '')) ?: null;
+
+        $this->requests->update($id, $updateData);
     }
-    public function archive(int $id): void { if (! $this->requests->find($id)) throw PageNotFoundException::forPageNotFound(); $this->requests->delete($id); }
-    public function transition(int $id, string $status, array $data): void
+
+    public function archive(int $id): void 
+    { 
+        if (! $this->requests->find($id)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+        $this->requests->delete($id); 
+    }
+
+    public function receiveRequest(int $id, int $staffId): void
     {
-        $current = $this->requests->find($id); if (! $current) throw PageNotFoundException::forPageNotFound();
-        $flow = ['received'=>['assessed','rejected'],'assessed'=>['sent','rejected'],'sent'=>['returned'],'returned'=>['released']];
-        if (! in_array($status, $flow[$current['status']] ?? [], true)) throw new RuntimeException('That status change is not allowed.');
-        $extra = [];
-        if ($status === 'sent') { $extra = ['sent_to'=>trim((string) ($data['sent_to'] ?? '')),'sent_at'=>date('Y-m-d H:i:s')]; if ($extra['sent_to'] === '') throw new RuntimeException('Destination is required.'); }
-        if ($status === 'returned') $extra = ['returned_at'=>date('Y-m-d H:i:s')];
-        if ($status === 'released') { $extra = ['released_at'=>date('Y-m-d H:i:s'),'released_to'=>trim((string) ($data['released_to'] ?? ''))]; if ($extra['released_to'] === '') throw new RuntimeException('Receiver name is required.'); }
-        (new StatusTransitionService(db_connect()))->transition('repair_requests', $id, $status, ['assessed','sent','returned','released','rejected'], 'repair_request', $extra);
+        $current = $this->requests->find($id);
+        if (! $current) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        if ($current['status'] !== 'submitted') {
+            throw new RuntimeException('Request has already been received.');
+        }
+
+        $this->requests->update($id, [
+            'status' => 'received',
+            'received_by_staff_id' => $staffId,
+            'received_at' => date('Y-m-d H:i:s')
+        ]);
+
+        (new StatusTransitionService(db_connect()))->transition(
+            'repair_requests', 
+            $id, 
+            'received', 
+            ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
+            'repair_request', 
+            []
+        );
+    }
+
+    public function saveDiagnosis(int $id, array $data, int $staffId): void
+    {
+        $current = $this->requests->find($id);
+        if (! $current) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        if (!in_array(strtolower($current['status']), ['received', 'diagnosed', 'assigned'], true)) {
+            throw new RuntimeException('Cannot diagnose request in current status.');
+        }
+
+        // Verify that the staff member is assigned to this request
+        $assignmentModel = new \App\Models\TaskAssignmentModel();
+        $assignment = $assignmentModel->getCurrentAssignment($id);
+        
+        if ($assignment === null) {
+            throw new RuntimeException('This request must be assigned to a staff member before diagnosis.');
+        }
+
+        if ((int)$assignment['assigned_to_user_id'] !== $staffId) {
+            throw new RuntimeException('Only the assigned staff member can perform diagnosis on this request.');
+        }
+
+        $diagnosisData = [
+            'can_be_repaired' => isset($data['can_be_repaired']) ? (int)$data['can_be_repaired'] : null,
+            'diagnosis_parts_replacement' => !empty($data['diagnosis_parts_replacement']) ? 1 : 0,
+            'diagnosis_cost_exceeds_30_percent' => !empty($data['diagnosis_cost_exceeds_30_percent']) ? 1 : 0,
+            'diagnosis_incompatible_software' => !empty($data['diagnosis_incompatible_software']) ? 1 : 0,
+            'acquisition_cost' => !empty($data['acquisition_cost']) ? (float)$data['acquisition_cost'] : null,
+            'status' => 'diagnosed'
+        ];
+
+        $this->requests->update($id, $diagnosisData);
+
+        if ($current['status'] !== 'diagnosed') {
+            (new StatusTransitionService(db_connect()))->transition(
+                'repair_requests', 
+                $id, 
+                'diagnosed', 
+                ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
+                'repair_request', 
+                []
+            );
+        }
+    }
+
+    public function saveAssessment(int $id, array $data, int $staffId): void
+    {
+        $current = $this->requests->find($id);
+        if (! $current) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        if (!in_array($current['status'], ['diagnosed', 'assessed'], true)) {
+            throw new RuntimeException('Request must be diagnosed first.');
+        }
+
+        // Verify that the staff member is assigned to this request
+        $assignmentModel = new \App\Models\TaskAssignmentModel();
+        $assignment = $assignmentModel->getCurrentAssignment($id);
+        
+        if ($assignment === null) {
+            throw new RuntimeException('This request must be assigned to a staff member before assessment.');
+        }
+
+        if ((int)$assignment['assigned_to_user_id'] !== $staffId) {
+            throw new RuntimeException('Only the assigned staff member can perform assessment on this request.');
+        }
+
+        $assessmentData = [
+            'assessment' => trim((string)$data['assessment']),
+            'assessment_date' => date('Y-m-d'),
+            'assessed_by_staff_id' => $staffId,
+            'status' => 'assessed'
+        ];
+
+        $this->requests->update($id, $assessmentData);
+
+        if ($current['status'] !== 'assessed') {
+            (new StatusTransitionService(db_connect()))->transition(
+                'repair_requests', 
+                $id, 
+                'assessed', 
+                ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
+                'repair_request', 
+                []
+            );
+        }
+    }
+
+    public function saveConforme(int $id, array $data): void
+    {
+        $current = $this->requests->find($id);
+        if (! $current) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        if ($current['status'] !== 'assessed') {
+            throw new RuntimeException('Request must be assessed before client acknowledgment.');
+        }
+
+        // Verify that the current user is the assigned staff member
+        $assignmentModel = new \App\Models\TaskAssignmentModel();
+        $assignment = $assignmentModel->getCurrentAssignment($id);
+        
+        if ($assignment === null) {
+            throw new RuntimeException('This request must be assigned to a staff member.');
+        }
+
+        $currentUserId = (int)auth()->id();
+        if ((int)$assignment['assigned_to_user_id'] !== $currentUserId) {
+            throw new RuntimeException('Only the assigned staff member can complete this request.');
+        }
+
+        $conformeData = [
+            'conforme_client_name' => trim((string)$data['conforme_client_name']),
+            'conforme_date' => date('Y-m-d H:i:s'),
+            'status' => 'completed'
+        ];
+
+        $this->requests->update($id, $conformeData);
+
+        (new StatusTransitionService(db_connect()))->transition(
+            'repair_requests', 
+            $id, 
+            'completed', 
+            ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
+            'repair_request', 
+            []
+        );
+    }
+
+    public function rejectRequest(int $id, string $reason): void
+    {
+        $current = $this->requests->find($id);
+        if (! $current) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $this->requests->update($id, [
+            'status' => 'rejected',
+            'assessment' => $reason
+        ]);
+
+        (new StatusTransitionService(db_connect()))->transition(
+            'repair_requests', 
+            $id, 
+            'rejected', 
+            ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
+            'repair_request', 
+            []
+        );
     }
 }

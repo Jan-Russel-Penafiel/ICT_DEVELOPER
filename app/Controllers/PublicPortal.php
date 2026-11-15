@@ -65,9 +65,31 @@ final class PublicPortal extends BaseController
     public function storeRepairRequest()
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['requester'=>'required|max_length[160]','contact'=>'required|max_length[160]','office'=>'required|max_length[160]','equipment'=>'required|max_length[160]','issue'=>'required|max_length[2000]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        $rules = [
+            'office' => 'required|max_length[160]',
+            'client_name' => 'required|max_length[160]',
+            'contact_number' => 'required|max_length[30]',
+            'service_description' => 'required|max_length[2000]'
+        ];
+        
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+        
+        // Ensure at least one service type is selected
+        if (empty($data['service_type_network']) && 
+            empty($data['service_type_hardware']) && 
+            empty($data['service_type_software']) && 
+            empty($data['service_type_it_assistance']) && 
+            empty($data['service_type_others'])) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Please select at least one type of service.');
+        }
+        
         $reference = $this->portal->createRepairRequest($data);
-        return redirect()->to('repair-request/' . $reference . '/print')->with('success', 'Request received.');
+        return redirect()->to('repair-request/' . $reference . '/print')
+            ->with('success', 'Service request submitted. Reference: ' . $reference);
     }
 
     public function printRepair(string $ref): string { return view('public/repair_print', ['request'=>$this->portal->repairForPrint($ref)]); }
