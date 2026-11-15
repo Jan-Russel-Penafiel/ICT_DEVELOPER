@@ -43,7 +43,15 @@ $campuses = $campuses ?? [];
                         <td><?= esc($item['campus']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
-                            <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button><?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Archive this ID request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                            <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button>
+                                
+                                <?= view('components/assign_button', [
+                                    'requestId' => $item['id'],
+                                    'requestNo' => $item['reference_no'],
+                                    'requestType' => 'id'
+                                ]) ?>
+                                
+                                <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Archive this ID request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr>
                 <?php endforeach ?>

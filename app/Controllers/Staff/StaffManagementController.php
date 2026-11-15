@@ -1,0 +1,345 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Staff;
+
+use App\Controllers\BaseController;
+use App\Models\StaffProfileModel;
+use App\Models\TaskAssignmentModel;
+use CodeIgniter\Shield\Entities\User;
+
+/**
+ * StaffManagementController
+ * Manages staff members for MIT/MIS Chairpersons
+ */
+final class StaffManagementController extends BaseController
+{
+    private StaffProfileModel $profileModel;
+    private TaskAssignmentModel $assignmentModel;
+
+    public function __construct()
+    {
+        $this->profileModel = new StaffProfileModel();
+        $this->assignmentModel = new TaskAssignmentModel();
+    }
+
+    /**
+     * Display My Staff page for chairpersons
+     */
+    public function index(): string
+    {
+        $user = auth()->user();
+        $department = null;
+        $viewType = 'none';
+
+        // Determine user's department
+        if ($user->inGroup('ict_director')) {
+            $mitStaff = $this->profileModel->getStaffByDepartment('MIT');
+            $misStaff = $this->profileModel->getStaffByDepartment('MIS');
+            $staff = array_merge($mitStaff, $misStaff);
+            $viewType = 'all';
+        } elseif ($user->inGroup('mit_chairperson')) {
+            $department = 'MIT';
+            $staff = $this->profileModel->getStaffByDepartment('MIT');
+            $viewType = 'department';
+        } elseif ($user->inGroup('mis_chairperson')) {
+            $department = 'MIS';
+            $staff = $this->profileModel->getStaffByDepartment('MIS');
+            $viewType = 'department';
+        } else {
+            return redirect()->back()->with('error', 'Access denied');
+        }
+
+        // Get assignment counts for each staff member
+        foreach ($staff as &$member) {
+            $counts = $this->assignmentModel->getStatusCounts((int) $member['user_id']);
+            $member['task_counts'] = $counts;
+            $member['total_tasks'] = array_sum($counts);
+        }
+
+        // Get all available users for adding new staff
+        $userModel = auth()->getProvider();
+        $allUsers = $userModel->findAll();
+        
+        // Filter out users who are already staff
+        $existingStaffIds = array_column($staff, 'user_id');
+        $availableUsers = array_filter($allUsers, function($u) use ($existingStaffIds) {
+            return !in_array($u->id, $existingStaffIds) && $u->inGroup('ict');
+        });
+
+        return view('staff/my-staff/index', [
+            'staff' => $staff,
+            'department' => $department,
+            'viewType' => $viewType,
+            'availableUsers' => $availableUsers,
+        ]);
+    }
+
+    /**
+     * Add a staff member to department (AJAX)
+     */
+    public function addStaff(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+
+        $rules = [
+            'user_id' => 'required|integer',
+            'department' => 'required|in_list[MIT,MIS]',
+        ];
+
+        if (! $this->validateData($data, $rules)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $this->validator->getErrors(),
+            ])->setStatusCode(400);
+        }
+
+        $user = auth()->user();
+        $userId = (int) $data['user_id'];
+        $department = $data['department'];
+
+        // Verify chairperson can add to this department
+        if ($user->inGroup('mit_chairperson') && $department !== 'MIT') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only add staff to MIT department',
+            ])->setStatusCode(403);
+        }
+
+        if ($user->inGroup('mis_chairperson') && $department !== 'MIS') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only add staff to MIS department',
+            ])->setStatusCode(403);
+        }
+
+        // Update staff profile
+        $result = $this->profileModel->updateDepartmentAssignment(
+            $userId,
+            $department,
+            (int) $user->id
+        );
+
+        if ($result) {
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Staff member added successfully',
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => false,
+            'message' => 'Failed to add staff member',
+        ])->setStatusCode(500);
+    }
+
+    /**
+     * Create a new staff account (AJAX)
+     */
+    public function createStaffAccount(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+
+        $rules = [
+            'username' => 'required|min_length[3]|max_length[30]|is_unique[users.username]',
+            'email' => 'required|valid_email|is_unique[auth_identities.secret]',
+            'password' => 'required|min_length[8]',
+            'department' => 'required|in_list[MIT,MIS]',
+        ];
+
+        if (! $this->validateData($data, $rules)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $this->validator->getErrors(),
+            ])->setStatusCode(400);
+        }
+
+        $user = auth()->user();
+        $department = $data['department'];
+
+        // Verify chairperson can create in this department
+        if ($user->inGroup('mit_chairperson') && $department !== 'MIT') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only create staff accounts for MIT department',
+            ])->setStatusCode(403);
+        }
+
+        if ($user->inGroup('mis_chairperson') && $department !== 'MIS') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only create staff accounts for MIS department',
+            ])->setStatusCode(403);
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+
+        try {
+            // Create user via Shield
+            $users = auth()->getProvider();
+            
+            $newUser = new User([
+                'username' => $data['username'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'active' => 1,
+            ]);
+
+            $users->save($newUser);
+            $userId = $users->getInsertID();
+
+            if (!$userId) {
+                throw new \RuntimeException('Failed to create user');
+            }
+
+            // Add to ICT group
+            $newUser = $users->findById($userId);
+            $newUser->addGroup('ict');
+
+            // Create staff profile with department assignment
+            $this->profileModel->insert([
+                'user_id' => $userId,
+                'department' => $department,
+                'supervisor_user_id' => (int) $user->id,
+                'campus_id' => null,
+            ]);
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaction failed');
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Staff account created successfully',
+                'user_id' => $userId,
+            ]);
+        } catch (\Exception $e) {
+            $db->transRollback();
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to create staff account: ' . $e->getMessage(),
+            ])->setStatusCode(500);
+        }
+    }
+
+    /**
+     * Remove a staff member from department (AJAX)
+     */
+    public function removeStaff(int $userId): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $user = auth()->user();
+
+        // Get staff member's current department
+        $staffDepartment = $this->profileModel->getDepartmentForUser($userId);
+
+        // Verify chairperson can remove from this department
+        if ($user->inGroup('mit_chairperson') && $staffDepartment !== 'MIT') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only remove staff from MIT department',
+            ])->setStatusCode(403);
+        }
+
+        if ($user->inGroup('mis_chairperson') && $staffDepartment !== 'MIS') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only remove staff from MIS department',
+            ])->setStatusCode(403);
+        }
+
+        // Check if staff has active assignments
+        $activeAssignments = $this->assignmentModel->getAssignmentsForStaff($userId);
+        $hasActive = false;
+
+        foreach ($activeAssignments as $assignment) {
+            if (!in_array($assignment['status'], ['completed', 'cancelled'])) {
+                $hasActive = true;
+                break;
+            }
+        }
+
+        if ($hasActive) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Cannot remove staff member with active assignments',
+            ])->setStatusCode(400);
+        }
+
+        // Remove department assignment (set to null)
+        $profile = $this->profileModel->where('user_id', $userId)->first();
+        
+        if ($profile) {
+            $result = $this->profileModel->update((int) $profile['id'], [
+                'department' => null,
+                'supervisor_user_id' => null,
+            ]);
+
+            if ($result) {
+                return $this->response->setJSON([
+                    'success' => true,
+                    'message' => 'Staff member removed from department',
+                ]);
+            }
+        }
+
+        return $this->response->setJSON([
+            'success' => false,
+            'message' => 'Failed to remove staff member',
+        ])->setStatusCode(500);
+    }
+
+    /**
+     * Get staff member details with task statistics (AJAX)
+     */
+    public function getStaffDetails(int $userId): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $user = auth()->user();
+
+        // Get staff member
+        $staffDepartment = $this->profileModel->getDepartmentForUser($userId);
+
+        // Verify access
+        if ($user->inGroup('mit_chairperson') && $staffDepartment !== 'MIT') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Access denied',
+            ])->setStatusCode(403);
+        }
+
+        if ($user->inGroup('mis_chairperson') && $staffDepartment !== 'MIS') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Access denied',
+            ])->setStatusCode(403);
+        }
+
+        // Get task statistics
+        $statusCounts = $this->assignmentModel->getStatusCounts($userId);
+        $assignments = $this->assignmentModel->getAssignmentsForStaff($userId);
+
+        // Get user details
+        $userModel = auth()->getProvider();
+        $staffUser = $userModel->findById($userId);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'staff' => [
+                'id' => $userId,
+                'username' => $staffUser->username ?? 'Unknown',
+                'department' => $staffDepartment,
+            ],
+            'statistics' => [
+                'status_counts' => $statusCounts,
+                'total_tasks' => array_sum($statusCounts),
+                'recent_assignments' => array_slice($assignments, 0, 5),
+            ],
+        ]);
+    }
+}

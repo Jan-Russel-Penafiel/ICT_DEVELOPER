@@ -39,7 +39,15 @@ $equipment = $equipment ?? [];
                         <td><?= esc($item['office']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
-                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="repair-edit-<?= $item['id'] ?>">Edit</button><button type="button" class="button small outline" data-modal-open="repair-status-<?= $item['id'] ?>">Status</button><?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Archive this repair request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="repair-edit-<?= $item['id'] ?>">Edit</button><button type="button" class="button small outline" data-modal-open="repair-status-<?= $item['id'] ?>">Status</button>
+                                
+                                <?= view('components/assign_button', [
+                                    'requestId' => $item['id'],
+                                    'requestNo' => $item['request_no'],
+                                    'requestType' => 'repair'
+                                ]) ?>
+                                
+                                <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Archive this repair request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
                         <td colspan="5">No hardware repair requests found.</td>

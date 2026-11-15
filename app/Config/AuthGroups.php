@@ -13,6 +13,9 @@ class AuthGroups extends ShieldAuthGroups
     public array $groups = [
         'admin' => ['title' => 'Administrator', 'description' => 'System configuration and all queues.'],
         'ict' => ['title' => 'ICT Staff', 'description' => 'ID production, accounts, resets and repairs.'],
+        'ict_director' => ['title' => 'ICT Director', 'description' => 'Oversees all departments and task assignments.'],
+        'mit_chairperson' => ['title' => 'MIT Chairperson', 'description' => 'Manages MIT department staff and assignments.'],
+        'mis_chairperson' => ['title' => 'MIS Chairperson', 'description' => 'Manages MIS department staff and assignments.'],
         'registrar' => ['title' => 'Registrar', 'description' => 'Campus ID release work.'],
         'cashier' => ['title' => 'Cashier', 'description' => 'Campus replacement payments.'],
     ];
@@ -21,10 +24,17 @@ class AuthGroups extends ShieldAuthGroups
         'links.manage' => 'Manage registration links', 'ids.manage' => 'Manage ID requests',
         'accounts.manage' => 'Manage account batches', 'resets.manage' => 'Manage password resets',
         'repairs.manage' => 'Manage hardware repairs', 'settings.manage' => 'Manage system settings',
+        'tasks.assign' => 'Assign tasks to staff members', 'tasks.view' => 'View assigned tasks',
+        'tasks.update' => 'Update task status', 'audit.view' => 'View audit logs',
     ];
 
     public array $matrix = [
-        'admin' => ['*'], 'ict' => ['ids.manage', 'accounts.manage', 'resets.manage', 'repairs.manage'],
-        'registrar' => ['ids.manage'], 'cashier' => ['ids.manage'],
+        'admin' => ['*'],
+        'ict' => ['ids.manage', 'accounts.manage', 'resets.manage', 'repairs.manage', 'tasks.view', 'tasks.update'],
+        'ict_director' => ['*'],
+        'mit_chairperson' => ['repairs.manage', 'tasks.assign', 'tasks.view', 'audit.view'],
+        'mis_chairperson' => ['repairs.manage', 'tasks.assign', 'tasks.view', 'audit.view'],
+        'registrar' => ['ids.manage'],
+        'cashier' => ['ids.manage'],
     ];
 }

@@ -8,7 +8,7 @@ final class StaffProfileModel extends BaseIctModel
 {
     protected $table = 'staff_profiles';
     protected $useSoftDeletes = true;
-    protected $allowedFields = ['user_id', 'campus_id', 'deleted_at'];
+    protected $allowedFields = ['user_id', 'campus_id', 'department', 'supervisor_user_id', 'deleted_at'];
 
     public function replaceCampusAssignment(int $userId, ?int $campusId): void
     {
@@ -38,5 +38,82 @@ final class StaffProfileModel extends BaseIctModel
         $profile = $this->select('campus_id')->where('user_id', $userId)->first();
 
         return $profile === null ? null : (int) $profile['campus_id'];
+    }
+
+    /**
+     * Get staff members for a specific department
+     */
+    public function getStaffByDepartment(string $department): array
+    {
+        return $this->select('staff_profiles.*, users.username, users.id as user_id')
+            ->join('users', 'users.id = staff_profiles.user_id')
+            ->where('staff_profiles.department', $department)
+            ->findAll();
+    }
+
+    /**
+     * Get staff members for a specific supervisor
+     */
+    public function getStaffBySupervisor(int $supervisorUserId): array
+    {
+        return $this->select('staff_profiles.*, users.username, users.id as user_id')
+            ->join('users', 'users.id = staff_profiles.user_id')
+            ->where('staff_profiles.supervisor_user_id', $supervisorUserId)
+            ->findAll();
+    }
+
+    /**
+     * Get department for a user
+     */
+    public function getDepartmentForUser(int $userId): ?string
+    {
+        $profile = $this->select('department')->where('user_id', $userId)->first();
+
+        return $profile['department'] ?? null;
+    }
+
+    /**
+     * Get supervisor for a user
+     */
+    public function getSupervisorForUser(int $userId): ?int
+    {
+        $profile = $this->select('supervisor_user_id')->where('user_id', $userId)->first();
+
+        return $profile === null ? null : (int) $profile['supervisor_user_id'];
+    }
+
+    /**
+     * Update staff department and supervisor
+     */
+    public function updateDepartmentAssignment(
+        int $userId,
+        string $department,
+        int $supervisorUserId
+    ): bool {
+        $profile = $this->where('user_id', $userId)->first();
+
+        if ($profile === null) {
+            // Create new profile if doesn't exist
+            return $this->insert([
+                'user_id' => $userId,
+                'department' => $department,
+                'supervisor_user_id' => $supervisorUserId,
+            ]) !== false;
+        }
+
+        return $this->update((int) $profile['id'], [
+            'department' => $department,
+            'supervisor_user_id' => $supervisorUserId,
+        ]);
+    }
+
+    /**
+     * Check if user belongs to department
+     */
+    public function isUserInDepartment(int $userId, string $department): bool
+    {
+        return $this->where('user_id', $userId)
+            ->where('department', $department)
+            ->countAllResults() > 0;
     }
 }
