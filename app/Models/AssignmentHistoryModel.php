@@ -115,4 +115,79 @@ final class AssignmentHistoryModel extends BaseIctModel
             ->limit($limit)
             ->findAll();
     }
+
+    /**
+     * Record a task assignment event
+     */
+    public function recordAssignment(
+        int $requestId,
+        int $assignedByUserId,
+        int $assignedToUserId,
+        ?string $notes = null,
+        string $requestType = 'repair_request'
+    ): int|false {
+        $data = [
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'event_type' => 'task_assigned',
+            'from_user_id' => $assignedByUserId,
+            'to_user_id' => $assignedToUserId,
+            'notes' => $notes,
+            'created_at' => date('Y-m-d H:i:s'),
+        ];
+
+        return $this->insert($data);
+    }
+
+    /**
+     * Record a task reassignment event
+     */
+    public function recordReassignment(
+        int $requestId,
+        int $reassignedByUserId,
+        int $previousStaffId,
+        int $newStaffId,
+        ?string $notes = null,
+        ?array $metadata = null,
+        string $requestType = 'repair_request'
+    ): int|false {
+        $data = [
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'event_type' => 'task_reassigned',
+            'from_user_id' => $previousStaffId,
+            'to_user_id' => $newStaffId,
+            'notes' => $notes,
+            'metadata' => $metadata ? json_encode($metadata) : null,
+            'created_at' => date('Y-m-d H:i:s'),
+        ];
+
+        return $this->insert($data);
+    }
+
+    /**
+     * Record a status update event
+     */
+    public function recordStatusUpdate(
+        int $requestId,
+        int $userId,
+        string $fromStatus,
+        string $toStatus,
+        ?string $notes = null,
+        string $requestType = 'repair_request'
+    ): int|false {
+        $data = [
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'event_type' => 'status_updated',
+            'to_user_id' => $userId,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'notes' => $notes,
+            'created_at' => date('Y-m-d H:i:s'),
+        ];
+
+        return $this->insert($data);
+    }
 }
+

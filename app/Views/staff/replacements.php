@@ -58,11 +58,18 @@ $requests = $requests ?? [];
                             <div class="row-actions"><?php if ($item['or_number'] !== null && trim((string) $item['or_number']) !== ''): ?><a class="button small outline" href="<?= site_url('staff/replacements/' . $item['id'] . '/receipt') ?>" target="_blank" rel="noopener">Print Official Receipt</a><?php endif ?>
                                 
                                 <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
-                                    <?= view('components/assign_button', [
-                                        'requestId' => $item['id'],
-                                        'requestNo' => $item['reference_no'],
-                                        'requestType' => 'replacement'
-                                    ]) ?>
+                                    <?php 
+                                    // Don't show assign button for completed/cancelled
+                                    $isCompleted = in_array(strtolower($item['status']), ['completed', 'cancelled'], true);
+                                    ?>
+                                    <?php if (!$isCompleted): ?>
+                                        <?= view('components/assign_button', [
+                                            'requestId' => $item['id'],
+                                            'requestNo' => $item['reference_no'],
+                                            'requestType' => 'replacement',
+                                            'isAssigned' => !empty($item['assigned_to_username'])
+                                        ]) ?>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                                 
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>

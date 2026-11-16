@@ -142,6 +142,9 @@ final class StaffManagementController extends BaseController
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
 
+        // Log incoming data for debugging
+        log_message('debug', 'Create staff account data: ' . json_encode($data));
+
         $tables = config('Auth')->tables;
         $rules = [
             'username' => 'required|min_length[3]|max_length[50]|is_unique[' . $tables['users'] . '.username]',
@@ -152,9 +155,10 @@ final class StaffManagementController extends BaseController
         ];
 
         if (! $this->validateData($data, $rules)) {
+            log_message('error', 'Create staff account validation failed: ' . json_encode($this->validator->getErrors()));
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Validation failed',
+                'message' => 'Validation failed. Please check all required fields.',
                 'errors' => $this->validator->getErrors(),
             ])->setStatusCode(400);
         }
@@ -332,6 +336,10 @@ final class StaffManagementController extends BaseController
         // Get user details
         $userModel = auth()->getProvider();
         $staffUser = $userModel->findById($userId);
+        
+        // Get user groups/roles
+        $groups = $staffUser->getGroups();
+        $primaryRole = !empty($groups) ? $groups[0] : 'Unknown';
 
         return $this->response->setJSON([
             'success' => true,
@@ -339,6 +347,7 @@ final class StaffManagementController extends BaseController
                 'id' => $userId,
                 'username' => $staffUser->username ?? 'Unknown',
                 'department' => $staffDepartment,
+                'role' => $primaryRole,
             ],
             'statistics' => [
                 'status_counts' => $statusCounts,

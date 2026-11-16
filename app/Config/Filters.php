@@ -80,6 +80,7 @@ class Filters extends BaseFilters
                     'staff/my-staff/add',
                     'staff/my-staff/create-account',
                     'staff/my-staff/*/remove',
+                    'staff/my-task/route',
                 ],
             ],
             // 'invalidchars',

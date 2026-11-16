@@ -160,6 +160,7 @@ if ($validationErrors) {
     <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
     <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6"/></symbol>
     <symbol id="icon-task" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="icon-report" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 12h6M9 16h6"/></symbol>
 </svg>
 <header class="site-header">
     <div class="nav-shell">
@@ -171,28 +172,40 @@ if ($validationErrors) {
         <nav id="site-navigation" class="site-nav" aria-label="Main navigation">
             <button class="mobile-nav-close" type="button" aria-label="Close navigation menu">&times;</button>
             <?php if (auth()->loggedIn()): ?>
-                <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
-                
-                <?php if (staff_can('admin', 'ict', 'registrar') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'ict_director')): ?>
-                    <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
+                <?php if (auth()->user()->inGroup('ict_director')): ?>
+                    <!-- ICT Director Navigation - Only Overview, Accomplished Reports, Tasks Monitoring, and Staff Accounts -->
+                    <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
+                    <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplished Reports</span></a>
+                    <a href="<?= site_url('staff/tasks-monitoring') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Tasks Monitoring</span></a>
+                    <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff Accounts</span></a>
+                <?php else: ?>
+                    <!-- Navigation for other staff members -->
+                    <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
+                    
+                    <?php if (staff_can('admin', 'ict', 'registrar') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson')): ?>
+                        <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
+                    <?php endif ?>
+                    
+                    <?php if (staff_can('admin', 'ict', 'cashier') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson')): ?>
+                        <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
+                    <?php endif ?>
+                    
+                    <?php if (staff_can('admin') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson')): ?>
+                        <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
+                    <?php endif ?>
+                    
+                    <?php if (staff_can('admin', 'ict') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson')): ?>
+                        <a href="<?= site_url('staff/accounts') ?>"><svg class="nav-icon"><use href="#icon-accounts"></use></svg><span>Accounts</span></a>
+                        <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
+                        <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
+                    <?php endif ?>
+                    
+                    <?php if (staff_can('admin', 'ict')): ?>
+                        <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
+                    <?php endif ?>
                 <?php endif ?>
                 
-                <?php if (staff_can('admin', 'ict', 'cashier') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'ict_director')): ?>
-                    <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
-                <?php endif ?>
-                
-                <?php if (staff_can('admin') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'ict_director')): ?>
-                    <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
-                <?php endif ?>
-                
-                <?php if (staff_can('admin', 'ict') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'ict_director')): ?>
-                    <a href="<?= site_url('staff/accounts') ?>"><svg class="nav-icon"><use href="#icon-accounts"></use></svg><span>Accounts</span></a>
-                    <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
-                    <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
-                    <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
-                <?php endif ?>
-                
-                <?php if (auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'ict_director')): ?>
+                <?php if (auth()->user()->inGroup('mit_chairperson', 'mis_chairperson') && !staff_can('admin')): ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
                 <?php endif ?>
                 

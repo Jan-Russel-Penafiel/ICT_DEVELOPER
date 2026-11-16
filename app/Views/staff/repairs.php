@@ -90,14 +90,18 @@ $offices = $offices ?? [];
                                 </form>
                             <?php endif; ?>
                             
-                            <?php if (in_array($item['status'], ['received', 'diagnosed', 'assessed', 'completed'], true)): ?>
-                                <?php if (empty($item['assigned_to_username'])): ?>
-                                    <?= view('components/assign_button', [
-                                        'requestId' => $item['id'],
-                                        'requestNo' => $item['request_no'],
-                                        'requestType' => 'repair'
-                                    ]) ?>
-                                <?php endif; ?>
+                            <?php 
+                            // Show assign/reassign button if not completed/rejected and authorized
+                            $canAssign = in_array(strtolower($item['status']), ['submitted', 'received', 'diagnosed', 'assessed', 'assigned'], true) 
+                                && staff_can('ict_director', 'mit_chairperson', 'mis_chairperson');
+                            ?>
+                            <?php if ($canAssign): ?>
+                                <?= view('components/assign_button', [
+                                    'requestId' => $item['id'],
+                                    'requestNo' => $item['request_no'],
+                                    'requestType' => 'repair',
+                                    'isAssigned' => !empty($item['assigned_to_username'])
+                                ]) ?>
                             <?php endif; ?>
                             
                             <?php if (!empty($item['assigned_to_username']) && in_array(strtolower($item['status']), ['received', 'diagnosed', 'assigned'], true)): ?>

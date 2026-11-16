@@ -23,10 +23,10 @@ final class IdManagementService
     ) {
     }
 
-    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly): array
+    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null): array
     {
         return [
-            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly),
+            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, null, $filterByAssignedUserId),
             'campuses' => $this->campuses->alphabetical(),
         ];
     }
@@ -148,9 +148,9 @@ final class IdManagementService
         }
     }
 
-    public function replacementsData(?int $campusId): array
+    public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null): array
     {
-        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement')];
+        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement', $filterByAssignedUserId)];
     }
 
     public function replacementReceiptForPrint(int $id, ?int $campusId): array

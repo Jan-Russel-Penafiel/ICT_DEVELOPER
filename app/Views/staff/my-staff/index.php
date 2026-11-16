@@ -42,6 +42,7 @@ $availableUsers = $availableUsers ?? [];
             <thead>
                 <tr>
                     <th>Staff Member</th>
+                    <th>Role</th>
                     <th>Department</th>
                     <th>Active Tasks</th>
                     <th>In Progress</th>
@@ -53,7 +54,7 @@ $availableUsers = $availableUsers ?? [];
             <tbody>
                 <?php if (empty($staff)): ?>
                     <tr class="empty-row">
-                        <td colspan="7">No staff members found. Click "Add Staff Member" to get started.</td>
+                        <td colspan="8">No staff members found. Click "Add Staff Member" to get started.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($staff as $member): ?>
@@ -61,6 +62,22 @@ $availableUsers = $availableUsers ?? [];
                             <td>
                                 <span class="row-main"><?= esc($member['username']) ?></span>
                                 <span class="row-detail">User ID: <?= esc($member['user_id']) ?></span>
+                            </td>
+                            <td>
+                                <?php
+                                    $roleLabels = [
+                                        'ict' => 'ICT Staff',
+                                        'registrar' => 'Registrar',
+                                        'cashier' => 'Cashier',
+                                        'admin' => 'Administrator',
+                                        'ict_director' => 'ICT Director',
+                                        'mit_chairperson' => 'MIT Chairperson',
+                                        'mis_chairperson' => 'MIS Chairperson',
+                                    ];
+                                    $role = $member['role'] ?? 'Unknown';
+                                    $roleLabel = $roleLabels[$role] ?? ucfirst(str_replace('_', ' ', $role));
+                                ?>
+                                <span class="chip"><?= esc($roleLabel) ?></span>
                             </td>
                             <td>
                                 <span class="chip"><?= esc($member['department'] ?? 'Unassigned') ?></span>
@@ -147,6 +164,7 @@ $availableUsers = $availableUsers ?? [];
                         <option value="MIT">MIT - Management Information Technology</option>
                         <option value="MIS">MIS - Management Information Systems</option>
                     </select>
+                    <small class="error" id="department-error" style="display:none;"></small>
                 </label>
             <?php else: ?>
                 <input type="hidden" name="department" value="<?= esc($department) ?>">
@@ -249,33 +267,58 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             
+            // Validate department is selected
+            if (!data.department || data.department === '') {
+                alert('Please select a department');
+                return;
+            }
+            
+            // Validate role is selected
+            if (!data.role || data.role === '') {
+                alert('Please select a role');
+                return;
+            }
+            
             // Remove password_confirm from data (not needed by server)
             delete data.password_confirm;
+
+            // Debug: log the data being sent
+            console.log('Creating staff account with data:', data);
 
             fetch('<?= base_url('staff/my-staff/create-account') ?>', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: JSON.stringify(data)
             })
-            .then(res => res.json())
+            .then(res => {
+                console.log('Response status:', res.status);
+                return res.json();
+            })
             .then(result => {
+                console.log('Response data:', result);
                 if (result.success) {
                     alert(result.message + '\n\nThe new staff member has been created and added to your department.');
                     location.reload();
                 } else {
                     if (result.errors) {
                         // Display validation errors
+                        let errorMessage = 'Validation errors:\n\n';
                         Object.keys(result.errors).forEach(field => {
                             const errorEl = document.getElementById(field + '-error');
                             if (errorEl) {
                                 errorEl.textContent = result.errors[field];
                                 errorEl.style.display = 'block';
                             }
+                            errorMessage += `${field}: ${result.errors[field]}\n`;
                         });
+                        console.error('Validation errors:', result.errors);
+                        alert(errorMessage);
+                    } else {
+                        alert(result.message || 'Failed to create staff account');
                     }
-                    alert(result.message || 'Failed to create staff account');
                 }
             })
             .catch(err => {
@@ -335,9 +378,19 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (result.success) {
                         const stats = result.statistics;
                         const statusCounts = stats.status_counts;
+                        const roleLabels = {
+                            'ict': 'ICT Staff',
+                            'registrar': 'Registrar',
+                            'cashier': 'Cashier',
+                            'admin': 'Administrator',
+                            'ict_director': 'ICT Director',
+                            'mit_chairperson': 'MIT Chairperson',
+                            'mis_chairperson': 'MIS Chairperson'
+                        };
+                        const roleLabel = roleLabels[result.staff.role] || result.staff.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
 
                         document.getElementById('details-department').textContent = 
-                            `${result.staff.department} Department`;
+                            `${result.staff.department} Department · ${roleLabel}`;
 
                         let html = '<div class="grid">';
                         html += '<div><strong>Pending:</strong> ' + (statusCounts.pending || 0) + '</div>';

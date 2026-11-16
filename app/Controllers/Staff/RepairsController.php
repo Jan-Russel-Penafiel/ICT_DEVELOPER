@@ -14,7 +14,7 @@ final class RepairsController extends BaseController
 
     public function index(): string 
     { 
-        return view('staff/repairs', $this->repairs->indexData()); 
+        return view('staff/repairs', $this->repairs->indexData(staff_filter_user_id())); 
     }
 
     public function update(int $id)

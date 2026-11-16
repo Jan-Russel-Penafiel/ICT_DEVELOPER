@@ -65,18 +65,44 @@ final class TaskAssignmentController extends BaseController
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
 
+        // Log incoming data for debugging
+        log_message('debug', 'Task Assignment Request Data: ' . json_encode($data));
+
+        // Map request type to internal format if needed
+        if (isset($data['request_type'])) {
+            $typeMap = [
+                'id' => 'id_request',
+                'repair' => 'repair_request',
+                'replacement' => 'replacement',
+                'reset' => 'reset',
+                'account' => 'repair_request',
+                'task' => 'repair_request', // default fallback
+                'id_request' => 'id_request', // already in correct format
+                'repair_request' => 'repair_request', // already in correct format
+            ];
+            
+            // If it's already in the correct format, keep it; otherwise map it
+            if (isset($typeMap[$data['request_type']])) {
+                $data['request_type'] = $typeMap[$data['request_type']];
+            }
+        } else {
+            // Default to repair_request if not specified
+            $data['request_type'] = 'repair_request';
+        }
+
         // Validation
         $rules = [
             'request_id' => 'required|integer',
             'assigned_to_user_id' => 'required|integer',
             'assignment_notes' => 'permit_empty|max_length[1000]',
-            'request_type' => 'permit_empty|in_list[repair_request,id_request]',
+            'request_type' => 'required|in_list[repair_request,id_request,replacement,reset]',
         ];
 
         if (! $this->validateData($data, $rules)) {
+            log_message('error', 'Task Assignment Validation Failed: ' . json_encode($this->validator->getErrors()));
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Validation failed',
+                'message' => 'Validation failed: ' . implode(', ', $this->validator->getErrors()),
                 'errors' => $this->validator->getErrors(),
             ])->setStatusCode(400);
         }

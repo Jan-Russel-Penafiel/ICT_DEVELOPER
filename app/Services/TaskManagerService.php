@@ -49,15 +49,34 @@ final class TaskManagerService
             $db->transBegin();
             
             // Get request details based on type
+            $request = null;
             if ($requestType === 'id_request') {
                 $idModel = new \App\Models\IdRequestModel();
                 $request = $idModel->find($requestId);
+                
+                if ($request === null) {
+                    throw new \RuntimeException("ID request #{$requestId} not found");
+                }
+            } elseif ($requestType === 'replacement') {
+                $idModel = new \App\Models\IdRequestModel();
+                $request = $idModel->find($requestId);
+                
+                if ($request === null) {
+                    throw new \RuntimeException("Replacement request #{$requestId} not found");
+                }
+            } elseif ($requestType === 'reset') {
+                $resetModel = new \App\Models\ResetRequestModel();
+                $request = $resetModel->find($requestId);
+                
+                if ($request === null) {
+                    throw new \RuntimeException("Reset request #{$requestId} not found");
+                }
             } else {
                 $request = $this->requestModel->find($requestId);
-            }
-            
-            if ($request === null) {
-                throw new \RuntimeException('Request not found');
+                
+                if ($request === null) {
+                    throw new \RuntimeException("Repair request #{$requestId} not found");
+                }
             }
 
             // Create assignment
@@ -91,21 +110,29 @@ final class TaskManagerService
             }
 
             // Record in assignment history
-            $this->historyModel->recordAssignment($requestId, $assignedByUserId, $assignedToUserId, $notes);
+            $this->historyModel->recordAssignment($requestId, $assignedByUserId, $assignedToUserId, $notes, $requestType);
 
             // Create notification for assigned staff
-            if ($requestType === 'id_request') {
+            $notificationData = [];
+            if ($requestType === 'id_request' || $requestType === 'replacement') {
                 $notificationData = [
-                    'request_no' => $request['reference_no'],
-                    'student_name' => ($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? ''),
-                    'campus' => $request['campus'] ?? '',
+                    'request_no' => $request['reference_no'] ?? '#' . $requestId,
+                    'student_name' => trim(($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? '')),
+                    'campus' => $request['campus'] ?? 'N/A',
+                    'assignment_notes' => $notes ?? 'No notes provided',
+                ];
+            } elseif ($requestType === 'reset') {
+                $notificationData = [
+                    'request_no' => $request['ref_no'] ?? '#' . $requestId,
+                    'student_no' => $request['student_no'] ?? 'N/A',
+                    'requester_name' => $request['requester_name'] ?? 'N/A',
                     'assignment_notes' => $notes ?? 'No notes provided',
                 ];
             } else {
                 $notificationData = [
-                    'request_no' => $request['request_no'],
-                    'client_name' => $request['client_name'],
-                    'office' => $request['office'],
+                    'request_no' => $request['request_no'] ?? '#' . $requestId,
+                    'client_name' => $request['client_name'] ?? 'N/A',
+                    'office' => $request['office'] ?? 'N/A',
                     'assignment_notes' => $notes ?? 'No notes provided',
                 ];
             }
@@ -152,13 +179,25 @@ final class TaskManagerService
             $currentAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType);
 
             if ($currentAssignment === null) {
-                throw new \RuntimeException('No current assignment found');
+                // No current assignment found - fall back to new assignment
+                log_message('info', "No existing assignment found for request #{$requestId} type {$requestType}, creating new assignment instead");
+                $db->transRollback();
+                return $this->assignTask($requestId, $newStaffUserId, $reassignedByUserId, $notes, $requestType);
             }
 
             $previousStaffId = (int) $currentAssignment['assigned_to_user_id'];
+            
+            // Check if assigning to the same person
+            if ($previousStaffId === $newStaffUserId) {
+                throw new \RuntimeException('Task is already assigned to this staff member');
+            }
 
             // Soft delete old assignment
-            $this->assignmentModel->delete($currentAssignment['id']);
+            $deleted = $this->assignmentModel->delete($currentAssignment['id']);
+            
+            if (!$deleted) {
+                throw new \RuntimeException('Failed to remove previous assignment');
+            }
 
             // Create new assignment
             $assignmentData = [
@@ -188,19 +227,62 @@ final class TaskManagerService
                 $previousStaffId,
                 $newStaffUserId,
                 $notes,
-                $metadata
+                $metadata,
+                $requestType
             );
 
             // Get request details for notification
-            $request = $this->requestModel->find($requestId);
+            $request = null;
+            try {
+                if ($requestType === 'id_request' || $requestType === 'replacement') {
+                    $idModel = new \App\Models\IdRequestModel();
+                    $request = $idModel->find($requestId);
+                    
+                    if ($request === null) {
+                        log_message('warning', "ID/Replacement request #{$requestId} not found for notification, using defaults");
+                    }
+                } elseif ($requestType === 'reset') {
+                    $resetModel = new \App\Models\ResetRequestModel();
+                    $request = $resetModel->find($requestId);
+                    
+                    if ($request === null) {
+                        log_message('warning', "Reset request #{$requestId} not found for notification, using defaults");
+                    }
+                } else {
+                    $request = $this->requestModel->find($requestId);
+                    
+                    if ($request === null) {
+                        log_message('warning', "Repair request #{$requestId} not found for notification, using defaults");
+                    }
+                }
+            } catch (\Exception $e) {
+                log_message('error', "Error fetching request for notification: " . $e->getMessage());
+            }
 
-            // Create notification for new staff
-            $notificationData = [
-                'request_no' => $request['request_no'],
-                'client_name' => $request['client_name'],
-                'office' => $request['office'],
-                'assignment_notes' => $notes ?? 'Task reassigned to you',
-            ];
+            // Create notification for new staff (with fallback values if request not found)
+            $notificationData = [];
+            if ($requestType === 'id_request' || $requestType === 'replacement') {
+                $notificationData = [
+                    'request_no' => $request['reference_no'] ?? '#' . $requestId,
+                    'student_name' => $request ? trim(($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? '')) : 'Student',
+                    'campus' => $request['campus'] ?? 'N/A',
+                    'assignment_notes' => $notes ?? 'Task reassigned to you',
+                ];
+            } elseif ($requestType === 'reset') {
+                $notificationData = [
+                    'request_no' => $request['ref_no'] ?? '#' . $requestId,
+                    'student_no' => $request['student_no'] ?? 'N/A',
+                    'requester_name' => $request['requester_name'] ?? 'N/A',
+                    'assignment_notes' => $notes ?? 'Task reassigned to you',
+                ];
+            } else {
+                $notificationData = [
+                    'request_no' => $request['request_no'] ?? '#' . $requestId,
+                    'client_name' => $request['client_name'] ?? 'N/A',
+                    'office' => $request['office'] ?? 'N/A',
+                    'assignment_notes' => $notes ?? 'Task reassigned to you',
+                ];
+            }
 
             $this->notificationModel->createAssignmentNotification(
                 $newStaffUserId,
@@ -217,6 +299,7 @@ final class TaskManagerService
             ];
         } catch (\Exception $e) {
             $db->transRollback();
+            log_message('error', 'Reassignment failed: ' . $e->getMessage() . ' | Trace: ' . $e->getTraceAsString());
 
             return [
                 'success' => false,

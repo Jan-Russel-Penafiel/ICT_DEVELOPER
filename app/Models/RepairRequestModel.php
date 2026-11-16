@@ -41,9 +41,9 @@ final class RepairRequestModel extends BaseIctModel
         'status'
     ];
 
-    public function newestFirst(): array
+    public function newestFirst(?int $filterByAssignedUserId = null): array
     {
-        return $this->select('repair_requests.*, 
+        $query = $this->select('repair_requests.*, 
                             received_staff.username as received_by_name,
                             assessed_staff.username as assessed_by_name,
                             ta.assigned_to_user_id,
@@ -51,10 +51,15 @@ final class RepairRequestModel extends BaseIctModel
                             ta.assigned_at')
             ->join('users as received_staff', 'received_staff.id = repair_requests.received_by_staff_id', 'left')
             ->join('users as assessed_staff', 'assessed_staff.id = repair_requests.assessed_by_staff_id', 'left')
-            ->join('task_assignments ta', 'ta.request_id = repair_requests.id AND ta.deleted_at IS NULL', 'left')
-            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
-            ->orderBy('repair_requests.created_at', 'DESC')
-            ->findAll();
+            ->join('task_assignments ta', 'ta.request_id = repair_requests.id AND ta.request_type = "repair_request" AND ta.deleted_at IS NULL', 'left')
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left');
+        
+        // Filter by assigned user if provided
+        if ($filterByAssignedUserId !== null) {
+            $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
+        }
+        
+        return $query->orderBy('repair_requests.created_at', 'DESC')->findAll();
     }
 
     public function officeOptions(): array

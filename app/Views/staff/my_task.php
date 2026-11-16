@@ -18,23 +18,23 @@ $availableStaff = $availableStaff ?? [];
 <nav class="account-tabs" aria-label="Task type views">
     <a href="<?= site_url('staff/my-task') ?>" 
        class="account-tab <?= $requestTypeFilter === 'all' || !$requestTypeFilter ? 'is-active' : '' ?>">
-        All Tasks <span><?= array_sum($typeCounts) ?></span>
+        All Tasks
     </a>
     <a href="<?= site_url('staff/my-task?type=repair_request') ?>" 
        class="account-tab <?= $requestTypeFilter === 'repair_request' ? 'is-active' : '' ?>">
-        ICT Service Requests <span><?= $typeCounts['repair_request'] ?? 0 ?></span>
+        ICT Service Requests
     </a>
     <a href="<?= site_url('staff/my-task?type=id_request') ?>" 
        class="account-tab <?= $requestTypeFilter === 'id_request' ? 'is-active' : '' ?>">
-        ID Queue <span><?= $typeCounts['id_request'] ?? 0 ?></span>
+        ID Queue
     </a>
     <a href="<?= site_url('staff/my-task?type=replacement') ?>" 
        class="account-tab <?= $requestTypeFilter === 'replacement' ? 'is-active' : '' ?>">
-        Lost-ID Replacements <span><?= $typeCounts['replacement'] ?? 0 ?></span>
+        Lost-ID Replacements
     </a>
     <a href="<?= site_url('staff/my-task?type=completed') ?>" 
        class="account-tab <?= $requestTypeFilter === 'completed' ? 'is-active' : '' ?>">
-        Completed Tasks <span><?= $completedCount ?></span>
+        Completed Tasks
     </a>
 </nav>
 
@@ -510,9 +510,11 @@ $availableStaff = $availableStaff ?? [];
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
-    const csrfHeader = document.querySelector('meta[name="csrf-header"]')?.content;
-
+    // Get CSRF token from meta tag
+    const csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfTokenMeta ? csrfTokenMeta.content : '';
+    const csrfHeaderName = 'X-CSRF-TOKEN'; // From Security config
+    
     // Handle route task form submission
     document.querySelectorAll('.route-task-form').forEach(form => {
         form.addEventListener('submit', async function(e) {
@@ -543,19 +545,21 @@ document.addEventListener('DOMContentLoaded', function() {
             submitButton.textContent = 'Routing...';
             
             try {
+                const requestData = {
+                    task_assignment_id: parseInt(taskId),
+                    request_id: parseInt(requestId),
+                    route_to_user_id: parseInt(routeToUserId),
+                    routing_notes: routingNotes,
+                    request_type: requestType
+                };
+                
                 const response = await fetch('<?= site_url('staff/my-task/route') ?>', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        [csrfHeader]: csrfToken
+                        'X-CSRF-TOKEN': csrfToken
                     },
-                    body: JSON.stringify({
-                        task_assignment_id: parseInt(taskId),
-                        request_id: parseInt(requestId),
-                        route_to_user_id: parseInt(routeToUserId),
-                        routing_notes: routingNotes,
-                        request_type: requestType
-                    })
+                    body: JSON.stringify(requestData)
                 });
                 
                 const result = await response.json();

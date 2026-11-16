@@ -28,23 +28,36 @@ final class StaffAccountService
         $authConfig = config('Auth');
         $tables = $authConfig->tables;
         $users = db_connect()->table($tables['users'] . ' u')
-            ->select('u.id, u.username, u.active, i.secret AS email, GROUP_CONCAT(DISTINCT gu.group SEPARATOR ", ") AS groups, c.name AS campus, sp.campus_id')
+            ->select('u.id, u.username, u.active, i.secret AS email, GROUP_CONCAT(DISTINCT gu.group SEPARATOR ", ") AS groups, c.name AS campus, sp.campus_id, sp.supervisor_user_id, supervisor.username AS supervisor_name')
             ->join($tables['identities'] . ' i', "i.user_id = u.id AND i.type = 'email_password'", 'left')
             ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'left')
             ->join('staff_profiles sp', 'sp.user_id = u.id', 'left')
             ->join('campuses c', 'c.id = sp.campus_id', 'left')
+            ->join($tables['users'] . ' supervisor', 'supervisor.id = sp.supervisor_user_id', 'left')
             ->where('u.deleted_at', null)
-            ->groupBy(['u.id', 'u.username', 'u.active', 'i.secret', 'c.name', 'sp.campus_id'])
+            ->groupBy(['u.id', 'u.username', 'u.active', 'i.secret', 'c.name', 'sp.campus_id', 'sp.supervisor_user_id', 'supervisor.username'])
             ->orderBy('u.username')
             ->get()
             ->getResultArray();
 
-        return ['users' => $users, 'campuses' => $this->campuses->alphabetical(), 'groups' => config('AuthGroups')->groups];
+        // Get supervisors (MIT and MIS chairpersons)
+        $supervisors = db_connect()->table($tables['users'] . ' u')
+            ->select('u.id, u.username')
+            ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'inner')
+            ->whereIn('gu.group', ['mit_chairperson', 'mis_chairperson'])
+            ->where('u.active', 1)
+            ->where('u.deleted_at', null)
+            ->orderBy('u.username')
+            ->get()
+            ->getResultArray();
+
+        return ['users' => $users, 'campuses' => $this->campuses->alphabetical(), 'groups' => config('AuthGroups')->groups, 'supervisors' => $supervisors];
     }
 
     public function create(array $data): void
     {
         $campusId = $this->campusAssignment($data['group'], $data['campus_id']);
+        $supervisorId = $this->supervisorAssignment($data['supervisor_user_id']);
         $user = new User(['username' => $data['username'], 'email' => $data['email'], 'password' => $data['password'], 'active' => true]);
         $this->assertPassword($data['password'], $user);
 
@@ -58,7 +71,7 @@ final class StaffAccountService
                 throw new RuntimeException('The new staff user could not be loaded.');
             }
             $createdUser->addGroup($data['group']);
-            $this->profiles->replaceCampusAssignment((int) $createdUser->id, $campusId);
+            $this->profiles->replaceCampusAndSupervisor((int) $createdUser->id, $campusId, $supervisorId);
             $db->transCommit();
         } catch (Throwable $exception) {
             $db->transRollback();
@@ -81,6 +94,7 @@ final class StaffAccountService
         }
         $this->assertUniqueCredentials($id, $data['username'], $data['email']);
         $campusId = $this->campusAssignment($data['group'], $data['campus_id']);
+        $supervisorId = $this->supervisorAssignment($data['supervisor_user_id']);
         if ($data['password'] !== '') {
             $this->assertPassword($data['password'], $user);
             $user->password = $data['password'];
@@ -94,7 +108,7 @@ final class StaffAccountService
         try {
             $this->userModel()->save($user);
             $user->syncGroups($data['group']);
-            $this->profiles->replaceCampusAssignment($id, $campusId);
+            $this->profiles->replaceCampusAndSupervisor($id, $campusId, $supervisorId);
             $db->transCommit();
         } catch (Throwable $exception) {
             $db->transRollback();
@@ -130,6 +144,28 @@ final class StaffAccountService
         }
 
         return $campusId;
+    }
+
+    private function supervisorAssignment(string $supervisorValue): ?int
+    {
+        $supervisorId = $supervisorValue === '' ? null : (int) $supervisorValue;
+        if ($supervisorId !== null) {
+            // Verify supervisor exists and is a MIT/MIS chairperson
+            $tables = config('Auth')->tables;
+            $validSupervisor = db_connect()->table($tables['users'] . ' u')
+                ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'inner')
+                ->whereIn('gu.group', ['mit_chairperson', 'mis_chairperson'])
+                ->where('u.id', $supervisorId)
+                ->where('u.active', 1)
+                ->where('u.deleted_at', null)
+                ->countAllResults();
+            
+            if ($validSupervisor === 0) {
+                throw new RuntimeException('Choose a valid supervisor (MIT or MIS chairperson).');
+            }
+        }
+
+        return $supervisorId;
     }
 
     private function assertPassword(string $password, User $user): void

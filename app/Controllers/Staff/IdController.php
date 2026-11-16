@@ -16,7 +16,7 @@ final class IdController extends BaseController
 {
     public function __construct(private readonly IdManagementService $ids = new IdManagementService()) {}
 
-    public function index(): string { return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly())); }
+    public function index(): string { return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly(), staff_filter_user_id())); }
     public function links(): string { return view('staff/links', $this->ids->linksData()); }
 
     public function createLink()
@@ -109,7 +109,7 @@ final class IdController extends BaseController
         return $this->response->setHeader('Content-Type', 'text/csv')->setHeader('Content-Disposition', 'attachment; filename="id-production.csv"')->setBody($csv);
     }
 
-    public function replacements(): string { return view('staff/replacements', $this->ids->replacementsData(staff_campus_id())); }
+    public function replacements(): string { return view('staff/replacements', $this->ids->replacementsData(staff_campus_id(), staff_filter_user_id())); }
 
     public function recordReplacement()
     {

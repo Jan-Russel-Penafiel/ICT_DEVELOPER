@@ -50,11 +50,18 @@ $requests = $requests ?? [];
                             <div class="row-actions"><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button>
                                 
                                 <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
-                                    <?= view('components/assign_button', [
-                                        'requestId' => $item['id'],
-                                        'requestNo' => $item['ref_no'],
-                                        'requestType' => 'reset'
-                                    ]) ?>
+                                    <?php 
+                                    // Don't show assign button for closed/rejected
+                                    $isCompleted = in_array(strtolower($item['status']), ['closed', 'rejected'], true);
+                                    ?>
+                                    <?php if (!$isCompleted): ?>
+                                        <?= view('components/assign_button', [
+                                            'requestId' => $item['id'],
+                                            'requestNo' => $item['ref_no'],
+                                            'requestType' => 'reset',
+                                            'isAssigned' => !empty($item['assigned_to_username'])
+                                        ]) ?>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                                 
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>

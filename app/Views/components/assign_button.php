@@ -1,17 +1,19 @@
 <?php
 /**
  * Assign Button Component
- * Shows an "Assign" button for chairpersons to assign tasks to staff
+ * Shows an "Assign" or "Reassign" button for chairpersons to assign tasks to staff
  * 
  * Parameters:
  * - $requestId: The request ID
  * - $requestNo: The request number/reference
  * - $requestType: Type of request (id, repair, reset, account)
+ * - $isAssigned: (optional) Boolean indicating if already assigned
  */
 
 $requestId = $requestId ?? 0;
 $requestNo = $requestNo ?? '';
 $requestType = $requestType ?? 'task';
+$isAssigned = $isAssigned ?? false;
 
 // Check if user can assign
 $user = auth()->user();
@@ -20,14 +22,16 @@ $canAssign = $user && ($user->inGroup('mit_chairperson') || $user->inGroup('mis_
 if (!$canAssign) {
     return;
 }
+
+$buttonText = $isAssigned ? 'Reassign' : 'Assign Task';
 ?>
 
 <button type="button" 
-    class="button small outline task-assign-btn" 
+    class="button small <?= $isAssigned ? 'outline' : '' ?> task-assign-btn" 
     data-request-id="<?= esc($requestId) ?>" 
     data-request-no="<?= esc($requestNo) ?>"
     data-request-type="<?= esc($requestType) ?>">
-    Assign Task
+    <?= $buttonText ?>
 </button>
 
 <?php if (!isset($GLOBALS['assign_modal_loaded'])): 
@@ -138,8 +142,25 @@ if (!$canAssign) {
             const formData = new FormData(this);
             const data = Object.fromEntries(formData);
 
-            // Keep request_type for the API
-            // data already has request_type from the hidden field
+            // Map request types to expected backend format
+            const typeMap = {
+                'id': 'id_request',
+                'repair': 'repair_request',
+                'replacement': 'replacement',
+                'reset': 'reset',
+                'account': 'repair_request',
+                'task': 'repair_request',
+                'id_request': 'id_request',  // already correct
+                'repair_request': 'repair_request'  // already correct
+            };
+
+            if (data.request_type && typeMap[data.request_type]) {
+                data.request_type = typeMap[data.request_type];
+            } else if (!data.request_type) {
+                data.request_type = 'repair_request'; // default
+            }
+
+            console.log('Submitting assignment data:', data);
 
             fetch('<?= base_url('staff/task-assignment/assign') ?>', {
                 method: 'POST',
@@ -150,18 +171,28 @@ if (!$canAssign) {
                 },
                 body: JSON.stringify(data)
             })
-            .then(res => res.json())
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(err => {
+                        console.error('Server responded with error:', err);
+                        throw new Error(err.message || 'Server error');
+                    });
+                }
+                return res.json();
+            })
             .then(result => {
                 if (result.success) {
-                    alert(result.message);
+                    alert(result.message || 'Task assigned successfully!');
                     location.reload();
                 } else {
-                    alert(result.message || 'Assignment failed');
+                    const errorMsg = result.message || 'Assignment failed';
+                    const errorDetails = result.errors ? '\n\nDetails:\n' + Object.values(result.errors).join('\n') : '';
+                    alert(errorMsg + errorDetails);
                 }
             })
             .catch(err => {
                 console.error('Assignment error:', err);
-                alert('An error occurred while assigning the task');
+                alert('An error occurred while assigning the task: ' + err.message);
             });
         });
     }

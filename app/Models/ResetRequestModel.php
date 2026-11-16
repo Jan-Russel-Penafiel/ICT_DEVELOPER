@@ -10,13 +10,18 @@ final class ResetRequestModel extends BaseIctModel
     protected $useSoftDeletes = true;
     protected $allowedFields = ['ref_no', 'student_id', 'student_no', 'requester_name', 'contact', 'channel', 'verified_by', 'status'];
 
-    public function newestFirst(): array
+    public function newestFirst(?int $filterByAssignedUserId = null): array
     {
-        return $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at')
+        $query = $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at')
             ->join('task_assignments ta', 'ta.request_id = reset_requests.id AND ta.request_type = "reset" AND ta.deleted_at IS NULL', 'left')
-            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
-            ->orderBy('reset_requests.created_at', 'DESC')
-            ->findAll();
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left');
+        
+        // Filter by assigned user if provided
+        if ($filterByAssignedUserId !== null) {
+            $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
+        }
+        
+        return $query->orderBy('reset_requests.created_at', 'DESC')->findAll();
     }
 
     public function findForTracking(string $reference): ?array

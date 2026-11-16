@@ -12,7 +12,7 @@ final class ResetTicketService
 {
     public function __construct(private readonly ResetRequestModel $requests = new ResetRequestModel()) {}
 
-    public function all(): array { return $this->requests->newestFirst(); }
+    public function all(?int $filterByAssignedUserId = null): array { return $this->requests->newestFirst($filterByAssignedUserId); }
 
     public function update(int $id, array $data): void
     {

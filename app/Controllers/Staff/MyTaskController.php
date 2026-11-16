@@ -188,7 +188,7 @@ final class MyTaskController extends BaseController
             'route_to_user_id' => 'required|integer',
             'routing_notes' => 'required|max_length[1000]',
             'request_id' => 'required|integer',
-            'request_type' => 'permit_empty|in_list[repair_request,id_request]',
+            'request_type' => 'permit_empty|in_list[repair_request,id_request,replacement]',
         ];
 
         if (! $this->validateData($data, $rules)) {
@@ -217,6 +217,26 @@ final class MyTaskController extends BaseController
             ])->setStatusCode(403);
         }
 
+        // Check if the task has already been completed/closed to prevent duplicate routing
+        $requestStatus = null;
+        if ($requestType === 'repair_request') {
+            $request = $this->repairModel->find($requestId);
+            $requestStatus = $request ? strtolower($request['status']) : null;
+            $completedStatuses = ['completed', 'rejected'];
+        } elseif ($requestType === 'id_request' || $requestType === 'replacement') {
+            $idRequestModel = new \App\Models\IdRequestModel();
+            $request = $idRequestModel->find($requestId);
+            $requestStatus = $request ? strtolower($request['status']) : null;
+            $completedStatuses = ['released', 'rejected', 'cancelled'];
+        }
+
+        if ($requestStatus && in_array($requestStatus, $completedStatuses, true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Cannot route a task that has already been completed or closed',
+            ])->setStatusCode(400);
+        }
+
         // Verify both staff members are in the same department
         $currentStaffProfile = $this->profileModel->where('user_id', $userId)->first();
         $targetStaffProfile = $this->profileModel->where('user_id', $routeToUserId)->first();
@@ -238,6 +258,9 @@ final class MyTaskController extends BaseController
         $this->assignmentModel->db->transStart();
 
         try {
+            // Soft delete the current assignment (task is no longer with this user)
+            $this->assignmentModel->delete($taskAssignmentId);
+            
             // Create new assignment for the target staff member
             $newAssignmentData = [
                 'request_id' => $requestId,
@@ -273,7 +296,17 @@ final class MyTaskController extends BaseController
 
             // Create notification for the target staff member
             $targetUser = model('UserModel')->find($routeToUserId);
-            $repairRequest = $this->repairModel->find($requestId);
+            
+            // Get request details based on type
+            $requestNo = '#' . $requestId;
+            if ($requestType === 'repair_request') {
+                $request = $this->repairModel->find($requestId);
+                $requestNo = $request['request_no'] ?? $requestNo;
+            } elseif ($requestType === 'id_request' || $requestType === 'replacement') {
+                $idRequestModel = new \App\Models\IdRequestModel();
+                $request = $idRequestModel->find($requestId);
+                $requestNo = $request['reference_no'] ?? $requestNo;
+            }
             
             $notificationData = [
                 'user_id' => $routeToUserId,
@@ -281,11 +314,12 @@ final class MyTaskController extends BaseController
                 'request_id' => $requestId,
                 'message' => sprintf(
                     'Task %s has been routed to you by %s',
-                    $repairRequest['request_no'] ?? '#' . $requestId,
+                    $requestNo,
                     $user->username ?? 'a colleague'
                 ),
                 'data' => json_encode([
-                    'request_no' => $repairRequest['request_no'] ?? null,
+                    'request_no' => $requestNo,
+                    'request_type' => $requestType,
                     'from_user' => $user->username ?? null,
                     'notes' => $routingNotes,
                 ]),
@@ -302,7 +336,7 @@ final class MyTaskController extends BaseController
 
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Task successfully routed to ' . ($targetUser->username ?? 'staff member'),
+                'message' => 'Task successfully routed to ' . ($targetUser->username ?? 'staff member') . '. The task has been removed from your list.',
             ]);
 
         } catch (\Exception $e) {

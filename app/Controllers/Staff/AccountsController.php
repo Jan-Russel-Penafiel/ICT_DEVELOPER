@@ -147,7 +147,7 @@ final class AccountsController extends BaseController
         return redirect()->to('staff/accounts')->with('success', 'Account batch and its accounts archived.');
     }
 
-    public function resets(): string { return view('staff/resets', ['requests' => $this->resetService->all()]); }
+    public function resets(): string { return view('staff/resets', ['requests' => $this->resetService->all(staff_filter_user_id())]); }
 
     public function updateReset(int $id)
     {

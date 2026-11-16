@@ -16,6 +16,7 @@ class AuthGroups extends ShieldAuthGroups
         'ict_director' => ['title' => 'ICT Director', 'description' => 'Oversees all departments and task assignments.'],
         'mit_chairperson' => ['title' => 'MIT Chairperson', 'description' => 'Manages MIT department staff and assignments.'],
         'mis_chairperson' => ['title' => 'MIS Chairperson', 'description' => 'Manages MIS department staff and assignments.'],
+        'staff' => ['title' => 'Staff Member', 'description' => 'Department staff who can receive and route tasks.'],
         'registrar' => ['title' => 'Registrar', 'description' => 'Campus ID release work.'],
         'cashier' => ['title' => 'Cashier', 'description' => 'Campus replacement payments.'],
     ];
@@ -33,6 +34,7 @@ class AuthGroups extends ShieldAuthGroups
         'ict_director' => ['*'],
         'mit_chairperson' => ['repairs.manage', 'tasks.assign', 'audit.view'],
         'mis_chairperson' => ['repairs.manage', 'tasks.assign', 'audit.view'],
+        'staff' => ['repairs.manage'],
         'registrar' => ['ids.manage'],
         'cashier' => ['ids.manage'],
     ];
