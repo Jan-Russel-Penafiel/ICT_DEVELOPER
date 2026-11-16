@@ -24,7 +24,7 @@ $supervisors = $supervisors ?? [];
         ['label' => 'Status', 'column' => 5, 'options' => [['value' => '', 'label' => 'All statuses'], ['value' => '1', 'label' => 'Active'], ['value' => '0', 'label' => 'Inactive']]],
     ],
 ]) ?>
-<dialog id="create-account" class="modal" data-open-on-error>
+<dialog id="create-account" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Create staff account</h2><button type="button" class="modal-close" data-modal-close>×</button>
     </header>
@@ -69,7 +69,7 @@ $supervisors = $supervisors ?? [];
         </table>
     </div>
 </section>
-<?php foreach ($users as $user): ?><dialog id="user-edit-<?= $user['id'] ?>" class="modal">
+<?php foreach ($users as $user): ?><dialog id="user-edit-<?= $user['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit staff account</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>

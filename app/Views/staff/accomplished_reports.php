@@ -213,43 +213,20 @@ $totalCount = $totalCount ?? 0;
     color: #fff;
 }
 
-/* Filter Panel Styling to Match Other Pages */
-.panel.filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    align-items: flex-end;
-    padding: 1rem;
-    margin-bottom: 1.5rem;
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
+/* Keep filters in single row */
+.filter-bar {
+    flex-wrap: nowrap;
 }
 
-.filter-form {
-    display: flex;
-    gap: 1rem;
-    flex: 1;
-    margin: 0;
+.filter-bar label {
+    flex: 1 1 140px;
+    min-width: 0;
 }
 
-.filter-form label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.filter-form select {
-    font-size: 14px;
-    text-transform: none;
-    font-weight: 400;
-    color: var(--ink);
-    letter-spacing: normal;
+@media(max-width:1200px){
+    .filter-bar {
+        flex-wrap: wrap;
+    }
 }
 
 /* Task Type Badges */

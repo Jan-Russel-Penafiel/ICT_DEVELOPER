@@ -1,0 +1,461 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\SMTP;
+use PHPMailer\PHPMailer\Exception;
+use Config\Email as EmailConfig;
+
+/**
+ * EmailService
+ * Handles sending email notifications to users using PHPMailer
+ */
+final class EmailService
+{
+    private EmailConfig $config;
+
+    public function __construct()
+    {
+        $this->config = config('Email');
+    }
+
+    /**
+     * Create and configure PHPMailer instance
+     */
+    private function createMailer(): PHPMailer
+    {
+        $mail = new PHPMailer(true);
+
+        try {
+            // Server settings
+            $mail->isSMTP();
+            $mail->Host       = $this->config->SMTPHost;
+            $mail->SMTPAuth   = true;
+            $mail->Username   = $this->config->SMTPUser;
+            $mail->Password   = $this->config->SMTPPass;
+            $mail->SMTPSecure = $this->config->SMTPCrypto === 'ssl' ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
+            $mail->Port       = $this->config->SMTPPort;
+            $mail->Timeout    = $this->config->SMTPTimeout;
+
+            // Enable verbose debug output in development
+            if (ENVIRONMENT === 'development') {
+                $mail->SMTPDebug = SMTP::DEBUG_OFF; // Set to DEBUG_SERVER for detailed logs
+            }
+
+            // Sender
+            $mail->setFrom($this->config->fromEmail, $this->config->fromName);
+            
+            // Content type
+            $mail->isHTML($this->config->mailType === 'html');
+            $mail->CharSet = $this->config->charset;
+
+            return $mail;
+        } catch (Exception $e) {
+            log_message('error', 'Failed to configure PHPMailer: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Send assignment notification email
+     */
+    public function sendAssignmentNotification(string $recipientEmail, string $recipientName, array $data): bool
+    {
+        try {
+            $requestNo = $data['request_no'] ?? 'Unknown';
+            $clientName = $data['client_name'] ?? $data['student_name'] ?? 'Client';
+            $office = $data['office'] ?? $data['campus'] ?? 'Office';
+            $notes = $data['assignment_notes'] ?? '';
+            $requestType = $data['request_type'] ?? 'task';
+
+            $subject = "New Task Assigned: {$requestNo}";
+            
+            $message = $this->buildAssignmentEmailBody($recipientName, $requestNo, $clientName, $office, $notes, $requestType);
+
+            return $this->sendEmail($recipientEmail, $subject, $message);
+        } catch (\Exception $e) {
+            log_message('error', 'Failed to send assignment email: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Send status update notification email
+     */
+    public function sendStatusUpdateNotification(string $recipientEmail, string $recipientName, array $data): bool
+    {
+        try {
+            $requestNo = $data['request_no'] ?? 'Unknown';
+            $clientName = $data['client_name'] ?? 'Client';
+            $office = $data['office'] ?? 'Office';
+            $fromStatus = $data['from_status'] ?? 'unknown';
+            $toStatus = $data['to_status'] ?? 'unknown';
+            $staffName = $data['staff_name'] ?? 'Staff member';
+            $requestType = $data['request_type'] ?? 'task';
+
+            $subject = "Task Status Update: {$requestNo}";
+            
+            $message = $this->buildStatusUpdateEmailBody($recipientName, $requestNo, $clientName, $office, $fromStatus, $toStatus, $staffName, $requestType);
+
+            return $this->sendEmail($recipientEmail, $subject, $message);
+        } catch (\Exception $e) {
+            log_message('error', 'Failed to send status update email: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Send task routed notification email
+     */
+    public function sendTaskRoutedNotification(string $recipientEmail, string $recipientName, array $data): bool
+    {
+        try {
+            $requestNo = $data['request_no'] ?? 'Unknown';
+            $fromUser = $data['from_user'] ?? 'A staff member';
+            $notes = $data['notes'] ?? 'No additional notes provided.';
+            $requestType = $data['request_type'] ?? 'task';
+
+            $subject = "Task Routed to You: {$requestNo}";
+            
+            $message = $this->buildTaskRoutedEmailBody($recipientName, $requestNo, $fromUser, $notes, $requestType);
+
+            return $this->sendEmail($recipientEmail, $subject, $message);
+        } catch (\Exception $e) {
+            log_message('error', 'Failed to send task routed email: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Core email sending method using PHPMailer
+     */
+    private function sendEmail(string $to, string $subject, string $message): bool
+    {
+        try {
+            $mail = $this->createMailer();
+            
+            // Recipient
+            $mail->addAddress($to);
+            
+            // Content
+            $mail->Subject = $subject;
+            $mail->Body    = $message;
+            
+            // Alternative plain text body for non-HTML mail clients
+            if ($this->config->mailType === 'html') {
+                $mail->AltBody = strip_tags($message);
+            }
+
+            // Send email
+            $mail->send();
+            
+            log_message('info', "Email sent successfully to {$to}");
+            return true;
+            
+        } catch (Exception $e) {
+            log_message('error', "PHPMailer Error: {$mail->ErrorInfo}");
+            log_message('error', 'Email sending exception: ' . $e->getMessage());
+            return false;
+        } catch (\Exception $e) {
+            log_message('error', 'Email sending exception: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Build assignment email body (HTML)
+     */
+    private function buildAssignmentEmailBody(string $recipientName, string $requestNo, string $clientName, string $office, string $notes, string $requestType): string
+    {
+        $requestTypeLabel = $this->formatRequestType($requestType);
+        $appUrl = base_url();
+        $dashboardUrl = base_url('staff/dashboard');
+
+        return <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background-color: #0056b3; color: white; padding: 20px; text-align: center; }
+        .content { background-color: #f9f9f9; padding: 20px; border: 1px solid #ddd; }
+        .details { background-color: white; padding: 15px; margin: 15px 0; border-left: 4px solid #0056b3; }
+        .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
+        .button { display: inline-block; padding: 10px 20px; background-color: #0056b3; color: white; text-decoration: none; border-radius: 5px; margin: 10px 0; }
+        .label { font-weight: bold; color: #0056b3; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>🔔 New Task Assignment</h2>
+        </div>
+        <div class="content">
+            <p>Hello <strong>{$recipientName}</strong>,</p>
+            <p>You have been assigned a new {$requestTypeLabel}. Please review the details below:</p>
+            
+            <div class="details">
+                <p><span class="label">Request No:</span> {$requestNo}</p>
+                <p><span class="label">Client/Requester:</span> {$clientName}</p>
+                <p><span class="label">Office/Campus:</span> {$office}</p>
+                <p><span class="label">Type:</span> {$requestTypeLabel}</p>
+                {$this->renderNotes($notes)}
+            </div>
+            
+            <p style="text-align: center;">
+                <a href="{$dashboardUrl}" class="button">View Task Details</a>
+            </p>
+            
+            <p>Please log in to your dashboard to start working on this task.</p>
+        </div>
+        <div class="footer">
+            <p>This is an automated notification from SKSU ICT Service Management System.</p>
+            <p>Do not reply to this email.</p>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+    }
+
+    /**
+     * Build status update email body (HTML)
+     */
+    private function buildStatusUpdateEmailBody(string $recipientName, string $requestNo, string $clientName, string $office, string $fromStatus, string $toStatus, string $staffName, string $requestType): string
+    {
+        $requestTypeLabel = $this->formatRequestType($requestType);
+        $dashboardUrl = base_url('staff/dashboard');
+        $fromStatusLabel = $this->formatStatus($fromStatus);
+        $toStatusLabel = $this->formatStatus($toStatus);
+
+        return <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background-color: #28a745; color: white; padding: 20px; text-align: center; }
+        .content { background-color: #f9f9f9; padding: 20px; border: 1px solid #ddd; }
+        .details { background-color: white; padding: 15px; margin: 15px 0; border-left: 4px solid #28a745; }
+        .status-change { background-color: #fff3cd; padding: 10px; border-radius: 5px; margin: 10px 0; text-align: center; }
+        .status { display: inline-block; padding: 5px 15px; border-radius: 3px; font-weight: bold; }
+        .status-from { background-color: #ffc107; color: #333; }
+        .status-to { background-color: #28a745; color: white; }
+        .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
+        .button { display: inline-block; padding: 10px 20px; background-color: #28a745; color: white; text-decoration: none; border-radius: 5px; margin: 10px 0; }
+        .label { font-weight: bold; color: #28a745; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>📊 Task Status Updated</h2>
+        </div>
+        <div class="content">
+            <p>Hello <strong>{$recipientName}</strong>,</p>
+            <p>A task you're supervising has been updated by <strong>{$staffName}</strong>.</p>
+            
+            <div class="details">
+                <p><span class="label">Request No:</span> {$requestNo}</p>
+                <p><span class="label">Client/Requester:</span> {$clientName}</p>
+                <p><span class="label">Office/Campus:</span> {$office}</p>
+                <p><span class="label">Type:</span> {$requestTypeLabel}</p>
+                <p><span class="label">Updated By:</span> {$staffName}</p>
+            </div>
+            
+            <div class="status-change">
+                <p><strong>Status Changed:</strong></p>
+                <span class="status status-from">{$fromStatusLabel}</span>
+                <span style="font-size: 20px; margin: 0 10px;">→</span>
+                <span class="status status-to">{$toStatusLabel}</span>
+            </div>
+            
+            <p style="text-align: center;">
+                <a href="{$dashboardUrl}" class="button">View Task Details</a>
+            </p>
+            
+            <p>Log in to your dashboard to see the full details and any notes added.</p>
+        </div>
+        <div class="footer">
+            <p>This is an automated notification from SKSU ICT Service Management System.</p>
+            <p>Do not reply to this email.</p>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+    }
+
+    /**
+     * Build task routed email body (HTML)
+     */
+    private function buildTaskRoutedEmailBody(string $recipientName, string $requestNo, string $fromUser, string $notes, string $requestType): string
+    {
+        $requestTypeLabel = $this->formatRequestType($requestType);
+        $dashboardUrl = base_url('staff/dashboard');
+
+        return <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background-color: #17a2b8; color: white; padding: 20px; text-align: center; }
+        .content { background-color: #f9f9f9; padding: 20px; border: 1px solid #ddd; }
+        .details { background-color: white; padding: 15px; margin: 15px 0; border-left: 4px solid #17a2b8; }
+        .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
+        .button { display: inline-block; padding: 10px 20px; background-color: #17a2b8; color: white; text-decoration: none; border-radius: 5px; margin: 10px 0; }
+        .label { font-weight: bold; color: #17a2b8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>🔄 Task Routed to You</h2>
+        </div>
+        <div class="content">
+            <p>Hello <strong>{$recipientName}</strong>,</p>
+            <p>A task has been routed to you by <strong>{$fromUser}</strong>.</p>
+            
+            <div class="details">
+                <p><span class="label">Request No:</span> {$requestNo}</p>
+                <p><span class="label">Type:</span> {$requestTypeLabel}</p>
+                <p><span class="label">Routed By:</span> {$fromUser}</p>
+                {$this->renderNotes($notes)}
+            </div>
+            
+            <p style="text-align: center;">
+                <a href="{$dashboardUrl}" class="button">View Task Details</a>
+            </p>
+            
+            <p>Please log in to your dashboard to review and work on this task.</p>
+        </div>
+        <div class="footer">
+            <p>This is an automated notification from SKSU ICT Service Management System.</p>
+            <p>Do not reply to this email.</p>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+    }
+
+    /**
+     * Helper: Render notes section
+     */
+    private function renderNotes(string $notes): string
+    {
+        if (empty($notes)) {
+            return '';
+        }
+        
+        $escapedNotes = htmlspecialchars($notes, ENT_QUOTES, 'UTF-8');
+        return '<p><span class="label">Notes:</span><br>' . nl2br($escapedNotes) . '</p>';
+    }
+
+    /**
+     * Helper: Format request type for display
+     */
+    private function formatRequestType(string $type): string
+    {
+        $types = [
+            'repair_request' => 'Service/Repair Request',
+            'id_request' => 'ID Card Request',
+            'replacement' => 'ID Card Replacement',
+            'reset' => 'Password Reset Request',
+        ];
+
+        return $types[$type] ?? ucwords(str_replace('_', ' ', $type));
+    }
+
+    /**
+     * Helper: Format status for display
+     */
+    private function formatStatus(string $status): string
+    {
+        return ucwords(str_replace('_', ' ', $status));
+    }
+
+    /**
+     * Test email configuration
+     */
+    public function testEmailConfiguration(string $testEmail): array
+    {
+        try {
+            $mail = $this->createMailer();
+            $mail->addAddress($testEmail);
+            
+            $subject = 'Test Email - SKSU ICT Notification System';
+            $message = <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background-color: #0056b3; color: white; padding: 20px; text-align: center; }
+        .content { background-color: #f9f9f9; padding: 20px; border: 1px solid #ddd; }
+        .info { background-color: #e7f3ff; padding: 10px; border-left: 4px solid #0056b3; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>✅ Email Configuration Test</h2>
+        </div>
+        <div class="content">
+            <p>This is a test email from SKSU ICT Service Management System using <strong>PHPMailer</strong>.</p>
+            <p>If you receive this email, your email configuration is working correctly.</p>
+            <div class="info">
+                <p><strong>Test sent at:</strong> {$this->getFormattedDateTime()}</p>
+                <p><strong>SMTP Host:</strong> {$this->config->SMTPHost}</p>
+                <p><strong>SMTP Port:</strong> {$this->config->SMTPPort}</p>
+                <p><strong>Encryption:</strong> {$this->config->SMTPCrypto}</p>
+                <p><strong>PHPMailer Version:</strong> {$mail->Version}</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+
+            $mail->Subject = $subject;
+            $mail->Body    = $message;
+            $mail->AltBody = strip_tags($message);
+
+            $mail->send();
+
+            return [
+                'success' => true,
+                'message' => 'Test email sent successfully using PHPMailer v' . $mail->Version,
+                'debugger' => null,
+            ];
+        } catch (Exception $e) {
+            return [
+                'success' => false,
+                'message' => 'PHPMailer Error: ' . $mail->ErrorInfo ?? $e->getMessage(),
+                'debugger' => $e->getMessage(),
+            ];
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'message' => 'Exception: ' . $e->getMessage(),
+                'debugger' => null,
+            ];
+        }
+    }
+
+    /**
+     * Get formatted date time
+     */
+    private function getFormattedDateTime(): string
+    {
+        return date('Y-m-d H:i:s');
+    }
+}

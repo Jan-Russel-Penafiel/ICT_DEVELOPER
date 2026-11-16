@@ -162,7 +162,7 @@ $availableStaff = $availableStaff ?? [];
 
 <!-- Route Task Modals -->
 <?php foreach ($tasks as $task): ?>
-<dialog id="route-task-<?= $task['id'] ?>" class="modal">
+<dialog id="route-task-<?= $task['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Route Task — <?= esc($task['request_no']) ?></h2>
         <button type="button" class="modal-close" data-modal-close>×</button>

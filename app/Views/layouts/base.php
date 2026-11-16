@@ -6,7 +6,7 @@
     <title><?= esc($title ?? 'SKSU-IOMS Service Portal') ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <style>
-        :root{--ink:#15231e;--muted:#607069;--line:#dfe7e2;--surface:#fff;--canvas:#f5f7f5;--forest:#087b43;--forest-dark:#056237;--mint:#eaf5ef;--danger:#b42318;--page-container-width:min(1320px,calc(100% - 32px))}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}.site-header{background:transparent;border-bottom:1px solid transparent;color:var(--forest-dark);box-shadow:none}.nav-shell{width:var(--page-container-width);min-height:49px;margin:auto;display:flex;align-items:center;gap:14px}.brand{display:inline-flex;align-items:center;gap:8px;color:var(--forest-dark);text-decoration:none;white-space:nowrap}.brand img{width:32px;height:32px;object-fit:contain}.brand-copy{display:grid;line-height:1.05}.brand-copy strong{font-size:12px;letter-spacing:.04em}.brand-copy small{margin-top:3px;color:#458467;font-size:8px;letter-spacing:.08em}.site-nav{display:flex;align-items:center;gap:2px;min-width:0}.site-nav a{color:var(--forest-dark);text-decoration:none;padding:7px 9px;border-radius:5px;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap}.site-nav a:hover,.site-nav a:focus-visible{background:rgba(8,123,67,.1);outline:0}.site-nav .nav-action{background:var(--forest);border:1px solid var(--forest);color:#fff}.site-nav .nav-action:hover{background:var(--forest-dark);border-color:var(--forest-dark)}.account-menu{position:relative;margin-left:auto}.account-menu summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:4px 9px 4px 5px;border:1px solid rgba(8,123,67,.35);border-radius:6px;color:var(--forest-dark);cursor:pointer;list-style:none}.account-menu summary::-webkit-details-marker{display:none}.profile-avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--forest);color:#fff;font-size:11px;font-weight:850}.profile-name{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:750}.profile-caret{font-size:11px}.account-menu-panel{position:absolute;z-index:20;right:0;top:calc(100% + 7px);width:205px;padding:10px;border:1px solid #dbe8e0;border-radius:7px;background:#fff;color:var(--ink);box-shadow:0 12px 28px rgba(14,40,26,.18)}.account-menu-panel p{margin:0 0 8px;padding:0 4px;font-size:12px}.account-menu-panel .account-caption{display:block;color:var(--muted);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.06em}.account-menu-panel a{display:block;padding:8px;border-radius:5px;color:var(--ink);font-size:12px;text-decoration:none}.account-menu-panel a:hover{background:var(--mint);color:var(--forest-dark)}.wrap{width:var(--page-container-width);margin:26px auto 48px}.panel{margin-bottom:20px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(15,35,26,.04)}h1,h2{margin:0 0 9px;line-height:1.2;letter-spacing:-.025em}h1{font-size:27px}h2{font-size:18px}p{margin:0 0 14px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.full{grid-column:1/-1}label{display:grid;gap:6px;font-size:13px;font-weight:700}input,select,textarea{width:100%;min-height:40px;padding:9px 10px;border:1px solid #b9c7bf;border-radius:5px;background:#fff;color:var(--ink);font:inherit}textarea{min-height:auto;resize:vertical}input:focus,select:focus,textarea:focus{outline:3px solid #b9e4d1;border-color:var(--forest)}.button{display:inline-flex;justify-content:center;align-items:center;min-height:36px;padding:8px 13px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:1.1;text-decoration:none;cursor:pointer}.button:hover{background:var(--forest-dark);border-color:var(--forest-dark)}.button.secondary{background:#fff;color:var(--forest)}a{color:var(--forest);font-weight:650}.table-wrap{overflow-x:auto;padding:0}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{background:#f1f6f3;color:#466055;font-size:11px;letter-spacing:.06em;text-transform:uppercase}tr:last-child td{border-bottom:0}.chip{display:inline-flex;padding:3px 8px;border-radius:999px;background:var(--mint);color:var(--forest-dark);font-size:11px;font-weight:800;text-transform:capitalize}.notice{margin-bottom:16px;padding:12px 14px;border:1px solid #acd7bf;border-left:4px solid var(--forest);border-radius:5px;background:var(--mint)}.notice.error{border-color:#f3c2be;border-left-color:var(--danger);background:#fff2f1;color:#7a271a}.modal{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 40px);padding:0;border:0;border-radius:10px;color:var(--ink);box-shadow:0 24px 70px rgba(5,32,19,.32)}.modal::backdrop{background:rgba(8,27,17,.52);backdrop-filter:blur(2px)}.modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px 0}.modal-header h2{font-size:18px;margin:0}.modal-close{width:30px;min-height:30px;padding:0;border:0;border-radius:50%;background:#eff5f1;color:#355145;font-size:20px;line-height:1;cursor:pointer}.modal-body{padding:18px 22px 22px}.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin:20px 0 0}.homepage-track{display:flex;align-items:end;gap:10px;max-width:580px;margin-top:18px}.homepage-track label{flex:1}@media(max-width:900px){.nav-shell{min-height:50px;padding:8px 0;flex-wrap:wrap}.site-nav{overflow-x:auto;order:2;flex:1}.account-menu{order:1}.wrap{margin-top:20px}}@media(max-width:520px){.grid{grid-template-columns:1fr}.panel{padding:18px}.brand-copy small{display:none}.site-nav a{padding:6px 7px;font-size:11px}.modal-header,.modal-body{padding-left:18px;padding-right:18px}.profile-name{display:none}.homepage-track{align-items:stretch;flex-direction:column}}
+        :root{--ink:#15231e;--muted:#607069;--line:#dfe7e2;--surface:#fff;--canvas:#f5f7f5;--forest:#087b43;--forest-dark:#056237;--mint:#eaf5ef;--danger:#b42318;--page-container-width:min(1320px,calc(100% - 32px))}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}.site-header{background:transparent;border-bottom:1px solid transparent;color:var(--forest-dark);box-shadow:none}.nav-shell{width:var(--page-container-width);min-height:49px;margin:auto;display:flex;align-items:center;gap:14px}.brand{display:inline-flex;align-items:center;gap:8px;color:var(--forest-dark);text-decoration:none;white-space:nowrap}.brand img{width:32px;height:32px;object-fit:contain}.brand-copy{display:grid;line-height:1.05}.brand-copy strong{font-size:12px;letter-spacing:.04em}.brand-copy small{margin-top:3px;color:#458467;font-size:8px;letter-spacing:.08em}.site-nav{display:flex;align-items:center;gap:2px;min-width:0}.site-nav a{color:var(--forest-dark);text-decoration:none;padding:7px 9px;border-radius:5px;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap}.site-nav a:hover,.site-nav a:focus-visible{background:rgba(8,123,67,.1);outline:0}.site-nav .nav-action{background:var(--forest);border:1px solid var(--forest);color:#fff}.site-nav .nav-action:hover{background:var(--forest-dark);border-color:var(--forest-dark)}.account-menu{position:relative;margin-left:auto}.account-menu summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:4px 9px 4px 5px;border:1px solid rgba(8,123,67,.35);border-radius:6px;color:var(--forest-dark);cursor:pointer;list-style:none}.account-menu summary::-webkit-details-marker{display:none}.profile-avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--forest);color:#fff;font-size:11px;font-weight:850}.profile-name{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:750}.profile-caret{font-size:11px}.account-menu-panel{position:absolute;z-index:20;right:0;top:calc(100% + 7px);width:205px;padding:10px;border:1px solid #dbe8e0;border-radius:7px;background:#fff;color:var(--ink);box-shadow:0 12px 28px rgba(14,40,26,.18)}.account-menu-panel p{margin:0 0 8px;padding:0 4px;font-size:12px}.account-menu-panel .account-caption{display:block;color:var(--muted);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.06em}.account-menu-panel a{display:block;padding:8px;border-radius:5px;color:var(--ink);font-size:12px;text-decoration:none}.account-menu-panel a:hover{background:var(--mint);color:var(--forest-dark)}.wrap{width:var(--page-container-width);margin:26px auto 48px}.panel{margin-bottom:20px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(15,35,26,.04)}h1,h2{margin:0 0 9px;line-height:1.2;letter-spacing:-.025em}h1{font-size:27px}h2{font-size:18px}p{margin:0 0 14px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.full{grid-column:1/-1}label{display:grid;gap:6px;font-size:13px;font-weight:700}input,select,textarea{width:100%;min-height:40px;padding:9px 10px;border:1px solid #b9c7bf;border-radius:5px;background:#fff;color:var(--ink);font:inherit}textarea{min-height:auto;resize:vertical}input:focus,select:focus,textarea:focus{outline:3px solid #b9e4d1;border-color:var(--forest)}.button{display:inline-flex;justify-content:center;align-items:center;min-height:36px;padding:8px 13px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:1.1;text-decoration:none;cursor:pointer}.button:hover{background:var(--forest-dark);border-color:var(--forest-dark)}.button.secondary{background:#fff;color:var(--forest)}a{color:var(--forest);font-weight:650}.table-wrap{overflow-x:auto;padding:0}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{background:#f1f6f3;color:#466055;font-size:11px;letter-spacing:.06em;text-transform:uppercase}tr:last-child td{border-bottom:0}.chip{display:inline-flex;padding:3px 8px;border-radius:999px;background:var(--mint);color:var(--forest-dark);font-size:11px;font-weight:800;text-transform:capitalize}.notice{margin-bottom:16px;padding:12px 14px;border:1px solid #acd7bf;border-left:4px solid var(--forest);border-radius:5px;background:var(--mint)}.notice.error{border-color:#f3c2be;border-left-color:var(--danger);background:#fff2f1;color:#7a271a}.modal{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 40px);padding:0;border:0;border-radius:10px;color:var(--ink);box-shadow:0 24px 70px rgba(5,32,19,.32)}.modal-wide{width:min(1100px,calc(100% - 28px))}.modal::backdrop{background:rgba(8,27,17,.52);backdrop-filter:blur(2px)}.modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px 0}.modal-header h2{font-size:18px;margin:0}.modal-close{width:30px;min-height:30px;padding:0;border:0;border-radius:50%;background:#eff5f1;color:#355145;font-size:20px;line-height:1;cursor:pointer}.modal-body{padding:18px 22px 22px}.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin:20px 0 0}.homepage-track{display:flex;align-items:end;gap:10px;max-width:580px;margin-top:18px}.homepage-track label{flex:1}@media(max-width:900px){.nav-shell{min-height:50px;padding:8px 0;flex-wrap:wrap}.site-nav{overflow-x:auto;order:2;flex:1}.account-menu{order:1}.wrap{margin-top:20px}}@media(max-width:520px){.grid{grid-template-columns:1fr}.panel{padding:18px}.brand-copy small{display:none}.site-nav a{padding:6px 7px;font-size:11px}.modal-header,.modal-body{padding-left:18px;padding-right:18px}.profile-name{display:none}.homepage-track{align-items:stretch;flex-direction:column}}
 
         /* Thin scrollbars - Emerald Green from palette */
         *{scrollbar-width:thin;scrollbar-color:var(--forest) transparent}*::-webkit-scrollbar{width:6px;height:6px}*::-webkit-scrollbar-track{background:transparent}*::-webkit-scrollbar-thumb{background:var(--forest);border-radius:3px}*::-webkit-scrollbar-thumb:hover{background:var(--forest-dark)}*::-webkit-scrollbar-corner{background:transparent}
@@ -161,6 +161,7 @@ if ($validationErrors) {
     <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6"/></symbol>
     <symbol id="icon-task" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></symbol>
     <symbol id="icon-report" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 12h6M9 16h6"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0v5c0 .6-.4 1.2-.9 1.6l-1.6 1.2c-.4.4-.5 1-.2 1.5.2.4.7.7 1.2.7h15c.5 0 1-.3 1.2-.7.3-.5.2-1.1-.2-1.5l-1.6-1.2c-.5-.4-.9-1-.9-1.6V8Z"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
 </svg>
 <header class="site-header">
     <div class="nav-shell">
@@ -216,6 +217,16 @@ if ($validationErrors) {
                 <a href="<?= site_url('/') ?>"><svg class="nav-icon"><use href="#icon-home"></use></svg><span>Home</span></a><a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a><a class="nav-action" href="<?= site_url('login') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff sign in</span></a>
             <?php endif ?>
         </nav>
+        <?php if (auth()->loggedIn()): ?>
+            <!-- Notifications Bell -->
+            <a href="<?= site_url('staff/notifications') ?>" class="notification-bell" style="position: relative; display: inline-flex; align-items: center; padding: 8px; border-radius: 50%; text-decoration: none; color: #fff; transition: background 0.2s;" 
+               onmouseover="this.style.background='rgba(255,255,255,0.14)'" 
+               onmouseout="this.style.background='transparent'"
+               aria-label="View notifications">
+                <svg class="nav-icon" style="width: 20px; height: 20px;"><use href="#icon-bell"></use></svg>
+                <span class="notification-badge" style="position: absolute; top: 4px; right: 4px; display: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #dc3545; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;"></span>
+            </a>
+        <?php endif ?>
         <?php if (auth()->loggedIn()): $headerUser = auth()->user(); $displayName = (string) ($headerUser->username ?? 'Account'); ?>
             <details class="account-menu">
                 <summary aria-label="Open account menu"><span class="profile-avatar"><?= esc(strtoupper(substr($displayName, 0, 1))) ?></span><span class="profile-name"><?= esc($displayName) ?></span><span class="profile-caret" aria-hidden="true">⌄</span></summary>
@@ -334,6 +345,95 @@ function applyCampusChartFilters() {
 }
 campusChartFilter?.addEventListener('change', applyCampusChartFilters);
 seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
+
+// Notification system - Poll for unread count
+<?php if (auth()->loggedIn()): ?>
+(function() {
+    const notificationBadge = document.querySelector('.notification-badge');
+    
+    if (!notificationBadge) return;
+    
+    // Update notification count
+    function updateNotificationCount() {
+        fetch('<?= base_url('staff/notifications/unread-count') ?>', {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && notificationBadge) {
+                if (data.count > 0) {
+                    notificationBadge.textContent = data.count > 99 ? '99+' : data.count;
+                    notificationBadge.style.display = 'inline-block';
+                } else {
+                    notificationBadge.style.display = 'none';
+                }
+            }
+        })
+        .catch(error => console.error('Failed to fetch notification count:', error));
+    }
+    
+    // Initial load
+    updateNotificationCount();
+    
+    // Poll every 30 seconds
+    setInterval(updateNotificationCount, 30000);
+})();
+<?php endif; ?>
+
+// Highlight row from notification click
+(function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const highlightId = urlParams.get('highlight');
+    
+    if (!highlightId) return;
+    
+    // Find the row to highlight - try multiple selector patterns
+    const selectors = [
+        `tr[data-request-id="${highlightId}"]`,
+        `tr[data-id="${highlightId}"]`,
+        `[data-repair-id="${highlightId}"]`,
+        `#request-${highlightId}`,
+        `#repair-${highlightId}`
+    ];
+    
+    let targetRow = null;
+    for (const selector of selectors) {
+        targetRow = document.querySelector(selector);
+        if (targetRow) break;
+    }
+    
+    if (!targetRow) {
+        // Try to find by request number in the first cell
+        const allRows = document.querySelectorAll('.data-table tbody tr');
+        for (const row of allRows) {
+            const firstCell = row.querySelector('td');
+            if (firstCell && firstCell.textContent.includes(highlightId)) {
+                targetRow = row;
+                break;
+            }
+        }
+    }
+    
+    if (targetRow) {
+        // Add persistent highlight styling with a special class
+        targetRow.classList.add('notification-highlighted');
+        targetRow.style.backgroundColor = '#fef3c7';
+        targetRow.style.borderLeft = '4px solid #f59e0b';
+        targetRow.style.transition = 'all 0.3s ease';
+        
+        // Scroll into view
+        setTimeout(() => {
+            targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+        
+        // Clean up URL (remove highlight parameter) but keep the highlight
+        const url = new URL(window.location);
+        url.searchParams.delete('highlight');
+        window.history.replaceState({}, '', url);
+    }
+})();
 
 </script>
 </body>

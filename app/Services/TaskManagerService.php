@@ -140,7 +140,8 @@ final class TaskManagerService
             $this->notificationModel->createAssignmentNotification(
                 $assignedToUserId,
                 $requestId,
-                $notificationData
+                $notificationData,
+                $requestType
             );
 
             $db->transCommit();
@@ -287,7 +288,8 @@ final class TaskManagerService
             $this->notificationModel->createAssignmentNotification(
                 $newStaffUserId,
                 $requestId,
-                $notificationData
+                $notificationData,
+                $requestType
             );
 
             $db->transCommit();

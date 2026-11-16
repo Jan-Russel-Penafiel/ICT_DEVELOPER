@@ -33,7 +33,7 @@ $requests = $requests ?? [];
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody><?php foreach ($requests as $item): ?><tr>
+            <tbody><?php foreach ($requests as $item): ?><tr data-request-id="<?= esc($item['id']) ?>">
                         <td><?= esc($item['ref_no']) ?></td>
                         <td><?= esc($item['requester_name']) ?><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['channel']) ?></td>
@@ -72,7 +72,7 @@ $requests = $requests ?? [];
         </table>
     </div>
 </section>
-<?php foreach ($requests as $item): ?><dialog id="reset-edit-<?= $item['id'] ?>" class="modal">
+<?php foreach ($requests as $item): ?><dialog id="reset-edit-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
@@ -82,7 +82,7 @@ $requests = $requests ?? [];
             </form>
         </div>
     </dialog>
-    <dialog id="reset-status-<?= $item['id'] ?>" class="modal">
+    <dialog id="reset-status-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Update reset status</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>

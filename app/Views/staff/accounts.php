@@ -67,7 +67,7 @@ $individualCampuses = array_values(array_unique(array_map(static fn ($account) =
 </section>
 </section>
 <?php foreach ($individualAccounts as $account): ?>
-<dialog id="individual-edit-<?= $account['id'] ?>" class="modal">
+<dialog id="individual-edit-<?= $account['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Edit individual institutional account</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
@@ -101,7 +101,7 @@ $individualCampuses = array_values(array_unique(array_map(static fn ($account) =
     .account-tab span{display:inline-flex;min-width:20px;justify-content:center;margin-left:4px;padding:2px 6px;border-radius:999px;background:var(--mint);font-size:10px}
 </style>
 
-<dialog id="create-individual-account" class="modal" data-open-on-error>
+<dialog id="create-individual-account" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Create individual institutional account</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
@@ -155,7 +155,7 @@ foreach ($sectionsByCampus as $sections) {
     ],
 ]) ?>
 
-<dialog id="import-accounts" class="modal" data-open-on-error>
+<dialog id="import-accounts" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Student list per section</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
@@ -251,7 +251,7 @@ filterAccountSections();
 </section>
 </div>
 <?php foreach ($batches as $batch): ?>
-    <dialog id="batch-edit-<?= $batch['id'] ?>" class="modal">
+    <dialog id="batch-edit-<?= $batch['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit account batch</h2>
             <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
@@ -276,7 +276,7 @@ filterAccountSections();
             </form>
         </div>
     </dialog>
-    <dialog id="batch-status-<?= $batch['id'] ?>" class="modal">
+    <dialog id="batch-status-<?= $batch['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Update batch status</h2>
             <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>

@@ -117,7 +117,7 @@ $availableUsers = $availableUsers ?? [];
 </section>
 
 <!-- Create Staff Account Modal -->
-<dialog id="create-staff-account-modal" class="modal">
+<dialog id="create-staff-account-modal" class="modal modal-wide">
     <header class="modal-header">
         <h2>Create Staff Account</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
@@ -180,7 +180,7 @@ $availableUsers = $availableUsers ?? [];
 </dialog>
 
 <!-- Add Staff Modal -->
-<dialog id="add-staff-modal" class="modal">
+<dialog id="add-staff-modal" class="modal modal-wide">
     <header class="modal-header">
         <h2>Add Staff Member</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
@@ -220,7 +220,7 @@ $availableUsers = $availableUsers ?? [];
 </dialog>
 
 <!-- Staff Details Modal -->
-<dialog id="staff-details-modal" class="modal">
+<dialog id="staff-details-modal" class="modal modal-wide">
     <header class="modal-header">
         <div>
             <h2 id="details-username">Staff Member Details</h2>

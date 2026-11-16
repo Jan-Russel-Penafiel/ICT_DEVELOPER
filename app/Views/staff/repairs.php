@@ -57,7 +57,7 @@ $offices = $offices ?? [];
                 if (!empty($item['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
                 if (!empty($item['service_type_others'])) $serviceTypes[] = 'Others';
             ?>
-                <tr>
+                <tr data-request-id="<?= esc($item['id']) ?>">
                     <td>
                         <?= esc($item['request_no']) ?>
                         <span class="row-detail">
@@ -272,7 +272,7 @@ $offices = $offices ?? [];
 </dialog>
 
 <!-- Diagnosis Modal -->
-<dialog id="repair-diagnosis-<?= $item['id'] ?>" class="modal">
+<dialog id="repair-diagnosis-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Diagnosis — <?= esc($item['request_no']) ?></h2>
         <button type="button" class="modal-close" data-modal-close>×</button>
@@ -318,7 +318,7 @@ $offices = $offices ?? [];
 </dialog>
 
 <!-- Assessment Modal -->
-<dialog id="repair-assessment-<?= $item['id'] ?>" class="modal">
+<dialog id="repair-assessment-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Assessment — <?= esc($item['request_no']) ?></h2>
         <button type="button" class="modal-close" data-modal-close>×</button>
@@ -340,7 +340,7 @@ $offices = $offices ?? [];
 </dialog>
 
 <!-- Conforme Modal -->
-<dialog id="repair-conforme-<?= $item['id'] ?>" class="modal">
+<dialog id="repair-conforme-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Client Acknowledgment — <?= esc($item['request_no']) ?></h2>
         <button type="button" class="modal-close" data-modal-close>×</button>
@@ -363,7 +363,7 @@ $offices = $offices ?? [];
 
 <?php if (staff_can('admin')): ?>
 <!-- Edit Modal -->
-<dialog id="repair-edit-<?= $item['id'] ?>" class="modal">
+<dialog id="repair-edit-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Edit service request</h2>
         <button type="button" class="modal-close" data-modal-close>×</button>

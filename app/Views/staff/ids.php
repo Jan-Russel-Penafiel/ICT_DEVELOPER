@@ -38,7 +38,7 @@ $campuses = $campuses ?? [];
             </thead>
             <tbody>
                 <?php foreach ($requests as $item): ?>
-                    <tr>
+                    <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['campus']) ?></td>
@@ -85,7 +85,7 @@ $campuses = $campuses ?? [];
     </div>
 </section>
 <?php foreach ($requests as $item): ?>
-    <dialog id="id-status-<?= esc((string) $item['id']) ?>" class="modal">
+    <dialog id="id-status-<?= esc((string) $item['id']) ?>" class="modal modal-wide">
         <header class="modal-header">
             <div>
                 <h2>Update ID request</h2>
@@ -100,7 +100,7 @@ $campuses = $campuses ?? [];
     </dialog>
 <?php endforeach ?>
 <?php foreach ($requests as $item): ?>
-    <?php if (staff_can('admin', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal">
+    <?php if (staff_can('admin', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">
             <header class="modal-header">
                 <h2>Edit ID request</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
             </header>
@@ -113,7 +113,7 @@ $campuses = $campuses ?? [];
         
     <!-- Task Status Update Modal -->
     <?php if (!empty($item['assigned_to_username']) && auth()->id() == $item['assigned_to_user_id']): ?>
-    <dialog id="id-task-status-<?= $item['id'] ?>" class="modal">
+    <dialog id="id-task-status-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Update Task Status — <?= esc($item['reference_no']) ?></h2>
             <button type="button" class="modal-close" data-modal-close>×</button>

@@ -91,4 +91,16 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
 
     // Tasks Monitoring for ICT Director
     $routes->get('tasks-monitoring', 'Staff\TasksMonitoringController::index', ['filter' => 'group:ict_director']);
+
+    // Notifications routes
+    $routes->get('notifications', 'Staff\NotificationsController::index', ['filter' => 'auth']);
+    $routes->get('notifications/unread-count', 'Staff\NotificationsController::getUnreadCount', ['filter' => 'auth']);
+    $routes->get('notifications/recent', 'Staff\NotificationsController::getRecent', ['filter' => 'auth']);
+    $routes->post('notifications/(:num)/mark-read', 'Staff\NotificationsController::markAsRead/$1', ['filter' => 'auth']);
+    $routes->post('notifications/mark-all-read', 'Staff\NotificationsController::markAllAsRead', ['filter' => 'auth']);
+    $routes->get('notifications/cleanup', 'Staff\NotificationsController::cleanup', ['filter' => 'group:superadmin,ict_director']);
+    
+    // Email Test routes (superuser only)
+    $routes->get('email-test', 'Staff\EmailTestController::index', ['filter' => 'group:superuser']);
+    $routes->post('email-test/send', 'Staff\EmailTestController::sendTest', ['filter' => 'group:superuser']);
 });

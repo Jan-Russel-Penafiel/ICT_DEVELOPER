@@ -21,7 +21,7 @@ $campuses = $campuses ?? [];
         ['label' => 'School year', 'column' => 1, 'options' => array_merge([['value' => '', 'label' => 'All school years']], array_map(static fn ($year) => ['value' => $year, 'label' => $year], $years))],
     ],
 ]) ?>
-<dialog id="create-link" class="modal" data-open-on-error>
+<dialog id="create-link" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Create registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
     </header>
@@ -60,7 +60,7 @@ $campuses = $campuses ?? [];
         </table>
     </div>
 </section>
-<?php foreach ($links as $link): ?><dialog id="link-edit-<?= $link['id'] ?>" class="modal">
+<?php foreach ($links as $link): ?><dialog id="link-edit-<?= $link['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
         </header>

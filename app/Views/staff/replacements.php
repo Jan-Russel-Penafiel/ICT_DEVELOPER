@@ -16,7 +16,7 @@ $requests = $requests ?? [];
     'count' => count($requests),
     'filters' => [['label' => 'Status', 'column' => 3, 'options' => array_merge([['value' => '', 'label' => 'All statuses']], array_map(static fn ($value) => ['value' => $value, 'label' => $value], ['Active', 'Completed', 'Cancelled']))]],
 ]) ?>
-<?php if (staff_can('admin', 'cashier')): ?><dialog id="record-payment" class="modal" data-open-on-error>
+<?php if (staff_can('admin', 'cashier')): ?><dialog id="record-payment" class="modal modal-wide" data-open-on-error>
         <header class="modal-header">
             <h2>Record replacement payment</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
@@ -41,7 +41,7 @@ $requests = $requests ?? [];
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody><?php foreach ($requests as $item): ?><tr>
+            <tbody><?php foreach ($requests as $item): ?><tr data-request-id="<?= esc($item['id']) ?>">
                         <td><?= esc($item['reference_no']) ?></td>
                         <td><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></td>
                         <td><?= esc($item['or_number']) ?></td>

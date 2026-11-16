@@ -16,6 +16,7 @@ final class NotificationModel extends BaseIctModel
         'user_id',
         'type',
         'request_id',
+        'request_type',
         'message',
         'data',
         'is_read',
@@ -77,29 +78,37 @@ final class NotificationModel extends BaseIctModel
     /**
      * Create an assignment notification
      */
-    public function createAssignmentNotification(int $userId, int $requestId, array $data): int|false
+    public function createAssignmentNotification(int $userId, int $requestId, array $data, string $requestType = 'repair_request'): int|false
     {
         $message = sprintf(
             'New task assigned: %s - %s (%s)',
             $data['request_no'] ?? 'Unknown',
-            $data['client_name'] ?? 'Client',
-            $data['office'] ?? 'Office'
+            $data['client_name'] ?? $data['student_name'] ?? 'Client',
+            $data['office'] ?? $data['campus'] ?? 'Office'
         );
 
-        return $this->insert([
+        $notificationId = $this->insert([
             'user_id' => $userId,
             'type' => 'assignment',
             'request_id' => $requestId,
+            'request_type' => $requestType,
             'message' => $message,
             'data' => json_encode($data),
             'is_read' => 0,
         ]);
+
+        // Send email notification
+        if ($notificationId) {
+            $this->sendEmailNotification($userId, 'assignment', array_merge($data, ['request_type' => $requestType]));
+        }
+
+        return $notificationId;
     }
 
     /**
      * Create a status update notification
      */
-    public function createStatusUpdateNotification(int $userId, int $requestId, array $data): int|false
+    public function createStatusUpdateNotification(int $userId, int $requestId, array $data, string $requestType = 'repair_request'): int|false
     {
         $message = sprintf(
             'Task status updated: %s changed from %s to %s by %s',
@@ -109,14 +118,22 @@ final class NotificationModel extends BaseIctModel
             $data['staff_name'] ?? 'staff'
         );
 
-        return $this->insert([
+        $notificationId = $this->insert([
             'user_id' => $userId,
             'type' => 'status_update',
             'request_id' => $requestId,
+            'request_type' => $requestType,
             'message' => $message,
             'data' => json_encode($data),
             'is_read' => 0,
         ]);
+
+        // Send email notification
+        if ($notificationId) {
+            $this->sendEmailNotification($userId, 'status_update', array_merge($data, ['request_type' => $requestType]));
+        }
+
+        return $notificationId;
     }
 
     /**
@@ -153,5 +170,53 @@ final class NotificationModel extends BaseIctModel
             ->update();
 
         return $this->db->affectedRows();
+    }
+
+    /**
+     * Send email notification to user
+     */
+    private function sendEmailNotification(int $userId, string $type, array $data): void
+    {
+        try {
+            // Get user's email
+            $userModel = auth()->getProvider();
+            $user = $userModel->findById($userId);
+            
+            if ($user === null) {
+                log_message('warning', "Cannot send email: User {$userId} not found");
+                return;
+            }
+
+            $userEmail = $user->getEmail();
+            $userName = $user->username ?? 'User';
+
+            if (empty($userEmail)) {
+                log_message('warning', "Cannot send email: User {$userId} has no email address");
+                return;
+            }
+
+            // Send email using EmailService
+            $emailService = new \App\Services\EmailService();
+            
+            switch ($type) {
+                case 'assignment':
+                    $emailService->sendAssignmentNotification($userEmail, $userName, $data);
+                    break;
+                
+                case 'status_update':
+                    $emailService->sendStatusUpdateNotification($userEmail, $userName, $data);
+                    break;
+                
+                case 'task_routed':
+                    $emailService->sendTaskRoutedNotification($userEmail, $userName, $data);
+                    break;
+                
+                default:
+                    log_message('warning', "Unknown notification type: {$type}");
+            }
+        } catch (\Exception $e) {
+            // Log error but don't break the notification creation
+            log_message('error', 'Failed to send email notification: ' . $e->getMessage());
+        }
     }
 }
