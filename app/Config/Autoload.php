@@ -75,7 +75,9 @@ class Autoload extends AutoloadConfig
      *
      * @var list<string>
      */
-    public $files = [];
+    public $files = [
+        APPPATH . 'Helpers/activity_log_helper.php',
+    ];
 
     /**
      * -------------------------------------------------------------------

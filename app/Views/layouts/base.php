@@ -162,23 +162,25 @@ if ($validationErrors) {
     <symbol id="icon-task" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></symbol>
     <symbol id="icon-report" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 12h6M9 16h6"/></symbol>
     <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0v5c0 .6-.4 1.2-.9 1.6l-1.6 1.2c-.4.4-.5 1-.2 1.5.2.4.7.7 1.2.7h15c.5 0 1-.3 1.2-.7.3-.5.2-1.1-.2-1.5l-1.6-1.2c-.5-.4-.9-1-.9-1.6V8Z"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></symbol>
 </svg>
 <header class="site-header">
     <div class="nav-shell">
         <button class="nav-toggle" type="button" aria-label="Open navigation menu" aria-controls="site-navigation" aria-expanded="false">&#9776;</button>
         <a class="brand" href="<?= site_url('/') ?>">
-            <img src="<?= base_url('sksu.png') ?>" alt="SKSU logo">
+            <img src="<?= base_url('ccslogo.png') ?>" alt="SKSU logo">
             <span class="brand-copy"><strong>SKSU-IOMS</strong><small>Service Portal</small></span>
         </a>
         <nav id="site-navigation" class="site-nav" aria-label="Main navigation">
             <button class="mobile-nav-close" type="button" aria-label="Close navigation menu">&times;</button>
             <?php if (auth()->loggedIn()): ?>
                 <?php if (auth()->user()->inGroup('ict_director')): ?>
-                    <!-- ICT Director Navigation - Only Overview, Accomplished Reports, Tasks Monitoring, and Staff Accounts -->
+                    <!-- ICT Director Navigation - Only Overview, Accomplished Reports, Tasks Monitoring, Staff Accounts, and Activity Logs -->
                     <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
                     <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplished Reports</span></a>
                     <a href="<?= site_url('staff/tasks-monitoring') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Tasks Monitoring</span></a>
                     <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff Accounts</span></a>
+                    <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>Activity Logs</span></a>
                 <?php else: ?>
                     <!-- Navigation for other staff members -->
                     <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
@@ -204,6 +206,10 @@ if ($validationErrors) {
                     <?php if (staff_can('admin', 'ict')): ?>
                         <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
                     <?php endif ?>
+                    
+                    <?php if (!auth()->user()->inGroup('superadmin', 'admin', 'ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                        <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>My Activity</span></a>
+                    <?php endif ?>
                 <?php endif ?>
                 
                 <?php if (auth()->user()->inGroup('mit_chairperson', 'mis_chairperson') && !staff_can('admin')): ?>
@@ -212,6 +218,10 @@ if ($validationErrors) {
                 
                 <?php if (staff_can('admin')): ?>
                     <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff users</span></a>
+                <?php endif ?>
+                
+                <?php if (auth()->user()->inGroup('superadmin', 'admin', 'ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                    <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>All Activity Logs</span></a>
                 <?php endif ?>
             <?php else: ?>
                 <a href="<?= site_url('/') ?>"><svg class="nav-icon"><use href="#icon-home"></use></svg><span>Home</span></a><a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a><a class="nav-action" href="<?= site_url('login') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff sign in</span></a>

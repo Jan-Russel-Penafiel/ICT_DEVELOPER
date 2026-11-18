@@ -26,20 +26,86 @@ abstract class BaseController extends Controller
      */
 
     // protected $session;
+    protected $rbac;
 
     /**
      * @return void
      */
     public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
     {
-        // Load here all helpers you want to be available in your controllers that extend BaseController.
-        // Caution: Do not put the this below the parent::initController() call below.
-        // $this->helpers = ['form', 'url'];
+        // Load helpers
+        helper(['rbac']);
 
         // Caution: Do not edit this line.
         parent::initController($request, $response, $logger);
 
-        // Preload any models, libraries, etc, here.
-        // $this->session = service('session');
+        // Initialize RBAC service
+        $this->rbac = service('rbac');
+    }
+
+    /**
+     * Check if current user has permission
+     */
+    protected function can(string $permission): bool
+    {
+        return can($permission);
+    }
+
+    /**
+     * Check if current user lacks permission
+     */
+    protected function cannot(string $permission): bool
+    {
+        return cannot($permission);
+    }
+
+    /**
+     * Authorize permission or redirect with error
+     */
+    protected function authorize(string $permission, string $message = 'Access Denied'): void
+    {
+        if ($this->cannot($permission)) {
+            session()->setFlashdata('error', $message);
+            redirect()->back()->send();
+            exit;
+        }
+    }
+
+    /**
+     * Authorize role or redirect with error
+     */
+    protected function authorizeRole(string|array $role, string $message = 'Access Denied'): void
+    {
+        $roles = is_array($role) ? $role : [$role];
+        
+        if (!hasAnyRole($roles)) {
+            session()->setFlashdata('error', $message);
+            redirect()->back()->send();
+            exit;
+        }
+    }
+
+    /**
+     * Get current user
+     */
+    protected function user(): ?\CodeIgniter\Shield\Entities\User
+    {
+        return auth()->user();
+    }
+
+    /**
+     * Check if user is logged in
+     */
+    protected function isLoggedIn(): bool
+    {
+        return auth()->loggedIn();
+    }
+
+    /**
+     * Get authorization context for views
+     */
+    protected function getAuthContext(): array
+    {
+        return getAuthContext();
     }
 }

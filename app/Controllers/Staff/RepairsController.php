@@ -13,12 +13,19 @@ final class RepairsController extends BaseController
     public function __construct(private readonly RepairRequestService $repairs = new RepairRequestService()) {}
 
     public function index(): string 
-    { 
-        return view('staff/repairs', $this->repairs->indexData(staff_filter_user_id())); 
+    {
+        // Check permission using RBAC
+        $this->authorize('repairs.view');
+        
+        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
+        return view('staff/repairs', $this->repairs->indexData(staff_filter_user_id(), $departmentStaffIds)); 
     }
 
     public function update(int $id)
     {
+        // Authorize update permission
+        $this->authorize('repairs.update', 'You do not have permission to update repair requests');
+        
         $data = $this->request->getPost();
         $rules = [
             'office' => 'required|max_length[160]',
@@ -40,12 +47,18 @@ final class RepairsController extends BaseController
 
     public function delete(int $id) 
     { 
+        // Only admins can delete
+        $this->authorize('repairs.delete', 'You do not have permission to delete repair requests');
+        
         $this->repairs->archive($id); 
         return redirect()->to('staff/repairs')->with('success', 'Service request archived.'); 
     }
 
     public function receive(int $id)
     {
+        // Check if user can update repairs
+        $this->authorize('repairs.update');
+        
         try {
             $staffId = auth()->id();
             $this->repairs->receiveRequest($id, $staffId);
@@ -57,6 +70,9 @@ final class RepairsController extends BaseController
 
     public function diagnosis(int $id)
     {
+        // Check if user can update repairs
+        $this->authorize('repairs.update');
+        
         $data = $this->request->getPost();
         
         try {
@@ -71,6 +87,9 @@ final class RepairsController extends BaseController
 
     public function assessment(int $id)
     {
+        // Check if user can update repairs
+        $this->authorize('repairs.update');
+        
         $data = $this->request->getPost();
         $rules = ['assessment' => 'required|max_length[2000]'];
         
@@ -92,6 +111,9 @@ final class RepairsController extends BaseController
 
     public function conforme(int $id)
     {
+        // Check if user can update repairs
+        $this->authorize('repairs.update');
+        
         $data = $this->request->getPost();
         $rules = ['conforme_client_name' => 'required|max_length[160]'];
         
@@ -112,6 +134,9 @@ final class RepairsController extends BaseController
 
     public function reject(int $id)
     {
+        // Check if user can update repairs
+        $this->authorize('repairs.update');
+        
         $reason = $this->request->getPost('reason');
         
         if (empty($reason)) {

@@ -12,10 +12,10 @@ final class RepairRequestService
 {
     public function __construct(private readonly RepairRequestModel $requests = new RepairRequestModel()) {}
 
-    public function indexData(?int $filterByAssignedUserId = null): array 
+    public function indexData(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array 
     { 
         return [
-            'requests' => $this->requests->newestFirst($filterByAssignedUserId), 
+            'requests' => $this->requests->newestFirst($filterByAssignedUserId, $departmentStaffIds), 
             'offices' => $this->requests->officeOptions()
         ]; 
     }

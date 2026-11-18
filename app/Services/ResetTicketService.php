@@ -12,7 +12,7 @@ final class ResetTicketService
 {
     public function __construct(private readonly ResetRequestModel $requests = new ResetRequestModel()) {}
 
-    public function all(?int $filterByAssignedUserId = null): array { return $this->requests->newestFirst($filterByAssignedUserId); }
+    public function all(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array { return $this->requests->newestFirst($filterByAssignedUserId, $departmentStaffIds); }
 
     public function update(int $id, array $data): void
     {
@@ -32,6 +32,129 @@ final class ResetTicketService
         if (! $current) throw PageNotFoundException::forPageNotFound();
         $flow = ['requested'=>['verified','rejected'],'verified'=>['reset','rejected'],'reset'=>['closed']];
         if (! in_array($status, $flow[$current['status']] ?? [], true)) throw new RuntimeException('That status change is not allowed.');
+        
+        $fromStatus = $current['status'];
+        
         (new StatusTransitionService(db_connect()))->transition('reset_requests', $id, $status, ['verified','reset','closed','rejected'], 'reset_request', $status === 'verified' ? ['verified_by' => $userId] : []);
+        
+        // Notify chairpersons and supervisor on status update
+        if ($userId !== null) {
+            $this->notifyOnStatusUpdate($id, $current, $fromStatus, $status, $userId);
+        }
+    }
+    
+    /**
+     * Notify chairpersons and supervisor when reset ticket status is updated
+     */
+    private function notifyOnStatusUpdate(int $requestId, array $request, string $fromStatus, string $toStatus, int $staffId): void
+    {
+        try {
+            $notificationModel = new \App\Models\NotificationModel();
+            $taskAssignmentModel = new \App\Models\TaskAssignmentModel();
+            
+            // Get staff info
+            $userModel = auth()->getProvider();
+            $staff = $userModel->findById($staffId);
+            $staffName = $staff->username ?? 'Staff member';
+            
+            // Create notification data
+            $notificationData = [
+                'request_no' => $request['ref_no'] ?? '#' . $requestId,
+                'request_type' => 'reset_request',
+                'client_name' => $request['requester_name'] ?? 'N/A',
+                'office' => $request['office'] ?? 'N/A',
+                'staff_name' => $staffName,
+                'from_status' => $fromStatus,
+                'to_status' => $toStatus,
+            ];
+            
+            // Get the assignment to notify the supervisor
+            $assignment = $taskAssignmentModel->getCurrentAssignment($requestId, 'reset_request');
+            
+            if ($assignment !== null) {
+                $supervisorId = (int) $assignment['assigned_by_user_id'];
+                $assignedStaffId = (int) $assignment['assigned_to_user_id'];
+                
+                // Notify supervisor if different from the staff making the change
+                if ($supervisorId !== $staffId && $assignedStaffId === $staffId) {
+                    $notificationModel->createStatusUpdateNotification(
+                        $supervisorId,
+                        $requestId,
+                        $notificationData,
+                        'reset_request'
+                    );
+                }
+            }
+            
+            // Notify chairpersons
+            $this->notifyChairpersonsForResetUpdate($staffId, $requestId, $notificationData, $notificationModel);
+            
+        } catch (\Exception $e) {
+            // Log error but don't break the status change
+            log_message('error', 'Failed to send reset status update notifications: ' . $e->getMessage());
+        }
+    }
+    
+    /**
+     * Notify chairpersons (MIT/MIS) when their department staff updates reset ticket status
+     */
+    private function notifyChairpersonsForResetUpdate(int $staffId, int $requestId, array $notificationData, $notificationModel): void
+    {
+        try {
+            // Get staff member's department
+            $staffProfileModel = new \App\Models\StaffProfileModel();
+            $staffProfile = $staffProfileModel->where('user_id', $staffId)->first();
+            
+            if (!$staffProfile || empty($staffProfile['department'])) {
+                return;
+            }
+            
+            $department = $staffProfile['department'];
+            $userModel = auth()->getProvider();
+            
+            // Determine which chairperson group to notify based on department
+            $chairpersonGroup = null;
+            if (strtoupper($department) === 'MIT') {
+                $chairpersonGroup = 'mit_chairperson';
+            } elseif (strtoupper($department) === 'MIS') {
+                $chairpersonGroup = 'mis_chairperson';
+            }
+            
+            if ($chairpersonGroup === null) {
+                return;
+            }
+            
+            // Get all users in the chairperson group
+            $db = db_connect();
+            $chairpersons = $db->table('users')
+                ->select('users.id')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->where('auth_groups_users.group', $chairpersonGroup)
+                ->where('users.active', 1)
+                ->get()
+                ->getResultArray();
+            
+            // Notify each chairperson
+            foreach ($chairpersons as $chairperson) {
+                $chairpersonId = (int) $chairperson['id'];
+                
+                // Don't send notification to the staff member themselves if they are also a chairperson
+                if ($chairpersonId === $staffId) {
+                    continue;
+                }
+                
+                // Create notification for chairperson
+                $notificationModel->createStatusUpdateNotification(
+                    $chairpersonId,
+                    $requestId,
+                    $notificationData,
+                    'reset_request'
+                );
+            }
+            
+        } catch (\Exception $e) {
+            // Log error but don't break the status change
+            log_message('error', 'Failed to notify chairpersons for reset update: ' . $e->getMessage());
+        }
     }
 }

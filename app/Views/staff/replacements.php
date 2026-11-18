@@ -57,6 +57,10 @@ $requests = $requests ?? [];
                         <td>
                             <div class="row-actions"><?php if ($item['or_number'] !== null && trim((string) $item['or_number']) !== ''): ?><a class="button small outline" href="<?= site_url('staff/replacements/' . $item['id'] . '/receipt') ?>" target="_blank" rel="noopener">Print Official Receipt</a><?php endif ?>
                                 
+                                <?php if (strtolower($item['status']) !== 'paid' && $item['or_number'] === null): ?>
+                                    <button type="button" class="button small primary" data-modal-open="mark-paid-<?= $item['id'] ?>">Mark as Paid</button>
+                                <?php endif; ?>
+                                
                                 <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
                                     <?php 
                                     // Don't show assign button for completed/cancelled
@@ -80,4 +84,37 @@ $requests = $requests ?? [];
         </table>
     </div>
 </section>
+
+<?php foreach ($requests as $item): ?>
+    <?php if (strtolower($item['status']) !== 'paid' && $item['or_number'] === null): ?>
+        <dialog id="mark-paid-<?= $item['id'] ?>" class="modal" data-open-on-error>
+            <header class="modal-header">
+                <h2>Mark Replacement as Paid</h2>
+                <button type="button" class="modal-close" data-modal-close>×</button>
+            </header>
+            <div class="modal-body">
+                <form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/mark-paid') ?>" class="grid">
+                    <?= csrf_field() ?>
+                    
+                    <div class="full">
+                        <p><strong>Student:</strong> <?= esc($item['last_name'] . ', ' . $item['first_name']) ?></p>
+                        <p><strong>Student No:</strong> <?= esc($item['student_no']) ?></p>
+                        <p><strong>Reference:</strong> <?= esc($item['reference_no']) ?></p>
+                    </div>
+                    
+                    <p class="muted full">
+                        Marking this replacement as paid will automatically generate an official receipt number 
+                        and update the status to "Paid". The replacement will then be queued for processing.
+                    </p>
+                    
+                    <div class="modal-footer full">
+                        <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                        <button class="button primary">Confirm Payment</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    <?php endif; ?>
+<?php endforeach; ?>
+
 <?= $this->endSection() ?>

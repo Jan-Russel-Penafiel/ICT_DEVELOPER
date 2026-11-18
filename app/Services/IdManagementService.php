@@ -23,10 +23,10 @@ final class IdManagementService
     ) {
     }
 
-    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null): array
+    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
         return [
-            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, null, $filterByAssignedUserId),
+            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, null, $filterByAssignedUserId, $departmentStaffIds),
             'campuses' => $this->campuses->alphabetical(),
         ];
     }
@@ -141,6 +141,10 @@ final class IdManagementService
         $db->transStart();
         $this->requests->update($id, $extra + ['status' => $toStatus]);
         $this->statusLogs->record('id_request', $id, $toStatus, (string) $request['status'], $userId);
+        
+        // Notify chairpersons and supervisor on status update
+        $this->notifyOnStatusUpdate($id, $request, (string) $request['status'], $toStatus, $userId);
+        
         $db->transComplete();
 
         if (! $db->transStatus()) {
@@ -148,9 +152,9 @@ final class IdManagementService
         }
     }
 
-    public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null): array
+    public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
-        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement', $filterByAssignedUserId)];
+        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement', $filterByAssignedUserId, $departmentStaffIds)];
     }
 
     public function replacementReceiptForPrint(int $id, ?int $campusId): array
@@ -196,6 +200,38 @@ final class IdManagementService
             ], true);
         }
         $this->statusLogs->record('id_request', (int) $id, 'paid', $request['status'] ?? null, $userId);
+        $db->transComplete();
+
+        if (! $db->transStatus()) {
+            throw new RuntimeException('Replacement payment could not be recorded.');
+        }
+    }
+
+    public function markReplacementAsPaid(int $id, ?int $campusId, ?int $userId): void
+    {
+        $request = $this->findRequest($id, $campusId, 'replacement');
+        
+        // Check if already paid
+        if (strtolower($request['status']) === 'paid' || !empty($request['or_number'])) {
+            throw new RuntimeException('This replacement has already been marked as paid.');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $orNumber = $this->generateOfficialReceiptNumber();
+        
+        $db = db_connect();
+        $db->transStart();
+        
+        // Update the request with paid status and OR number
+        $this->requests->update($id, [
+            'status' => 'paid',
+            'or_number' => $orNumber,
+            'paid_at' => $now,
+        ]);
+        
+        // Log the status change
+        $this->statusLogs->record('id_request', $id, 'paid', $request['status'], $userId);
+        
         $db->transComplete();
 
         if (! $db->transStatus()) {
@@ -278,5 +314,137 @@ final class IdManagementService
             'contact_no' => trim((string) $data['contact_no']),
             'email' => trim((string) $data['email']) ?: null,
         ];
+    }
+    
+    /**
+     * Notify chairpersons and supervisor when ID request status is updated
+     */
+    private function notifyOnStatusUpdate(int $requestId, array $request, string $fromStatus, string $toStatus, ?int $staffId): void
+    {
+        try {
+            if ($staffId === null) {
+                return;
+            }
+            
+            $notificationModel = new \App\Models\NotificationModel();
+            $taskAssignmentModel = new \App\Models\TaskAssignmentModel();
+            
+            // Determine request type
+            $requestType = $request['type'] === 'replacement' ? 'replacement' : 'id_request';
+            
+            // Get staff info
+            $userModel = auth()->getProvider();
+            $staff = $userModel->findById($staffId);
+            $staffName = $staff->username ?? 'Staff member';
+            
+            // Get student and campus details
+            $student = $this->students->find($request['student_id']);
+            $campus = null;
+            if ($student) {
+                $campus = $this->campuses->find($student['campus_id']);
+            }
+            
+            $clientName = $student ? trim(($student['first_name'] ?? '') . ' ' . ($student['last_name'] ?? '')) : 'N/A';
+            $office = $campus['name'] ?? 'Unknown Campus';
+            
+            // Create notification data
+            $notificationData = [
+                'request_no' => $request['reference_no'] ?? '#' . $requestId,
+                'request_type' => $requestType,
+                'client_name' => $clientName,
+                'office' => $office,
+                'staff_name' => $staffName,
+                'from_status' => $fromStatus,
+                'to_status' => $toStatus,
+            ];
+            
+            // Get the assignment to notify the supervisor
+            $assignment = $taskAssignmentModel->getCurrentAssignment($requestId, $requestType);
+            
+            if ($assignment !== null) {
+                $supervisorId = (int) $assignment['assigned_by_user_id'];
+                $assignedStaffId = (int) $assignment['assigned_to_user_id'];
+                
+                // Notify supervisor if different from the staff making the change
+                if ($supervisorId !== $staffId && $assignedStaffId === $staffId) {
+                    $notificationModel->createStatusUpdateNotification(
+                        $supervisorId,
+                        $requestId,
+                        $notificationData,
+                        $requestType
+                    );
+                }
+            }
+            
+            // Notify chairpersons
+            $this->notifyChairpersonsForIdUpdate($staffId, $requestId, $notificationData, $requestType, $notificationModel);
+            
+        } catch (\Exception $e) {
+            // Log error but don't break the status change
+            log_message('error', 'Failed to send ID status update notifications: ' . $e->getMessage());
+        }
+    }
+    
+    /**
+     * Notify chairpersons (MIT/MIS) when their department staff updates ID request status
+     */
+    private function notifyChairpersonsForIdUpdate(int $staffId, int $requestId, array $notificationData, string $requestType, $notificationModel): void
+    {
+        try {
+            // Get staff member's department
+            $staffProfileModel = new \App\Models\StaffProfileModel();
+            $staffProfile = $staffProfileModel->where('user_id', $staffId)->first();
+            
+            if (!$staffProfile || empty($staffProfile['department'])) {
+                return;
+            }
+            
+            $department = $staffProfile['department'];
+            $userModel = auth()->getProvider();
+            
+            // Determine which chairperson group to notify based on department
+            $chairpersonGroup = null;
+            if (strtoupper($department) === 'MIT') {
+                $chairpersonGroup = 'mit_chairperson';
+            } elseif (strtoupper($department) === 'MIS') {
+                $chairpersonGroup = 'mis_chairperson';
+            }
+            
+            if ($chairpersonGroup === null) {
+                return;
+            }
+            
+            // Get all users in the chairperson group
+            $db = db_connect();
+            $chairpersons = $db->table('users')
+                ->select('users.id')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->where('auth_groups_users.group', $chairpersonGroup)
+                ->where('users.active', 1)
+                ->get()
+                ->getResultArray();
+            
+            // Notify each chairperson
+            foreach ($chairpersons as $chairperson) {
+                $chairpersonId = (int) $chairperson['id'];
+                
+                // Don't send notification to the staff member themselves if they are also a chairperson
+                if ($chairpersonId === $staffId) {
+                    continue;
+                }
+                
+                // Create notification for chairperson
+                $notificationModel->createStatusUpdateNotification(
+                    $chairpersonId,
+                    $requestId,
+                    $notificationData,
+                    $requestType
+                );
+            }
+            
+        } catch (\Exception $e) {
+            // Log error but don't break the status change
+            log_message('error', 'Failed to notify chairpersons for ID update: ' . $e->getMessage());
+        }
     }
 }

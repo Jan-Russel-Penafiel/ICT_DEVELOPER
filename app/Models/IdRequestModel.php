@@ -10,7 +10,7 @@ final class IdRequestModel extends BaseIctModel
     protected $useSoftDeletes = true;
     protected $allowedFields = ['student_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
 
-    public function accessibleRequests(?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null, ?int $filterByAssignedUserId = null): array
+    public function accessibleRequests(?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
         $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly);
 
@@ -21,6 +21,20 @@ final class IdRequestModel extends BaseIctModel
         // Filter by assigned user if provided
         if ($filterByAssignedUserId !== null) {
             $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
+        }
+        
+        // For chairpersons: show unassigned OR assigned to department staff
+        if ($departmentStaffIds !== null) {
+            if (empty($departmentStaffIds)) {
+                // Department has no staff, only show unassigned
+                $query->where('ta.assigned_to_user_id IS NULL');
+            } else {
+                // Show unassigned OR assigned to department staff
+                $query->groupStart()
+                    ->where('ta.assigned_to_user_id IS NULL')
+                    ->orWhereIn('ta.assigned_to_user_id', $departmentStaffIds)
+                ->groupEnd();
+            }
         }
 
         return $query->orderBy('id_requests.created_at', 'DESC')->findAll();

@@ -88,7 +88,7 @@
                 <p class="hero-lede landing-reveal-delay">Submit requests, register for your Campus ID, and follow every service ticket from a single official portal.</p>
             </div>
             <div class="hero-visual landing-reveal-delay">
-                <img class="hero-visual-logo" src="<?= base_url('sksu.png') ?>" alt="Sultan Kudarat State University logo">
+                <img class="hero-visual-logo" src="<?= base_url('ccslogo.png') ?>" alt="Sultan Kudarat State University logo">
             </div>
         </div>
     </section>

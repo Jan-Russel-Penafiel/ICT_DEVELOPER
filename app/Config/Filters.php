@@ -36,6 +36,9 @@ class Filters extends BaseFilters
         'performance'   => PerformanceMetrics::class,
         'auth'          => \CodeIgniter\Shield\Filters\SessionAuth::class,
         'group'         => \CodeIgniter\Shield\Filters\GroupFilter::class,
+        'permission'    => \App\Filters\PermissionFilter::class,
+        'role'          => \App\Filters\RoleFilter::class,
+        'taskmanager'   => \App\Filters\TaskManagerAuthFilter::class,
     ];
 
     /**

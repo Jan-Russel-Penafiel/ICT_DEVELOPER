@@ -11,6 +11,7 @@ class AuthGroups extends ShieldAuthGroups
     public string $defaultGroup = 'registrar';
 
     public array $groups = [
+        'superadmin' => ['title' => 'Super Administrator', 'description' => 'Complete system access with all permissions.'],
         'admin' => ['title' => 'Administrator', 'description' => 'System configuration and all queues.'],
         'ict' => ['title' => 'ICT Staff', 'description' => 'ID production, accounts, resets and repairs.'],
         'ict_director' => ['title' => 'ICT Director', 'description' => 'Oversees all departments and task assignments.'],
@@ -22,20 +23,106 @@ class AuthGroups extends ShieldAuthGroups
     ];
 
     public array $permissions = [
-        'links.manage' => 'Manage registration links', 'ids.manage' => 'Manage ID requests',
-        'accounts.manage' => 'Manage account batches', 'resets.manage' => 'Manage password resets',
-        'repairs.manage' => 'Manage hardware repairs', 'settings.manage' => 'Manage system settings',
-        'tasks.assign' => 'Assign tasks to staff members', 'audit.view' => 'View audit logs',
+        // ID Management
+        'ids.manage' => 'Manage ID requests',
+        'ids.view' => 'View ID requests',
+        'ids.create' => 'Create ID requests',
+        'ids.update' => 'Update ID requests',
+        'ids.delete' => 'Delete ID requests',
+        'ids.export' => 'Export ID requests',
+        
+        // Account Management
+        'accounts.manage' => 'Manage account batches',
+        'accounts.view' => 'View account batches',
+        'accounts.create' => 'Create account batches',
+        'accounts.update' => 'Update account batches',
+        'accounts.delete' => 'Delete account batches',
+        'accounts.export' => 'Export account batches',
+        
+        // Password Resets
+        'resets.manage' => 'Manage password resets',
+        'resets.view' => 'View password resets',
+        'resets.update' => 'Update password resets',
+        'resets.delete' => 'Delete password resets',
+        
+        // Hardware Repairs
+        'repairs.manage' => 'Manage hardware repairs',
+        'repairs.view' => 'View hardware repairs',
+        'repairs.update' => 'Update hardware repairs',
+        'repairs.delete' => 'Delete hardware repairs',
+        
+        // Registration Links
+        'links.manage' => 'Manage registration links',
+        'links.view' => 'View registration links',
+        'links.create' => 'Create registration links',
+        'links.update' => 'Update registration links',
+        'links.delete' => 'Delete registration links',
+        
+        // System Settings
+        'settings.manage' => 'Manage system settings',
+        'settings.view' => 'View system settings',
+        
+        // Task Management
+        'tasks.assign' => 'Assign tasks to staff members',
+        'tasks.view' => 'View assigned tasks',
+        'tasks.route' => 'Route tasks to other staff',
+        'tasks.manage' => 'Full task management',
+        
+        // Staff Management
+        'staff.manage' => 'Manage staff accounts',
+        'staff.view' => 'View staff accounts',
+        'staff.create' => 'Create staff accounts',
+        'staff.update' => 'Update staff accounts',
+        'staff.delete' => 'Delete staff accounts',
+        
+        // Audit & Reporting
+        'audit.view' => 'View audit logs',
+        'reports.view' => 'View reports',
+        'reports.export' => 'Export reports',
+        
+        // Notifications
+        'notifications.manage' => 'Manage notifications',
+        'notifications.view' => 'View notifications',
     ];
 
     public array $matrix = [
+        'superadmin' => ['*'],
         'admin' => ['*'],
-        'ict' => ['ids.manage', 'accounts.manage', 'resets.manage', 'repairs.manage'],
-        'ict_director' => ['*'],
-        'mit_chairperson' => ['repairs.manage', 'tasks.assign', 'audit.view'],
-        'mis_chairperson' => ['repairs.manage', 'tasks.assign', 'audit.view'],
-        'staff' => ['repairs.manage'],
-        'registrar' => ['ids.manage'],
-        'cashier' => ['ids.manage'],
+        'ict' => [
+            'ids.manage', 'ids.view', 'ids.create', 'ids.update', 'ids.export',
+            'accounts.manage', 'accounts.view', 'accounts.create', 'accounts.update', 'accounts.export',
+            'resets.manage', 'resets.view', 'resets.update',
+            'repairs.manage', 'repairs.view', 'repairs.update',
+            'tasks.view', 'tasks.route',
+        ],
+        'ict_director' => [
+            '*', // Full access to all permissions
+        ],
+        'mit_chairperson' => [
+            'repairs.manage', 'repairs.view', 'repairs.update',
+            'tasks.assign', 'tasks.view', 'tasks.manage',
+            'staff.manage', 'staff.view', 'staff.create', 'staff.update',
+            'audit.view', 'reports.view', 'reports.export',
+            'notifications.view',
+        ],
+        'mis_chairperson' => [
+            'repairs.manage', 'repairs.view', 'repairs.update',
+            'tasks.assign', 'tasks.view', 'tasks.manage',
+            'staff.manage', 'staff.view', 'staff.create', 'staff.update',
+            'audit.view', 'reports.view', 'reports.export',
+            'notifications.view',
+        ],
+        'staff' => [
+            'repairs.view', 'repairs.update',
+            'tasks.view', 'tasks.route',
+            'notifications.view',
+        ],
+        'registrar' => [
+            'ids.manage', 'ids.view', 'ids.update',
+            'links.view',
+        ],
+        'cashier' => [
+            'ids.manage', 'ids.view', 'ids.update',
+        ],
     ];
 }

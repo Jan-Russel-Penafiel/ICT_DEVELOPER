@@ -16,7 +16,10 @@ final class IdController extends BaseController
 {
     public function __construct(private readonly IdManagementService $ids = new IdManagementService()) {}
 
-    public function index(): string { return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly(), staff_filter_user_id())); }
+    public function index(): string { 
+        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
+        return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly(), staff_filter_user_id(), $departmentStaffIds)); 
+    }
     public function links(): string { return view('staff/links', $this->ids->linksData()); }
 
     public function createLink()
@@ -109,7 +112,10 @@ final class IdController extends BaseController
         return $this->response->setHeader('Content-Type', 'text/csv')->setHeader('Content-Disposition', 'attachment; filename="id-production.csv"')->setBody($csv);
     }
 
-    public function replacements(): string { return view('staff/replacements', $this->ids->replacementsData(staff_campus_id(), staff_filter_user_id())); }
+    public function replacements(): string { 
+        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
+        return view('staff/replacements', $this->ids->replacementsData(staff_campus_id(), staff_filter_user_id(), $departmentStaffIds)); 
+    }
 
     public function recordReplacement()
     {
@@ -117,6 +123,16 @@ final class IdController extends BaseController
         if (! $this->validateData($data, ['student_no'=>'required|max_length[50]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         try { $this->ids->recordReplacement($data, staff_campus_id(), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage()); }
         return redirect()->to('staff/replacements')->with('success', 'Payment recorded; replacement is now in ICT queue.');
+    }
+
+    public function markReplacementPaid(int $id)
+    {
+        try { 
+            $this->ids->markReplacementAsPaid($id, staff_campus_id(), auth()->id()); 
+        } catch (RuntimeException $exception) { 
+            return redirect()->back()->with('error', $exception->getMessage()); 
+        }
+        return redirect()->to('staff/replacements')->with('success', 'Replacement marked as paid. Official receipt generated.');
     }
 
     private function registrarOnly(): bool { return staff_can('registrar') && ! staff_can('admin', 'ict'); }

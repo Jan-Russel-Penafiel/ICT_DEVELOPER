@@ -36,6 +36,7 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     $routes->get('ids/export', 'Staff\IdController::export', ['filter' => 'group:admin,ict']);
     $routes->get('replacements', 'Staff\IdController::replacements', ['filter' => 'group:admin,ict,cashier,mit_chairperson,mis_chairperson,ict_director']);
     $routes->post('replacements', 'Staff\IdController::recordReplacement', ['filter' => 'group:admin,cashier']);
+    $routes->post('replacements/(:num)/mark-paid', 'Staff\IdController::markReplacementPaid/$1', ['filter' => 'group:admin,ict,cashier,mit_chairperson,mis_chairperson,ict_director']);
     $routes->get('replacements/(:num)/receipt', 'Staff\IdController::printReplacementReceipt/$1', ['filter' => 'group:admin,ict,cashier']);
     $routes->post('replacements/(:num)/edit', 'Staff\IdController::updateReplacement/$1', ['filter' => 'group:admin,cashier']);
     $routes->post('replacements/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:admin']);
@@ -103,4 +104,8 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     // Email Test routes (superuser only)
     $routes->get('email-test', 'Staff\EmailTestController::index', ['filter' => 'group:superuser']);
     $routes->post('email-test/send', 'Staff\EmailTestController::sendTest', ['filter' => 'group:superuser']);
+    
+    // Activity Logs routes (accessible to all authenticated staff)
+    $routes->get('activity-logs', 'Staff\ActivityLogsController::index', ['filter' => 'auth']);
+    $routes->get('activity-logs/export', 'Staff\ActivityLogsController::export', ['filter' => 'auth']);
 });

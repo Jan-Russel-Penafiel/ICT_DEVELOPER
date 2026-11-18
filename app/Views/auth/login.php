@@ -19,7 +19,7 @@
 </style>
 <section class="login-page">
     <div class="login-card">
-        <div class="login-logo"><img src="<?= base_url('sksu.png') ?>" alt="SKSU logo"></div>
+        <div class="login-logo"><img src="<?= base_url('ccslogo.png') ?>" alt="SKSU logo"></div>
         <h1>Staff sign in</h1>
         <form action="<?= url_to('login') ?>" method="post">
             <?= csrf_field() ?>

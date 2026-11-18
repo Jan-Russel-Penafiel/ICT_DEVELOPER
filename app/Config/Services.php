@@ -19,14 +19,18 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
-    /*
-     * public static function example($getShared = true)
-     * {
-     *     if ($getShared) {
-     *         return static::getSharedInstance('example');
-     *     }
+    /**
+     * Return the RBAC service instance
      *
-     *     return new \CodeIgniter\Example();
-     * }
+     * @param bool $getShared
+     * @return \App\Libraries\RbacService
      */
+    public static function rbac(bool $getShared = true): \App\Libraries\RbacService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('rbac');
+        }
+
+        return new \App\Libraries\RbacService();
+    }
 }
