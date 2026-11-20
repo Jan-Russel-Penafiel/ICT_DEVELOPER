@@ -9,9 +9,9 @@ $counts = $counts ?? ['id' => 0, 'reset' => 0, 'repair' => 0];
         <h1>Staff workspace</h1>
         <p class="muted">Campus activity and current operational queues.</p>
     </div>
-    <form class="workspace-filters" aria-label="Campus statistics filters"><label>Campus<select data-campus-chart-filter>
+    <form class="workspace-filters" aria-label="Campus statistics filters"><label>Campus<select data-campus-chart-filter data-select2 data-placeholder="Select campus...">
                 <option value="">All campuses</option><?php foreach ($campusStats as $index => $stat): ?><option value="<?= esc((string) $index) ?>"><?= esc($stat['name']) ?></option><?php endforeach ?>
-            </select></label><label>Metric<select data-series-chart-filter>
+            </select></label><label>Metric<select data-series-chart-filter data-select2 data-placeholder="Select metric...">
                 <option value="">All metrics</option>
                 <option value="students">Students</option>
                 <option value="requests">ID requests</option>
