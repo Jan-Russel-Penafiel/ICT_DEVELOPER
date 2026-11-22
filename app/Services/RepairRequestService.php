@@ -61,6 +61,14 @@ final class RepairRequestService
             throw PageNotFoundException::forPageNotFound();
         }
 
+        $user = auth()->user();
+        if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+            $assignment = (new \App\Models\TaskAssignmentModel())->getCurrentAssignment($id, 'repair_request');
+            if ($assignment === null || (int) $assignment['assigned_to_user_id'] !== $staffId) {
+                throw new RuntimeException('This request must be assigned to you by Triads before you can receive it.');
+            }
+        }
+
         if ($current['status'] !== 'submitted') {
             throw new RuntimeException('Request has already been received.');
         }

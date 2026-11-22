@@ -10,7 +10,14 @@ use App\Services\DashboardService;
 final class DashboardController extends BaseController
 {
     public function __construct(private readonly DashboardService $dashboard = new DashboardService()) {}
-    public function index(): string { return view('staff/dashboard', $this->dashboard->overviewData()); }
+    public function index(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (auth()->user()->inGroup('triads')) {
+            return redirect()->to(site_url('staff/triads/requests'));
+        }
+
+        return view('staff/dashboard', $this->dashboard->overviewData());
+    }
     public function settings(): string { return view('staff/settings', ['settings'=>$this->dashboard->settings()]); }
     public function saveSettings()
     {

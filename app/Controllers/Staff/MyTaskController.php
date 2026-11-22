@@ -42,11 +42,13 @@ final class MyTaskController extends BaseController
 
         // Get filter from query params
         $requestTypeFilter = $this->request->getGet('type') ?? 'all';
+        $dateFilter = $this->request->getGet('date_filter') ?? 'all'; // all, weekly, monthly
 
         // Get all task assignments for this staff member
         $builder = $this->assignmentModel
             ->select('task_assignments.*')
-            ->where('task_assignments.assigned_to_user_id', $userId);
+            ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.assignment_stage', 'staff');
 
         // Apply request type filter
         if ($requestTypeFilter === 'completed') {
@@ -54,6 +56,9 @@ final class MyTaskController extends BaseController
         } elseif ($requestTypeFilter !== 'all') {
             $builder->where('task_assignments.request_type', $requestTypeFilter);
         }
+
+        // Note: Date filtering is now handled client-side in JavaScript for better UX
+        // Server-side filtering removed to allow instant filtering without page reload
 
         $assignments = $builder->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
 
@@ -171,6 +176,7 @@ final class MyTaskController extends BaseController
             'typeCounts' => $typeCounts,
             'completedCount' => count($completedTasks),
             'requestTypeFilter' => $requestTypeFilter,
+            'dateFilter' => $dateFilter,
             'availableStaff' => $availableStaff,
         ]);
     }
@@ -188,7 +194,7 @@ final class MyTaskController extends BaseController
             'route_to_user_id' => 'required|integer',
             'routing_notes' => 'required|max_length[1000]',
             'request_id' => 'required|integer',
-            'request_type' => 'permit_empty|in_list[repair_request,id_request,replacement]',
+            'request_type' => 'required|in_list[repair_request,id_request,replacement]',
         ];
 
         if (! $this->validateData($data, $rules)) {
@@ -205,35 +211,51 @@ final class MyTaskController extends BaseController
         $routeToUserId = (int) $data['route_to_user_id'];
         $routingNotes = $data['routing_notes'];
         $requestId = (int) $data['request_id'];
-        $requestType = $data['request_type'] ?? 'repair_request';
+        $requestType = $data['request_type'];
 
-        // Verify that the current user is the one assigned to this task
+        // Verify that the current user owns the exact task assignment being routed.
         $currentAssignment = $this->assignmentModel->find($taskAssignmentId);
 
-        if (!$currentAssignment || (int) $currentAssignment['assigned_to_user_id'] !== $userId) {
+        if (
+            ! $currentAssignment
+            || $currentAssignment['assignment_stage'] !== 'staff'
+            || (int) $currentAssignment['assigned_to_user_id'] !== $userId
+        ) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only route tasks assigned to you',
             ])->setStatusCode(403);
         }
 
-        // Check if the task has already been completed/closed to prevent duplicate routing
-        $requestStatus = null;
+        if (
+            (int) $currentAssignment['request_id'] !== $requestId
+            || $currentAssignment['request_type'] !== $requestType
+        ) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Task assignment does not match the request',
+            ])->setStatusCode(400);
+        }
+
+        // Only tasks that are currently assigned may be routed.
         if ($requestType === 'repair_request') {
             $request = $this->repairModel->find($requestId);
-            $requestStatus = $request ? strtolower($request['status']) : null;
-            $completedStatuses = ['completed', 'rejected'];
         } elseif ($requestType === 'id_request' || $requestType === 'replacement') {
             $idRequestModel = new \App\Models\IdRequestModel();
             $request = $idRequestModel->find($requestId);
-            $requestStatus = $request ? strtolower($request['status']) : null;
-            $completedStatuses = ['released', 'rejected', 'cancelled'];
         }
 
-        if ($requestStatus && in_array($requestStatus, $completedStatuses, true)) {
+        if ($request === null) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Cannot route a task that has already been completed or closed',
+                'message' => 'Task not found',
+            ])->setStatusCode(404);
+        }
+
+        if (strtolower(trim((string) $request['status'])) !== 'assigned') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Tasks can only be routed when their status is Assigned',
             ])->setStatusCode(400);
         }
 
@@ -265,6 +287,7 @@ final class MyTaskController extends BaseController
             $newAssignmentData = [
                 'request_id' => $requestId,
                 'request_type' => $requestType,
+                'assignment_stage' => 'staff',
                 'assigned_to_user_id' => $routeToUserId,
                 'assigned_by_user_id' => $userId,
                 'assignment_notes' => $routingNotes,
@@ -309,24 +332,17 @@ final class MyTaskController extends BaseController
             }
             
             $notificationData = [
-                'user_id' => $routeToUserId,
-                'type' => 'task_routed',
-                'request_id' => $requestId,
-                'message' => sprintf(
-                    'Task %s has been routed to you by %s',
-                    $requestNo,
-                    $user->username ?? 'a colleague'
-                ),
-                'data' => json_encode([
-                    'request_no' => $requestNo,
-                    'request_type' => $requestType,
-                    'from_user' => $user->username ?? null,
-                    'notes' => $routingNotes,
-                ]),
-                'is_read' => 0,
+                'request_no' => $requestNo,
+                'from_user' => $user->username ?? 'a colleague',
+                'notes' => $routingNotes,
             ];
 
-            $this->notificationModel->insert($notificationData);
+            $this->notificationModel->createTaskRoutedNotification(
+                $routeToUserId,
+                $requestId,
+                $notificationData,
+                $requestType
+            );
 
             $this->assignmentModel->db->transComplete();
 
@@ -373,6 +389,117 @@ final class MyTaskController extends BaseController
         return $this->response->setJSON([
             'success' => true,
             'history' => $history,
+        ]);
+    }
+
+    /**
+     * Get detailed task information including assignment notes
+     */
+    public function getTaskDetails(int $taskAssignmentId): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $user = auth()->user();
+        $userId = (int) $user->id;
+
+        // Get the task assignment
+        $assignment = $this->assignmentModel->find($taskAssignmentId);
+
+        if (!$assignment) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Task assignment not found',
+            ])->setStatusCode(404);
+        }
+
+        // Verify that the current user is the one assigned to this task
+        if (
+            $assignment['assignment_stage'] !== 'staff'
+            || (int) $assignment['assigned_to_user_id'] !== $userId
+        ) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only view tasks assigned to you',
+            ])->setStatusCode(403);
+        }
+
+        $taskDetails = $assignment;
+        $requestDetails = null;
+
+        // Get request details based on type
+        if ($assignment['request_type'] === 'repair_request') {
+            $repairRequest = $this->repairModel
+                ->select('repair_requests.*, assigned_by.username as assigned_by_username')
+                ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                ->find($assignment['request_id']);
+            
+            if ($repairRequest) {
+                $requestDetails = [
+                    'request_no' => $repairRequest['request_no'],
+                    'type_label' => 'ICT Service Request',
+                    'client_name' => $repairRequest['client_name'],
+                    'contact_number' => $repairRequest['contact_number'],
+                    'email' => 'N/A',
+                    'office' => $repairRequest['office'],
+                    'service_description' => $repairRequest['service_description'],
+                    'status' => $repairRequest['status'],
+                    'is_priority' => (bool) $repairRequest['is_priority'],
+                    'created_at' => $repairRequest['created_at'],
+                    'service_types' => [
+                        'network' => (bool) $repairRequest['service_type_network'],
+                        'hardware' => (bool) $repairRequest['service_type_hardware'],
+                        'software' => (bool) $repairRequest['service_type_software'],
+                        'it_assistance' => (bool) $repairRequest['service_type_it_assistance'],
+                        'others' => (bool) $repairRequest['service_type_others'],
+                    ],
+                    'assigned_by' => $repairRequest['assigned_by_username'] ?? 'Unknown',
+                ];
+            }
+        } elseif ($assignment['request_type'] === 'id_request' || $assignment['request_type'] === 'replacement') {
+            $idRequestModel = new \App\Models\IdRequestModel();
+            $idRequest = $idRequestModel
+                ->select('id_requests.*, students.student_no, students.first_name, students.last_name, 
+                         students.middle_name, students.program_strand, students.year_level, students.section,
+                         students.contact_no, students.email, students.campus_id, campuses.name as campus, 
+                         assigned_by.username as assigned_by_username')
+                ->join('students', 'students.id = id_requests.student_id')
+                ->join('campuses', 'campuses.id = students.campus_id')
+                ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                ->find($assignment['request_id']);
+            
+            if ($idRequest) {
+                $typeLabel = $assignment['request_type'] === 'id_request' ? 'New ID Request' : 'Lost ID Replacement';
+                
+                $requestDetails = [
+                    'request_no' => $idRequest['reference_no'],
+                    'type_label' => $typeLabel,
+                    'client_name' => $idRequest['last_name'] . ', ' . $idRequest['first_name'] . ' ' . ($idRequest['middle_name'] ?? ''),
+                    'contact_number' => $idRequest['student_no'],
+                    'email' => $idRequest['email'] ?? 'N/A',
+                    'office' => $idRequest['campus'],
+                    'program_strand' => $idRequest['program_strand'] ?? 'N/A',
+                    'year_level' => $idRequest['year_level'] ?? 'N/A',
+                    'section' => $idRequest['section'] ?? 'N/A',
+                    'student_contact' => $idRequest['contact_no'] ?? 'N/A',
+                    'id_type' => $idRequest['type'] ?? 'N/A',
+                    'or_number' => $idRequest['or_number'] ?? 'N/A',
+                    'status' => $idRequest['status'],
+                    'is_priority' => false,
+                    'created_at' => $idRequest['created_at'],
+                    'assigned_by' => $idRequest['assigned_by_username'] ?? 'Unknown',
+                ];
+            }
+        }
+
+        if (!$requestDetails) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Request details not found',
+            ])->setStatusCode(404);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'task' => $taskDetails,
+            'request' => $requestDetails,
         ]);
     }
 }

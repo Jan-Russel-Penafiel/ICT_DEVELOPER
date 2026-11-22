@@ -49,7 +49,7 @@ $requests = $requests ?? [];
                         <td>
                             <div class="row-actions"><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button>
                                 
-                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
                                     <?php 
                                     // Don't show assign button for closed/rejected
                                     $isCompleted = in_array(strtolower($item['status']), ['closed', 'rejected'], true);
@@ -59,7 +59,8 @@ $requests = $requests ?? [];
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['ref_no'],
                                             'requestType' => 'reset',
-                                            'isAssigned' => !empty($item['assigned_to_username'])
+                                            'isAssigned' => !empty($item['assigned_to_username']),
+                                            'assignmentLabel' => 'Staff',
                                         ]) ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
@@ -77,7 +78,7 @@ $requests = $requests ?? [];
             <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" value="<?= esc($item['student_no']) ?>" required></label><label>Requester<input name="requester_name" value="<?= esc($item['requester_name']) ?>" required></label><label>Contact<input name="contact" value="<?= esc($item['contact']) ?>" required></label><label>Channel<select name="channel"><?php foreach (['online' => 'Online', 'walk-in' => 'Walk-in', 'email' => 'Email', 'phone' => 'Phone'] as $value => $label): ?><option value="<?= $value ?>" <?= $item['channel'] === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></label>
+            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" value="<?= esc($item['student_no']) ?>" required></label><label>Requester<input name="requester_name" value="<?= esc($item['requester_name']) ?>" required></label><label>Contact<input name="contact" value="<?= esc($item['contact']) ?>" required></label><label>Channel<select name="channel" data-select2><?php foreach (['online' => 'Online', 'walk-in' => 'Walk-in', 'email' => 'Email', 'phone' => 'Phone'] as $value => $label): ?><option value="<?= $value ?>" <?= $item['channel'] === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></label>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Save changes</button></div>
             </form>
         </div>
@@ -87,7 +88,7 @@ $requests = $requests ?? [];
             <h2>Update reset status</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status">
+            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2>
                         <option>verified</option>
                         <option>reset</option>
                         <option>closed</option>

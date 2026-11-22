@@ -23,24 +23,25 @@ $routes->get('repair-request/(:segment)/print', 'PublicPortal::printRepair/$1');
 
 $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     $routes->get('', 'Staff\DashboardController::index');
-    $routes->get('links', 'Staff\IdController::links', ['filter' => 'group:admin,mit_chairperson,mis_chairperson,ict_director']);
+    $routes->get('triads/requests', 'Staff\TriadsRequestsController::index', ['filter' => 'group:triads']);
+    $routes->get('links', 'Staff\IdController::links', ['filter' => 'group:admin,mit_chairperson,mis_chairperson,superstaff,ict_director']);
     $routes->post('links', 'Staff\IdController::createLink', ['filter' => 'group:admin']);
     $routes->post('links/(:num)/edit', 'Staff\IdController::updateLink/$1', ['filter' => 'group:admin']);
     $routes->post('links/(:num)/delete', 'Staff\IdController::deleteLink/$1', ['filter' => 'group:admin']);
     $routes->get('links/(:num)/qr', 'Staff\IdController::qr/$1', ['filter' => 'group:admin,registrar']);
-    $routes->get('ids', 'Staff\IdController::index', ['filter' => 'group:admin,ict,registrar,mit_chairperson,mis_chairperson,ict_director']);
+    $routes->get('ids', 'Staff\IdController::index', ['filter' => 'group:admin,ict,registrar,mit_chairperson,mis_chairperson,superstaff,ict_director']);
     $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:admin,ict,registrar']);
     $routes->post('ids/(:num)/task-status', 'Staff\IdController::updateTaskStatus/$1', ['filter' => 'group:ict']);
     $routes->post('ids/(:num)/edit', 'Staff\IdController::updateRequest/$1', ['filter' => 'group:admin,ict']);
     $routes->post('ids/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:admin']);
     $routes->get('ids/export', 'Staff\IdController::export', ['filter' => 'group:admin,ict']);
-    $routes->get('replacements', 'Staff\IdController::replacements', ['filter' => 'group:admin,ict,cashier,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->post('replacements', 'Staff\IdController::recordReplacement', ['filter' => 'group:admin,cashier']);
-    $routes->post('replacements/(:num)/mark-paid', 'Staff\IdController::markReplacementPaid/$1', ['filter' => 'group:admin,ict,cashier,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->get('replacements/(:num)/receipt', 'Staff\IdController::printReplacementReceipt/$1', ['filter' => 'group:admin,ict,cashier']);
-    $routes->post('replacements/(:num)/edit', 'Staff\IdController::updateReplacement/$1', ['filter' => 'group:admin,cashier']);
-    $routes->post('replacements/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:admin']);
-    $routes->get('accounts', 'Staff\AccountsController::index', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
+    $routes->get('replacements', 'Staff\IdController::replacements', ['filter' => 'group:superuser,admin,ict,cashier,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->post('replacements', 'Staff\IdController::recordReplacement', ['filter' => 'group:superuser,admin,cashier']);
+    $routes->post('replacements/(:num)/mark-paid', 'Staff\IdController::markReplacementPaid/$1', ['filter' => 'group:superuser,admin,ict,cashier,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->get('replacements/(:num)/receipt', 'Staff\IdController::printReplacementReceipt/$1', ['filter' => 'group:superuser,admin,ict,cashier']);
+    $routes->post('replacements/(:num)/edit', 'Staff\IdController::updateReplacement/$1', ['filter' => 'group:superuser,admin,cashier']);
+    $routes->post('replacements/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:superuser,admin']);
+    $routes->get('accounts', 'Staff\AccountsController::index', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
     $routes->post('accounts/individual', 'Staff\AccountsController::createIndividual', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/individual/(:num)/edit', 'Staff\AccountsController::updateIndividual/$1', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/individual/(:num)/delete', 'Staff\AccountsController::deleteIndividual/$1', ['filter' => 'group:admin']);
@@ -52,40 +53,41 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     $routes->post('accounts/(:num)/edit', 'Staff\AccountsController::updateBatch/$1', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/(:num)/status', 'Staff\AccountsController::changeBatchStatus/$1', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/(:num)/delete', 'Staff\AccountsController::deleteBatch/$1', ['filter' => 'group:admin']);
-    $routes->get('users', 'Staff\StaffAccountsController::index', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('users', 'Staff\StaffAccountsController::create', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('users/(:num)/edit', 'Staff\StaffAccountsController::update/$1', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('users/(:num)/delete', 'Staff\StaffAccountsController::delete/$1', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson']);
-    $routes->get('resets', 'Staff\AccountsController::resets', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
+    $routes->get('users', 'Staff\StaffAccountsController::index', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('users', 'Staff\StaffAccountsController::create', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('users/(:num)/edit', 'Staff\StaffAccountsController::update/$1', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('users/(:num)/delete', 'Staff\StaffAccountsController::delete/$1', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->get('resets', 'Staff\AccountsController::resets', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
     $routes->post('resets/(:num)/status', 'Staff\AccountsController::changeReset/$1', ['filter' => 'group:admin,ict']);
     $routes->post('resets/(:num)/edit', 'Staff\AccountsController::updateReset/$1', ['filter' => 'group:admin,ict']);
     $routes->post('resets/(:num)/delete', 'Staff\AccountsController::deleteReset/$1', ['filter' => 'group:admin']);
-    $routes->get('repairs', 'Staff\RepairsController::index', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->post('repairs/(:num)/receive', 'Staff\RepairsController::receive/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->post('repairs/(:num)/diagnosis', 'Staff\RepairsController::diagnosis/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->post('repairs/(:num)/assessment', 'Staff\RepairsController::assessment/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->post('repairs/(:num)/conforme', 'Staff\RepairsController::conforme/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
-    $routes->post('repairs/(:num)/reject', 'Staff\RepairsController::reject/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,ict_director']);
+    $routes->get('repairs', 'Staff\RepairsController::index', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->post('repairs/(:num)/receive', 'Staff\RepairsController::receive/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->post('repairs/(:num)/diagnosis', 'Staff\RepairsController::diagnosis/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->post('repairs/(:num)/assessment', 'Staff\RepairsController::assessment/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->post('repairs/(:num)/conforme', 'Staff\RepairsController::conforme/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
+    $routes->post('repairs/(:num)/reject', 'Staff\RepairsController::reject/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
     $routes->post('repairs/(:num)/edit', 'Staff\RepairsController::update/$1', ['filter' => 'group:admin,ict']);
     $routes->post('repairs/(:num)/delete', 'Staff\RepairsController::delete/$1', ['filter' => 'group:admin']);
     $routes->get('settings', 'Staff\DashboardController::settings', ['filter' => 'group:admin']);
     $routes->post('settings', 'Staff\DashboardController::saveSettings', ['filter' => 'group:admin']);
 
     // Task Assignment routes (used by assignment modals in queue pages)
-    $routes->get('task-assignment/staff/available', 'Staff\TaskAssignmentController::getStaffForAssignment', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('task-assignment/assign', 'Staff\TaskAssignmentController::assign', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
+    $routes->get('task-assignment/staff/available', 'Staff\TaskAssignmentController::getStaffForAssignment', ['filter' => 'group:ict_director,triads,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('task-assignment/assign', 'Staff\TaskAssignmentController::assign', ['filter' => 'group:ict_director,triads,mit_chairperson,mis_chairperson,superstaff']);
 
     // My Staff routes for Chairpersons
-    $routes->get('my-staff', 'Staff\StaffManagementController::index', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('my-staff/add', 'Staff\StaffManagementController::addStaff', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('my-staff/create-account', 'Staff\StaffManagementController::createStaffAccount', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
-    $routes->post('my-staff/(:num)/remove', 'Staff\StaffManagementController::removeStaff/$1', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
-    $routes->get('my-staff/(:num)/details', 'Staff\StaffManagementController::getStaffDetails/$1', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson']);
+    $routes->get('my-staff', 'Staff\StaffManagementController::index', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('my-staff/add', 'Staff\StaffManagementController::addStaff', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('my-staff/create-account', 'Staff\StaffManagementController::createStaffAccount', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->post('my-staff/(:num)/remove', 'Staff\StaffManagementController::removeStaff/$1', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson,superstaff']);
+    $routes->get('my-staff/(:num)/details', 'Staff\StaffManagementController::getStaffDetails/$1', ['filter' => 'group:ict_director,mit_chairperson,mis_chairperson,superstaff']);
 
     // My Task routes for Staff Members (accessible to all authenticated staff)
     $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'auth']);
     $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'auth']);
     $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'auth']);
+    $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'auth']);
 
     // Accomplished Reports for ICT Director
     $routes->get('accomplished-reports', 'Staff\AccomplishedReportsController::index', ['filter' => 'group:ict_director']);
@@ -101,9 +103,13 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     $routes->post('notifications/mark-all-read', 'Staff\NotificationsController::markAllAsRead', ['filter' => 'auth']);
     $routes->get('notifications/cleanup', 'Staff\NotificationsController::cleanup', ['filter' => 'group:superadmin,ict_director']);
     
-    // Email Test routes (superuser only)
-    $routes->get('email-test', 'Staff\EmailTestController::index', ['filter' => 'group:superuser']);
-    $routes->post('email-test/send', 'Staff\EmailTestController::sendTest', ['filter' => 'group:superuser']);
+    // Email Test routes (accessible to all authenticated staff)
+    $routes->get('email-test', 'Staff\EmailTestController::index', ['filter' => 'auth']);
+    $routes->post('email-test/send', 'Staff\EmailTestController::sendTest', ['filter' => 'auth']);
+    
+    // Email Diagnostics routes (accessible to all authenticated staff)
+    $routes->get('email-diagnostics', 'Staff\EmailDiagnosticsController::index', ['filter' => 'auth']);
+    $routes->post('email-diagnostics/test-all', 'Staff\EmailDiagnosticsController::testAllNotifications', ['filter' => 'auth']);
     
     // Activity Logs routes (accessible to all authenticated staff)
     $routes->get('activity-logs', 'Staff\ActivityLogsController::index', ['filter' => 'auth']);

@@ -31,65 +31,63 @@ $isAdminLevel = $isAdminLevel ?? false;
     </div>
 </header>
 
-<form method="get" action="<?= site_url('staff/activity-logs') ?>" class="activity-filter-bar" aria-label="Activity log filters">
-    <div class="filter-row-main">
+<form method="get" action="<?= site_url('staff/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
+    <label>
+        Module
+        <select name="module" data-select2>
+            <option value="">All modules</option>
+            <?php foreach ($modules as $mod): ?>
+                <option value="<?= esc($mod['module']) ?>" <?= ($filters['module'] ?? '') === $mod['module'] ? 'selected' : '' ?>>
+                    <?= esc(ucfirst(str_replace('_', ' ', $mod['module']))) ?>
+                </option>
+            <?php endforeach ?>
+        </select>
+    </label>
+    
+    <label>
+        Action
+        <select name="action" data-select2>
+            <option value="">All actions</option>
+            <?php foreach ($actions as $act): ?>
+                <option value="<?= esc($act['action']) ?>" <?= ($filters['action'] ?? '') === $act['action'] ? 'selected' : '' ?>>
+                    <?= esc(ucfirst($act['action'])) ?>
+                </option>
+            <?php endforeach ?>
+        </select>
+    </label>
+    
+    <?php if ($isAdminLevel): ?>
         <label>
-            Module
-            <select name="module">
-                <option value="">All modules</option>
-                <?php foreach ($modules as $mod): ?>
-                    <option value="<?= esc($mod['module']) ?>" <?= ($filters['module'] ?? '') === $mod['module'] ? 'selected' : '' ?>>
-                        <?= esc(ucfirst(str_replace('_', ' ', $mod['module']))) ?>
+            User
+            <select name="user_id" data-select2>
+                <option value="">All users</option>
+                <?php foreach ($users as $user): ?>
+                    <option value="<?= esc((string) $user['id']) ?>" <?= ($filters['user_id'] ?? '') === (string) $user['id'] ? 'selected' : '' ?>>
+                        <?= esc($user['email'] ?? $user['username']) ?>
                     </option>
                 <?php endforeach ?>
             </select>
         </label>
-        
-        <label>
-            Action
-            <select name="action">
-                <option value="">All actions</option>
-                <?php foreach ($actions as $act): ?>
-                    <option value="<?= esc($act['action']) ?>" <?= ($filters['action'] ?? '') === $act['action'] ? 'selected' : '' ?>>
-                        <?= esc(ucfirst($act['action'])) ?>
-                    </option>
-                <?php endforeach ?>
-            </select>
-        </label>
-        
-        <?php if ($isAdminLevel): ?>
-            <label>
-                User
-                <select name="user_id">
-                    <option value="">All users</option>
-                    <?php foreach ($users as $user): ?>
-                        <option value="<?= esc((string) $user['id']) ?>" <?= ($filters['user_id'] ?? '') === (string) $user['id'] ? 'selected' : '' ?>>
-                            <?= esc($user['email'] ?? $user['username']) ?>
-                        </option>
-                    <?php endforeach ?>
-                </select>
-            </label>
-        <?php endif ?>
-        
-        <label>
-            Date From
-            <input type="date" name="date_from" value="<?= esc($filters['date_from'] ?? '') ?>">
-        </label>
-        
-        <label>
-            Date To
-            <input type="date" name="date_to" value="<?= esc($filters['date_to'] ?? '') ?>">
-        </label>
-        
-        <div class="filter-summary">
-            <span class="filter-summary-label">Total Logs</span>
-            <strong><?= number_format($total) ?></strong>
-        </div>
-        
-        <div class="filter-actions">
-            <button type="submit" class="button">Apply</button>
-            <a href="<?= site_url('staff/activity-logs') ?>" class="button secondary">Clear</a>
-        </div>
+    <?php endif ?>
+    
+    <label>
+        Date From
+        <input type="date" name="date_from" value="<?= esc($filters['date_from'] ?? '') ?>">
+    </label>
+    
+    <label>
+        Date To
+        <input type="date" name="date_to" value="<?= esc($filters['date_to'] ?? '') ?>">
+    </label>
+    
+    <div class="filter-summary">
+        <span class="filter-summary-label">Total Logs</span>
+        <strong><?= number_format($total) ?></strong>
+    </div>
+    
+    <div class="filter-actions">
+        <button type="submit" class="button">Apply</button>
+        <a href="<?= site_url('staff/activity-logs') ?>" class="button secondary">Reset</a>
     </div>
 </form>
 
@@ -206,102 +204,36 @@ $isAdminLevel = $isAdminLevel ?? false;
 <?php endif ?>
 
 <style>
-.activity-filter-bar {
-    margin-bottom: 18px;
-    padding: 14px 24px;
-    border: 1px solid #e8f0eb;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 5px 13px rgba(21,35,30,.09);
-}
-
-.filter-row-main {
+/* Activity Logs specific filter bar - single row layout */
+body[data-admin-view="true"] .filter-bar {
     display: grid;
-    gap: 14px;
+    grid-template-columns: 1fr 1fr 1.2fr 0.9fr 0.9fr auto auto;
+    gap: 10px;
     align-items: end;
+    flex-wrap: nowrap;
 }
 
-/* Admin view: 7 columns (with User filter) */
-body[data-admin-view="true"] .filter-row-main {
-    grid-template-columns: 1.2fr 1fr 1.2fr 1fr 1fr 0.8fr 1.3fr;
-}
-
-/* Staff view: 6 columns (without User filter) */
-body[data-admin-view="false"] .filter-row-main {
-    grid-template-columns: 1.2fr 1fr 1.1fr 1.1fr 0.9fr 1.4fr;
-}
-
-.activity-filter-bar label {
+body[data-admin-view="false"] .filter-bar {
     display: grid;
-    gap: 4px;
-    color: #263a30;
-    font-size: 10px;
-    font-weight: 650;
-    letter-spacing: 0;
-    text-transform: none;
+    grid-template-columns: 1fr 1fr 0.9fr 0.9fr auto auto;
+    gap: 10px;
+    align-items: end;
+    flex-wrap: nowrap;
+}
+
+.filter-bar label {
+    flex: unset;
     min-width: 0;
 }
 
-.activity-filter-bar input,
-.activity-filter-bar select {
-    width: 100%;
-    min-height: 34px;
-    padding: 7px 10px;
-    border: 1px solid #cbd7d0;
-    border-radius: 7px;
-    font-size: 12px;
+.filter-bar .filter-summary {
+    flex: unset;
+    min-width: 120px;
 }
 
-.activity-filter-bar .filter-summary {
-    display: grid;
-    gap: 2px;
-    min-height: 34px;
-    padding: 4px 0;
-    align-content: center;
-    text-align: center;
-}
-
-.activity-filter-bar .filter-summary-label {
-    color: #708077;
-    font-size: 9px;
-    font-weight: 650;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-}
-
-.activity-filter-bar .filter-summary strong {
-    font-size: 16px;
-    color: #087b43;
-    font-weight: 800;
-}
-
-.activity-filter-bar .filter-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    min-width: 160px;
-}
-
-.activity-filter-bar .filter-actions .button {
-    min-height: 34px;
-    padding: 7px 14px;
-    border-radius: 7px;
-    font-size: 12px;
-    font-weight: 700;
-    white-space: nowrap;
-    text-align: center;
-    cursor: pointer;
-}
-
-.activity-filter-bar .filter-actions .button.secondary {
-    border-color: #6e798c;
-    background: #6e798c;
-    color: #fff;
-}
-
-.activity-filter-bar .filter-actions .button.secondary:hover {
-    border-color: #5a6475;
-    background: #5a6475;
+.filter-bar .filter-actions {
+    flex: unset;
+    min-width: 180px;
 }
 
 .chip {
@@ -392,13 +324,29 @@ body[data-admin-view="false"] .filter-row-main {
     font-size: 12px;
 }
 
+@media (max-width: 1200px) {
+    body[data-admin-view="true"] .filter-bar,
+    body[data-admin-view="false"] .filter-bar {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    
+    .filter-bar .filter-summary {
+        grid-column: 1;
+    }
+    
+    .filter-bar .filter-actions {
+        grid-column: 2 / -1;
+    }
+}
+
 @media (max-width: 850px) {
-    .filter-row-main {
+    body[data-admin-view="true"] .filter-bar,
+    body[data-admin-view="false"] .filter-bar {
         grid-template-columns: repeat(2, 1fr);
     }
     
-    .activity-filter-bar .filter-summary,
-    .activity-filter-bar .filter-actions {
+    .filter-bar .filter-summary,
+    .filter-bar .filter-actions {
         grid-column: span 2;
     }
     
@@ -414,18 +362,15 @@ body[data-admin-view="false"] .filter-row-main {
 }
 
 @media (max-width: 520px) {
-    .filter-row-main {
+    body[data-admin-view="true"] .filter-bar,
+    body[data-admin-view="false"] .filter-bar {
         grid-template-columns: 1fr;
     }
     
-    .activity-filter-bar .filter-summary,
-    .activity-filter-bar .filter-actions {
+    .filter-bar label,
+    .filter-bar .filter-summary,
+    .filter-bar .filter-actions {
         grid-column: span 1;
-    }
-    
-    .activity-filter-bar .filter-actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
     }
     
     .data-table {

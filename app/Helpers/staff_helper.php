@@ -8,7 +8,7 @@ if (! function_exists('staff_campus_id')) {
     function staff_campus_id(): ?int
     {
         $user = auth()->user();
-        if ($user === null || $user->inGroup('admin', 'ict', 'ict_director', 'mit_chairperson', 'mis_chairperson')) return null;
+        if ($user === null || $user->inGroup('superuser', 'admin', 'ict', 'ict_director', 'triads', 'mit_chairperson', 'mis_chairperson', 'superstaff')) return null;
         $campusId = (new StaffProfileModel())->campusIdForUser((int) $user->id);
         return $campusId ?? -1;
     }
@@ -25,7 +25,7 @@ if (! function_exists('staff_can')) {
 if (! function_exists('staff_should_filter_by_assignment')) {
     /**
      * Check if the current staff should only see tasks assigned to them
-     * Directors, Chairpersons, and Admins can see all tasks
+     * Directors, Chairpersons, SuperStaff, Admins, and Superusers can see all tasks
      * Regular staff members can only see their assigned tasks
      */
     function staff_should_filter_by_assignment(): bool
@@ -33,8 +33,8 @@ if (! function_exists('staff_should_filter_by_assignment')) {
         $user = auth()->user();
         if ($user === null) return true;
         
-        // Directors, chairpersons, and admins can see all tasks
-        if ($user->inGroup('admin', 'ict_director', 'mit_chairperson', 'mis_chairperson')) {
+        // Superusers, Directors, chairpersons, superstaff, and admins can see all tasks
+        if ($user->inGroup('superuser', 'admin', 'ict_director', 'triads', 'mit_chairperson', 'mis_chairperson', 'superstaff')) {
             return false;
         }
         
@@ -61,19 +61,33 @@ if (! function_exists('staff_filter_user_id')) {
 if (! function_exists('staff_get_department_staff_ids')) {
     /**
      * Get all staff user IDs under the current chairperson's department
-     * Returns null for non-chairpersons or if no department is found
+     * Returns null for non-chairpersons/superstaff or if no department is found
+     * SuperStaff gets all MIT and MIS staff combined
      */
     function staff_get_department_staff_ids(): ?array
     {
         $user = auth()->user();
         if ($user === null) return null;
         
-        // Only chairpersons need department filtering
-        if (!$user->inGroup('mit_chairperson', 'mis_chairperson')) {
+        // Only chairpersons and superstaff need department filtering
+        if (!$user->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')) {
             return null;
         }
         
         $staffModel = new \App\Models\StaffProfileModel();
+        
+        // SuperStaff gets both MIT and MIS departments
+        if ($user->inGroup('superstaff')) {
+            $mitStaff = $staffModel->getStaffByDepartment('MIT');
+            $misStaff = $staffModel->getStaffByDepartment('MIS');
+            $allStaff = array_merge($mitStaff, $misStaff);
+            
+            if (empty($allStaff)) {
+                return [];
+            }
+            
+            return array_map(fn($staff) => (int)$staff['user_id'], $allStaff);
+        }
         
         // Get chairperson's department
         $department = null;
@@ -90,23 +104,22 @@ if (! function_exists('staff_get_department_staff_ids')) {
         // Get all staff in the department
         $staffMembers = $staffModel->getStaffByDepartment($department);
         
-        if (empty($staffMembers)) {
-            return [];
-        }
-        
-        return array_map(fn($staff) => (int)$staff['user_id'], $staffMembers);
+        $staffIds = array_map(fn($staff) => (int) $staff['user_id'], $staffMembers);
+        $staffIds[] = (int) $user->id;
+
+        return array_values(array_unique($staffIds));
     }
 }
 
 if (! function_exists('is_chairperson')) {
     /**
-     * Check if the current user is a chairperson (MIT or MIS)
+     * Check if the current user is a chairperson (MIT, MIS, or SuperStaff)
      */
     function is_chairperson(): bool
     {
         $user = auth()->user();
         if ($user === null) return false;
         
-        return $user->inGroup('mit_chairperson', 'mis_chairperson');
+        return $user->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff');
     }
 }

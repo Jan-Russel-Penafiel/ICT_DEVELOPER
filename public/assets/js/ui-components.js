@@ -39,7 +39,14 @@
     });
     document.querySelectorAll('[data-table-filter]').forEach((select) => {
         const table = document.getElementById(select.dataset.tableFilter);
-        if (table) select.addEventListener('change', () => applyTableFilters(table));
+        if (table) {
+            // Handle both regular select and Select2 change events
+            select.addEventListener('change', () => applyTableFilters(table));
+            // Also listen for Select2 specific events if jQuery is loaded
+            if (typeof jQuery !== 'undefined') {
+                jQuery(select).on('select2:select select2:clear', () => applyTableFilters(table));
+            }
+        }
     });
     document.querySelectorAll('[data-apply-filters]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -51,7 +58,13 @@
         button.addEventListener('click', () => {
             const table = document.getElementById(button.dataset.resetFilters);
             if (!table) return;
-            document.querySelectorAll(`[data-table-filter="${table.id}"]`).forEach((filter) => { filter.value = ''; });
+            document.querySelectorAll(`[data-table-filter="${table.id}"]`).forEach((filter) => { 
+                filter.value = '';
+                // Reset Select2 if it's initialized
+                if (typeof jQuery !== 'undefined' && jQuery(filter).hasClass('select2-hidden-accessible')) {
+                    jQuery(filter).val('').trigger('change');
+                }
+            });
             const search = document.querySelector(`[data-table-search="${table.id}"]`);
             if (search) search.value = '';
             applyTableFilters(table);

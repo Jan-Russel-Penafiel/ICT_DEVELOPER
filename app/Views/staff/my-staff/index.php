@@ -5,6 +5,24 @@ $staff = $staff ?? [];
 $department = $department ?? null;
 $viewType = $viewType ?? 'none';
 $availableUsers = $availableUsers ?? [];
+$departmentFilter = $departmentFilter ?? 'all';
+
+// Filter staff based on department tab
+$filteredStaff = $staff;
+if ($viewType === 'all' && $departmentFilter !== 'all') {
+    $filteredStaff = array_filter($staff, function($member) use ($departmentFilter) {
+        return strtoupper($member['department'] ?? '') === strtoupper($departmentFilter);
+    });
+}
+
+// Count staff by department
+$mitCount = 0;
+$misCount = 0;
+foreach ($staff as $member) {
+    $dept = strtoupper($member['department'] ?? '');
+    if ($dept === 'MIT') $mitCount++;
+    elseif ($dept === 'MIS') $misCount++;
+}
 ?>
 <header class="page-heading">
     <div>
@@ -30,11 +48,32 @@ $availableUsers = $availableUsers ?? [];
     </div>
 </header>
 
+<?php if ($viewType === 'all'): ?>
+<!-- Department Filter Tabs (only show for users who see all departments) -->
+<nav class="account-tabs" aria-label="Department filter">
+    <a href="<?= site_url('staff/my-staff') ?>" 
+       class="account-tab <?= $departmentFilter === 'all' ? 'is-active' : '' ?>">
+        All Departments
+        <span><?= count($staff) ?></span>
+    </a>
+    <a href="<?= site_url('staff/my-staff?dept=MIT') ?>" 
+       class="account-tab <?= $departmentFilter === 'MIT' ? 'is-active' : '' ?>">
+        MIT Staff
+        <span><?= $mitCount ?></span>
+    </a>
+    <a href="<?= site_url('staff/my-staff?dept=MIS') ?>" 
+       class="account-tab <?= $departmentFilter === 'MIS' ? 'is-active' : '' ?>">
+        MIS Staff
+        <span><?= $misCount ?></span>
+    </a>
+</nav>
+<?php endif; ?>
+
 <section class="table-workspace">
     <?= view('components/table_toolbar', [
         'tableId' => 'staff-table',
-        'title' => 'Staff members',
-        'count' => count($staff),
+        'title' => $departmentFilter !== 'all' ? strtoupper($departmentFilter) . ' Staff' : 'Staff members',
+        'count' => count($filteredStaff),
         'searchPlaceholder' => 'Search staff members...'
     ]) ?>
     <div class="table-wrap">
@@ -52,12 +91,18 @@ $availableUsers = $availableUsers ?? [];
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($staff)): ?>
+                <?php if (empty($filteredStaff)): ?>
                     <tr class="empty-row">
-                        <td colspan="8">No staff members found. Click "Add Staff Member" to get started.</td>
+                        <td colspan="8">
+                            <?php if ($departmentFilter !== 'all'): ?>
+                                No staff members found in <?= esc(strtoupper($departmentFilter)) ?> department.
+                            <?php else: ?>
+                                No staff members found. Click "Create Account" to get started.
+                            <?php endif; ?>
+                        </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($staff as $member): ?>
+                    <?php foreach ($filteredStaff as $member): ?>
                         <tr>
                             <td>
                                 <span class="row-main"><?= esc($member['username']) ?></span>
@@ -147,7 +192,7 @@ $availableUsers = $availableUsers ?? [];
             </label>
             
             <label class="full">Role *
-                <select id="create-role" name="role" required>
+                <select id="create-role" name="role" required data-select2 data-placeholder="Select role...">
                     <option value="">Select role...</option>
                     <option value="ict">ICT Staff - ID production, accounts, resets and repairs</option>
                     <option value="registrar">Registrar - Campus ID release work</option>
@@ -159,7 +204,7 @@ $availableUsers = $availableUsers ?? [];
             
             <?php if ($viewType === 'all'): ?>
                 <label class="full">Department *
-                    <select id="create-department-select" name="department" required>
+                    <select id="create-department-select" name="department" required data-select2 data-placeholder="Select department...">
                         <option value="">Select department...</option>
                         <option value="MIT">MIT - Management Information Technology</option>
                         <option value="MIS">MIS - Management Information Systems</option>
@@ -188,7 +233,7 @@ $availableUsers = $availableUsers ?? [];
     <div class="modal-body">
         <form id="add-staff-form" class="grid">
             <label class="full">Select User *
-                <select id="add-user-select" name="user_id" required>
+                <select id="add-user-select" name="user_id" required data-select2 data-placeholder="Choose a user...">
                     <option value="">Choose a user...</option>
                     <?php foreach ($availableUsers as $availUser): ?>
                         <option value="<?= esc($availUser->id) ?>">
@@ -200,7 +245,7 @@ $availableUsers = $availableUsers ?? [];
             
             <?php if ($viewType === 'all'): ?>
                 <label class="full">Department *
-                    <select id="add-department-select" name="department" required>
+                    <select id="add-department-select" name="department" required data-select2 data-placeholder="Select department...">
                         <option value="">Select department...</option>
                         <option value="MIT">MIT - Management Information Technology</option>
                         <option value="MIS">MIS - Management Information Systems</option>
@@ -220,17 +265,17 @@ $availableUsers = $availableUsers ?? [];
 </dialog>
 
 <!-- Staff Details Modal -->
-<dialog id="staff-details-modal" class="modal modal-wide">
+<dialog id="staff-details-modal" class="modal modal-large">
     <header class="modal-header">
-        <div>
-            <h2 id="details-username">Staff Member Details</h2>
-            <p class="muted" id="details-department"></p>
-        </div>
+        <h2 id="details-username">Staff Member Details</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
     </header>
     <div class="modal-body">
         <div id="staff-details-content">
             <p class="muted">Loading...</p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="button secondary" data-modal-close>Close</button>
         </div>
     </div>
 </dialog>
@@ -239,6 +284,117 @@ $availableUsers = $availableUsers ?? [];
 .heading-actions {
     display: flex;
     gap: 0.5rem;
+}
+
+/* Account Tabs Style (matching My Task page) */
+.account-tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 18px;
+    border-bottom: 1px solid var(--line);
+}
+
+.account-tab {
+    padding: 10px 14px;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.account-tab:hover,
+.account-tab:focus-visible {
+    color: var(--forest);
+    outline: 0;
+}
+
+.account-tab.is-active {
+    border-bottom-color: var(--forest);
+    color: var(--forest-dark);
+}
+
+.account-tab span {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--line);
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.account-tab.is-active span {
+    background: var(--forest);
+    color: #fff;
+}
+
+/* Staff Details Modal - matching Service Request Detail style */
+.detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+.detail-section {
+    background: #f8fafc;
+    padding: 1rem;
+    border-radius: 0.5rem;
+}
+
+.detail-section.full {
+    grid-column: 1 / -1;
+}
+
+.detail-section h3 {
+    margin: 0 0 1rem 0;
+    font-size: 1rem;
+    color: #047857;
+    border-bottom: 2px solid #047857;
+    padding-bottom: 0.5rem;
+}
+
+.detail-section dl {
+    margin: 0;
+}
+
+.detail-section dt {
+    font-weight: 600;
+    margin-top: 0.75rem;
+}
+
+.detail-section dt:first-child {
+    margin-top: 0;
+}
+
+.detail-section dd {
+    margin: 0.25rem 0 0 0;
+}
+
+.modal-large {
+    max-width: 900px;
+}
+
+@media (max-width: 640px) {
+    .account-tabs {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    .account-tab {
+        padding: 8px 10px;
+        font-size: 11px;
+    }
+    
+    .heading-actions {
+        flex-direction: column;
+        width: 100%;
+    }
+    
+    .heading-actions button {
+        width: 100%;
+    }
 }
 </style>
 
@@ -269,13 +425,13 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Validate department is selected
             if (!data.department || data.department === '') {
-                alert('Please select a department');
+                ictError('Validation Error', 'Please select a department');
                 return;
             }
             
             // Validate role is selected
             if (!data.role || data.role === '') {
-                alert('Please select a role');
+                ictError('Validation Error', 'Please select a role');
                 return;
             }
             
@@ -300,8 +456,8 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(result => {
                 console.log('Response data:', result);
                 if (result.success) {
-                    alert(result.message + '\n\nThe new staff member has been created and added to your department.');
-                    location.reload();
+                    ictSuccess('Success!', result.message + '\n\nThe new staff member has been created and added to your department.')
+                        .then(() => location.reload());
                 } else {
                     if (result.errors) {
                         // Display validation errors
@@ -315,15 +471,15 @@ document.addEventListener('DOMContentLoaded', function() {
                             errorMessage += `${field}: ${result.errors[field]}\n`;
                         });
                         console.error('Validation errors:', result.errors);
-                        alert(errorMessage);
+                        ictError('Validation Failed', errorMessage);
                     } else {
-                        alert(result.message || 'Failed to create staff account');
+                        ictError('Failed', result.message || 'Failed to create staff account');
                     }
                 }
             })
             .catch(err => {
                 console.error('Create account error:', err);
-                alert('An error occurred while creating the staff account');
+                ictError('Error', 'An error occurred while creating the staff account');
             });
         });
     }
@@ -345,15 +501,15 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(res => res.json())
             .then(result => {
                 if (result.success) {
-                    alert(result.message);
-                    location.reload();
+                    ictSuccess('Success!', result.message)
+                        .then(() => location.reload());
                 } else {
-                    alert(result.message || 'Failed to add staff member');
+                    ictError('Failed', result.message || 'Failed to add staff member');
                 }
             })
             .catch(err => {
                 console.error('Add staff error:', err);
-                alert('An error occurred while adding the staff member');
+                ictError('Error', 'An error occurred while adding the staff member');
             });
         });
     }
@@ -364,7 +520,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const userId = this.dataset.userId;
             const username = this.dataset.username;
 
-            document.getElementById('details-username').textContent = username;
+            document.getElementById('details-username').textContent = 'Staff Member Details';
             document.getElementById('staff-details-content').innerHTML = '<p class="muted">Loading...</p>';
 
             const modal = document.getElementById('staff-details-modal');
@@ -376,8 +532,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(res => res.json())
                 .then(result => {
                     if (result.success) {
-                        const stats = result.statistics;
-                        const statusCounts = stats.status_counts;
+                        const staff = result.staff;
                         const roleLabels = {
                             'ict': 'ICT Staff',
                             'registrar': 'Registrar',
@@ -387,27 +542,43 @@ document.addEventListener('DOMContentLoaded', function() {
                             'mit_chairperson': 'MIT Chairperson',
                             'mis_chairperson': 'MIS Chairperson'
                         };
-                        const roleLabel = roleLabels[result.staff.role] || result.staff.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                        const roleLabel = roleLabels[staff.role] || staff.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
 
-                        document.getElementById('details-department').textContent = 
-                            `${result.staff.department} Department · ${roleLabel}`;
+                        document.getElementById('details-username').textContent = `Staff Details`;
 
-                        let html = '<div class="grid">';
-                        html += '<div><strong>Pending:</strong> ' + (statusCounts.pending || 0) + '</div>';
-                        html += '<div><strong>Assigned:</strong> ' + (statusCounts.assigned || 0) + '</div>';
-                        html += '<div><strong>In Progress:</strong> ' + (statusCounts.in_progress || 0) + '</div>';
-                        html += '<div><strong>Completed:</strong> ' + (statusCounts.completed || 0) + '</div>';
-                        html += '<div class="full"><strong>Total Tasks:</strong> ' + stats.total_tasks + '</div>';
+                        let html = '<div class="detail-grid">';
+                        
+                        // Basic Information Section
+                        html += '<div class="detail-section">';
+                        html += '<h3>Basic Information</h3>';
+                        html += '<dl>';
+                        html += `<dt>User ID:</dt>`;
+                        html += `<dd>${staff.id}</dd>`;
+                        html += `<dt>Username:</dt>`;
+                        html += `<dd>${staff.username}</dd>`;
+                        html += `<dt>Email:</dt>`;
+                        html += `<dd>${staff.email || '<span class="muted">Not set</span>'}</dd>`;
+                        html += `<dt>Status:</dt>`;
+                        html += `<dd><span class="chip">${staff.active ? 'Active' : 'Inactive'}</span></dd>`;
+                        html += '</dl>';
+                        html += '</div>';
+                        
+                        // Role & Department Section
+                        html += '<div class="detail-section">';
+                        html += '<h3>Role & Department</h3>';
+                        html += '<dl>';
+                        html += `<dt>Role:</dt>`;
+                        html += `<dd><span class="chip">${roleLabel}</span></dd>`;
+                        html += `<dt>Department:</dt>`;
+                        html += `<dd>${staff.department}</dd>`;
+                        html += `<dt>Campus:</dt>`;
+                        html += `<dd>${staff.campus || 'All Campuses'}</dd>`;
+                        html += `<dt>Supervisor:</dt>`;
+                        html += `<dd>${staff.supervisor || '<span class="muted">None</span>'}</dd>`;
+                        html += '</dl>';
                         html += '</div>';
 
-                        if (stats.recent_assignments && stats.recent_assignments.length > 0) {
-                            html += '<h3 style="margin-top:1.5rem;margin-bottom:0.5rem;">Recent Assignments</h3>';
-                            html += '<ul style="margin:0;padding-left:1.5rem;">';
-                            stats.recent_assignments.forEach(assignment => {
-                                html += `<li>${assignment.request_no} - ${assignment.status}</li>`;
-                            });
-                            html += '</ul>';
-                        }
+                        html += '</div>';
 
                         document.getElementById('staff-details-content').innerHTML = html;
                     } else {
@@ -429,28 +600,36 @@ document.addEventListener('DOMContentLoaded', function() {
             const userId = this.dataset.userId;
             const username = this.dataset.username;
 
-            if (!confirm(`Remove ${username} from your department? This will unassign them from all future task assignments.`)) {
-                return;
-            }
+            ictConfirm({
+                title: 'Remove Staff Member?',
+                html: `Remove <strong>${username}</strong> from your department?<br><br>This will unassign them from all future task assignments.`,
+                icon: 'warning',
+                confirmButtonText: 'Yes, Remove',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (!result.isConfirmed) {
+                    return;
+                }
 
-            fetch(`<?= base_url('staff/my-staff/') ?>${userId}/remove`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            })
-            .then(res => res.json())
-            .then(result => {
-                if (result.success) {
-                    alert(result.message);
-                    location.reload();
-                } else {
-                    alert(result.message || 'Failed to remove staff member');
-                }
-            })
-            .catch(err => {
-                console.error('Remove staff error:', err);
-                alert('An error occurred while removing the staff member');
+                fetch(`<?= base_url('staff/my-staff/') ?>${userId}/remove`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(res => res.json())
+                .then(result => {
+                    if (result.success) {
+                        ictSuccess('Removed!', result.message)
+                            .then(() => location.reload());
+                    } else {
+                        ictError('Failed', result.message || 'Failed to remove staff member');
+                    }
+                })
+                .catch(err => {
+                    console.error('Remove staff error:', err);
+                    ictError('Error', 'An error occurred while removing the staff member');
+                });
             });
         });
     });

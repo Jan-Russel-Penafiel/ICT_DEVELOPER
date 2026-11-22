@@ -124,6 +124,12 @@ class Email extends BaseConfig
      */
     public bool $DSN = false;
 
+    /**
+     * Centralized notification email address
+     * If set, all notifications will be sent to this address instead of individual users
+     */
+    public string $centralizedNotificationEmail = '';
+
     public function __construct()
     {
         parent::__construct();
@@ -136,5 +142,6 @@ class Email extends BaseConfig
         $this->SMTPPass = env('email.SMTPPass', '');
         $this->SMTPPort = (int) env('email.SMTPPort', 587);
         $this->SMTPCrypto = env('email.SMTPCrypto', 'tls');
+        $this->centralizedNotificationEmail = env('email.centralizedNotificationEmail', '');
     }
 }

@@ -14,10 +14,8 @@ class Security extends BaseConfig
      * Protection Method for Cross Site Request Forgery protection.
      *
      * @var string 'cookie' or 'session'
-     * Using 'cookie' stores the CSRF token in a browser cookie rather than
-     * server session. This avoids issues with session regeneration across
-     * multiple tabs, browser back button, and ensures the token persists
-     * reliably across requests.
+     * Using 'session' is required by CodeIgniter Shield for enhanced security.
+     * This prevents same-site attackers from bypassing CSRF protection.
      */
     public string $csrfProtection = 'session';
 
@@ -27,6 +25,7 @@ class Security extends BaseConfig
      * --------------------------------------------------------------------------
      *
      * Randomize the CSRF Token for added security.
+     * Set to false to prevent token mismatch with Shield.
      */
     public bool $tokenRandomize = false;
 

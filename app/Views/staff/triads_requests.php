@@ -1,0 +1,169 @@
+<?= $this->extend('layouts/base') ?>
+<?= $this->section('content') ?>
+<?php
+$idRequests = $idRequests ?? [];
+$replacements = $replacements ?? [];
+$resetRequests = $resetRequests ?? [];
+$serviceRequests = $serviceRequests ?? [];
+?>
+<header class="page-heading">
+    <div>
+        <h1>Request supervision</h1>
+        <p class="muted">Review incoming requests and assign each one to an MIT or MIS Chairperson.</p>
+    </div>
+</header>
+
+<nav class="triads-tabs" role="tablist" aria-label="Request categories">
+    <button class="triads-tab is-active" id="triads-tab-ids" type="button" role="tab" aria-selected="true" aria-controls="triads-panel-ids" data-triads-tab="triads-panel-ids">ID queue <span><?= count($idRequests) ?></span></button>
+    <button class="triads-tab" id="triads-tab-replacements" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-replacements" data-triads-tab="triads-panel-replacements">Lost-ID replacements <span><?= count($replacements) ?></span></button>
+    <button class="triads-tab" id="triads-tab-resets" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-resets" data-triads-tab="triads-panel-resets">Password reset tickets <span><?= count($resetRequests) ?></span></button>
+    <button class="triads-tab" id="triads-tab-services" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-services" data-triads-tab="triads-panel-services">ICT Service Requests <span><?= count($serviceRequests) ?></span></button>
+</nav>
+
+<section id="triads-panel-ids" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-ids">
+    <section class="table-workspace">
+        <?= view('components/table_toolbar', ['tableId' => 'triads-ids-table', 'title' => 'ID requests', 'count' => count($idRequests), 'searchPlaceholder' => 'Search ID requests']) ?>
+        <div class="table-wrap">
+            <table id="triads-ids-table" class="data-table">
+                <thead><tr><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <tbody>
+                <?php foreach ($idRequests as $item): ?>
+                    <tr>
+                        <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
+                        <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
+                        <td><?= esc($item['campus']) ?></td>
+                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <td>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                        </td>
+                        <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['released', 'rejected', 'cancelled'], true)): ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'id_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                        <?php endif ?></td>
+                    </tr>
+                <?php endforeach ?>
+                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="6">No ID requests found.</td></tr><?php endif ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<section id="triads-panel-replacements" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-replacements" hidden>
+    <section class="table-workspace">
+        <?= view('components/table_toolbar', ['tableId' => 'triads-replacements-table', 'title' => 'Lost-ID replacements', 'count' => count($replacements), 'searchPlaceholder' => 'Search replacement requests']) ?>
+        <div class="table-wrap">
+            <table id="triads-replacements-table" class="data-table">
+                <thead><tr><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <tbody>
+                <?php foreach ($replacements as $item): ?>
+                    <tr>
+                        <td><?= esc($item['reference_no']) ?></td>
+                        <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
+                        <td><?= esc($item['or_number'] ?: '-') ?></td>
+                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <td>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                        </td>
+                        <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'cancelled', 'closed', 'rejected'], true)): ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'replacement', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                        <?php endif ?></td>
+                    </tr>
+                <?php endforeach ?>
+                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="6">No Lost-ID replacement requests found.</td></tr><?php endif ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<section id="triads-panel-resets" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-resets" hidden>
+    <section class="table-workspace">
+        <?= view('components/table_toolbar', ['tableId' => 'triads-resets-table', 'title' => 'Password reset tickets', 'count' => count($resetRequests), 'searchPlaceholder' => 'Search reset tickets']) ?>
+        <div class="table-wrap">
+            <table id="triads-resets-table" class="data-table">
+                <thead><tr><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <tbody>
+                <?php foreach ($resetRequests as $item): ?>
+                    <tr>
+                        <td><?= esc($item['ref_no']) ?></td>
+                        <td><span class="row-main"><?= esc($item['requester_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
+                        <td><?= esc($item['channel']) ?></td>
+                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <td>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                        </td>
+                        <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['closed', 'rejected'], true)): ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['ref_no'], 'requestType' => 'reset', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                        <?php endif ?></td>
+                    </tr>
+                <?php endforeach ?>
+                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="6">No password reset tickets found.</td></tr><?php endif ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<section id="triads-panel-services" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-services" hidden>
+    <section class="table-workspace">
+        <?= view('components/table_toolbar', ['tableId' => 'triads-services-table', 'title' => 'ICT Service Requests', 'count' => count($serviceRequests), 'searchPlaceholder' => 'Search service requests']) ?>
+        <div class="table-wrap">
+            <table id="triads-services-table" class="data-table">
+                <thead><tr><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <tbody>
+                <?php foreach ($serviceRequests as $item): ?>
+                    <tr>
+                        <td><?= esc($item['request_no']) ?></td>
+                        <td><?= esc($item['client_name']) ?></td>
+                        <td><?= esc($item['office']) ?></td>
+                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <td>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                        </td>
+                        <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'rejected', 'cancelled'], true)): ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'repair', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                        <?php endif ?></td>
+                    </tr>
+                <?php endforeach ?>
+                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="6">No ICT service requests found.</td></tr><?php endif ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<style>
+.triads-tabs{display:flex;gap:4px;margin:0 0 18px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.triads-tab{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:10px 14px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.triads-tab:hover,.triads-tab:focus-visible{color:var(--forest);outline:0}
+.triads-tab.is-active{border-bottom-color:var(--forest);color:var(--forest-dark)}
+.triads-tab span{display:inline-flex;min-width:20px;justify-content:center;padding:2px 6px;border-radius:999px;background:var(--mint);font-size:10px}
+.triads-panel[hidden]{display:none}
+</style>
+<script>
+const triadsTabs = Array.from(document.querySelectorAll('[data-triads-tab]'));
+const activateTriadsTab = (tab, updateLocation) => {
+    triadsTabs.forEach((item) => {
+        const active = item === tab;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.triads-panel').forEach((panel) => {
+        panel.hidden = panel.id !== tab.dataset.triadsTab;
+    });
+    if (updateLocation) {
+        history.replaceState(null, '', '#' + tab.dataset.triadsTab);
+    }
+};
+
+triadsTabs.forEach((tab) => tab.addEventListener('click', () => activateTriadsTab(tab, true)));
+const initialTriadsTab = triadsTabs.find((tab) => tab.dataset.triadsTab === window.location.hash.slice(1));
+if (initialTriadsTab) {
+    activateTriadsTab(initialTriadsTab, false);
+}
+</script>
+<?= $this->endSection() ?>

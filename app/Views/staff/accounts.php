@@ -110,7 +110,7 @@ $individualCampuses = array_values(array_unique(array_map(static fn ($account) =
         <form method="post" class="grid" action="<?= site_url('staff/accounts/individual') ?>">
             <?= csrf_field() ?>
             <label class="full">Student name
-                <select name="student_id" required>
+                <select name="student_id" required data-select2>
                     <option value="">Select a registered student</option>
                     <?php foreach ($students as $student): ?>
                         <option value="<?= $student['id'] ?>" <?= old('student_id') == $student['id'] ? 'selected' : '' ?>>
@@ -164,14 +164,14 @@ foreach ($sectionsByCampus as $sections) {
         <form method="post" enctype="multipart/form-data" class="grid" action="<?= site_url('staff/accounts/import') ?>">
             <?= csrf_field() ?>
             <label>Campus
-                <select name="campus_id" required data-account-campus>
+                <select name="campus_id" required data-account-campus data-select2>
                     <?php foreach ($campuses as $campus): ?>
                         <option value="<?= $campus['id'] ?>" <?= old('campus_id') == $campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option>
                     <?php endforeach ?>
                 </select>
             </label>
             <label>Section
-                <select name="section" required data-account-section>
+                <select name="section" required data-account-section data-select2>
                     <?php foreach ($sectionsByCampus as $campusId => $sections): ?>
                         <?php foreach ($sections as $section): ?>
                             <option value="<?= esc($section) ?>" data-campus-id="<?= $campusId ?>" <?= old('section') === $section ? 'selected' : '' ?>><?= esc($section) ?></option>
@@ -260,7 +260,7 @@ filterAccountSections();
             <form method="post" class="grid" action="<?= site_url('staff/accounts/' . $batch['id'] . '/edit') ?>">
                 <?= csrf_field() ?>
                 <label>Campus
-                    <select name="campus_id">
+                    <select name="campus_id" data-select2>
                         <?php foreach ($campuses as $campus): ?>
                             <option value="<?= $campus['id'] ?>" <?= (int) $batch['campus_id'] === (int) $campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option>
                         <?php endforeach ?>
@@ -285,7 +285,7 @@ filterAccountSections();
             <form method="post" class="grid" action="<?= site_url('staff/accounts/' . $batch['id'] . '/status') ?>">
                 <?= csrf_field() ?>
                 <label class="full">Status
-                    <select name="status" required>
+                    <select name="status" required data-select2>
                         <?php foreach (['active', 'inactive'] as $status): ?>
                             <option value="<?= $status ?>" <?= ($batch['status'] ?? 'active') === $status ? 'selected' : '' ?>><?= esc(ucfirst($status)) ?></option>
                         <?php endforeach ?>

@@ -54,7 +54,7 @@ $campuses = $campuses ?? [];
                         <td>
                             <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button>
                                 
-                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
                                     <?php 
                                     // Don't show assign button for completed/rejected/cancelled/released
                                     $isCompleted = in_array(strtolower($item['status']), ['released', 'rejected', 'cancelled'], true);
@@ -64,7 +64,8 @@ $campuses = $campuses ?? [];
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['reference_no'],
                                             'requestType' => 'id_request',
-                                            'isAssigned' => !empty($item['assigned_to_username'])
+                                            'isAssigned' => !empty($item['assigned_to_username']),
+                                            'assignmentLabel' => 'Staff',
                                         ]) ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
@@ -93,7 +94,7 @@ $campuses = $campuses ?? [];
             </div><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status"><?php foreach (staff_can('registrar') && ! staff_can('admin', 'ict') ? ['released'] : ['verified', 'needs_correction', 'printed', 'released', 'rejected'] as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
+            <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach (staff_can('registrar') && ! staff_can('admin', 'ict') ? ['released'] : ['verified', 'needs_correction', 'printed', 'released', 'rejected'] as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update request</button></div>
             </form>
         </div>
@@ -127,7 +128,7 @@ $campuses = $campuses ?? [];
                 </div>
                 
                 <label class="full">New Status
-                    <select name="status" required>
+                    <select name="status" required data-select2 data-placeholder="-- Select Status --" data-allow-clear="false">
                         <option value="">-- Select Status --</option>
                         <?php if ($item['status'] === 'assigned'): ?>
                             <option value="in_progress">In Progress</option>

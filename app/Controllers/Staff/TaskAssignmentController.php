@@ -32,34 +32,136 @@ final class TaskAssignmentController extends BaseController
     public function getStaffForAssignment(): \CodeIgniter\HTTP\ResponseInterface
     {
         $user = auth()->user();
-        $department = null;
+        $db = db_connect();
+        $allStaff = [];
 
-        if ($user->inGroup('mit_chairperson')) {
-            $department = 'MIT';
+        if ($user->inGroup('triads')) {
+            // ICT In-charge receives every request first and assigns it to the
+            // appropriate MIT or MIS chairperson.
+            $chairpersons = $db->table('users')
+                ->select('users.id as user_id, users.username, auth_groups_users.group')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->whereIn('auth_groups_users.group', ['mit_chairperson', 'mis_chairperson'])
+                ->where('users.active', 1)
+                ->where('users.deleted_at', null)
+                ->get()
+                ->getResultArray();
+
+            foreach ($chairpersons as $chairperson) {
+                $chairperson['department_label'] = $chairperson['group'] === 'mit_chairperson'
+                    ? 'MIT Chairperson'
+                    : 'MIS Chairperson';
+                unset($chairperson['group']);
+                $allStaff[] = $chairperson;
+            }
+        } elseif ($user->inGroup('superstaff') || $user->inGroup('ict_director')) {
+            // SuperStaff and ICT Director can assign to both MIT and MIS departments
+            $mitStaff = $this->taskService->getStaffForDepartment('MIT');
+            $misStaff = $this->taskService->getStaffForDepartment('MIS');
+            
+            // Add department label to each staff member
+            foreach ($mitStaff as $member) {
+                $member['department_label'] = 'MIT';
+                $allStaff[] = $member;
+            }
+            
+            foreach ($misStaff as $member) {
+                $member['department_label'] = 'MIS';
+                $allStaff[] = $member;
+            }
+            
+        } elseif ($user->inGroup('mit_chairperson')) {
+            $allStaff = $this->taskService->getStaffForDepartment('MIT');
+            // Add department label
+            foreach ($allStaff as &$member) {
+                $member['department_label'] = 'MIT Chairperson';
+            }
+            
         } elseif ($user->inGroup('mis_chairperson')) {
-            $department = 'MIS';
-        } elseif ($user->inGroup('ict_director')) {
-            // ICT Director can assign to either department
-            $department = $this->request->getGet('department') ?? 'MIT';
-        }
-
-        if ($department === null) {
+            $allStaff = $this->taskService->getStaffForDepartment('MIS');
+            // Add department label
+            foreach ($allStaff as &$member) {
+                $member['department_label'] = 'MIS Chairperson';
+            }
+            
+        } else {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Unable to determine department',
             ])->setStatusCode(403);
         }
 
-        $staff = $this->taskService->getStaffForDepartment($department);
+        if ($user->inGroup('mit_chairperson') || $user->inGroup('mis_chairperson')) {
+            $excludedRoleUserIds = array_map('intval', array_column(
+                $db->table('auth_groups_users')
+                    ->select('user_id')
+                    ->whereIn('group', ['mit_chairperson', 'mis_chairperson', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
+                    ->get()
+                    ->getResultArray(),
+                'user_id'
+            ));
+            $allStaff = array_values(array_filter(
+                $allStaff,
+                static fn (array $member): bool => ! in_array((int) $member['user_id'], $excludedRoleUserIds, true)
+            ));
+        }
+        
+        if (! $user->inGroup('triads', 'mit_chairperson', 'mis_chairperson')) {
+            $superusers = $db->table('users')
+                ->select('users.id as user_id, users.username')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->whereIn('auth_groups_users.group', ['superuser', 'admin'])
+                ->where('users.active', 1)
+                ->get()
+                ->getResultArray();
+
+            foreach ($superusers as $su) {
+                $su['department_label'] = 'Admin';
+                $allStaff[] = $su;
+            }
+        }
+        
+        // Remove duplicates and format for display
+        $uniqueStaff = [];
+        $seenIds = [];
+        
+        foreach ($allStaff as $member) {
+            $userId = (int) $member['user_id'];
+            if (!in_array($userId, $seenIds, true)) {
+                $username = $member['username'];
+                $department = $member['department_label'] ?? 'Unknown';
+                
+                // Format display name with department
+                $displayName = "{$username} ({$department})";
+                
+                $uniqueStaff[] = [
+                    'user_id' => $userId,
+                    'username' => $username,
+                    'display_name' => $displayName,
+                    'department' => $department,
+                ];
+                $seenIds[] = $userId;
+            }
+        }
+        
+        // Sort by department then username
+        usort($uniqueStaff, function($a, $b) {
+            $deptCompare = strcmp($a['department'], $b['department']);
+            if ($deptCompare !== 0) {
+                return $deptCompare;
+            }
+            return strcmp($a['username'], $b['username']);
+        });
 
         return $this->response->setJSON([
             'success' => true,
-            'staff' => $staff,
+            'staff' => $uniqueStaff,
+            'count' => count($uniqueStaff),
         ]);
     }
 
     /**
-     * Assign a task to a staff member
+     * Assign a request to a supervisor or staff member.
      */
     public function assign(): \CodeIgniter\HTTP\ResponseInterface
     {
@@ -108,33 +210,111 @@ final class TaskAssignmentController extends BaseController
         }
 
         $user = auth()->user();
+        $db = db_connect();
         $requestId = (int) $data['request_id'];
         $assignedToUserId = (int) $data['assigned_to_user_id'];
         $notes = $data['assignment_notes'] ?? null;
         $requestType = $data['request_type'] ?? 'repair_request';
 
-        // Check if staff member belongs to the correct department
-        if ($user->inGroup('mit_chairperson') || $user->inGroup('mis_chairperson')) {
-            $userDepartment = $user->inGroup('mit_chairperson') ? 'MIT' : 'MIS';
-            $staffDepartment = $this->profileModel->getDepartmentForUser($assignedToUserId);
+        $staffAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
+        $supervisorAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'supervisor');
+        $isTriads = $user->inGroup('triads');
+        $isChairperson = $user->inGroup('mit_chairperson') || $user->inGroup('mis_chairperson');
 
-            if ($staffDepartment !== $userDepartment) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Staff member does not belong to your department',
-                ])->setStatusCode(403);
-            }
+        // A task cannot be reassigned after its assigned staff member has changed its status.
+        if ($staffAssignment !== null && $this->taskService->hasStatusChanged($requestId, $requestType)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Cannot reassign a task after its status has changed',
+            ])->setStatusCode(400);
         }
 
-        // Check if already assigned
-        $isAssigned = $this->assignmentModel->isRequestAssigned($requestId, $requestType);
+        if ($isTriads && $staffAssignment !== null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'The supervisor cannot be changed after staff work has been assigned.',
+            ])->setStatusCode(409);
+        }
 
-        if ($isAssigned) {
-            // Reassign
-            $result = $this->taskService->reassignTask($requestId, $assignedToUserId, (int) $user->id, $notes, $requestType);
+        if (! $isTriads && $staffAssignment === null && $supervisorAssignment === null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Unassigned requests must first be assigned by Triads (ICT In-charge).',
+            ])->setStatusCode(403);
+        }
+
+        if ($isTriads) {
+            $isEligibleSupervisor = $db->table('users')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->where('users.id', $assignedToUserId)
+                ->where('users.active', 1)
+                ->where('users.deleted_at', null)
+                ->whereIn('auth_groups_users.group', ['mit_chairperson', 'mis_chairperson'])
+                ->countAllResults() > 0;
+
+            if (! $isEligibleSupervisor) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Triads can assign requests only to an active MIT or MIS Chairperson.',
+                ])->setStatusCode(403);
+            }
+            $assignmentStage = 'supervisor';
+            $currentStageAssignment = $supervisorAssignment;
+        } elseif ($isChairperson) {
+            if (
+                $supervisorAssignment === null
+                || (int) $supervisorAssignment['assigned_to_user_id'] !== (int) $user->id
+            ) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'This request has not been routed to your chairperson role by Triads.',
+                ])->setStatusCode(403);
+            }
+
+            $userDepartment = $user->inGroup('mit_chairperson') ? 'MIT' : 'MIS';
+            $staffDepartment = $this->profileModel->getDepartmentForUser($assignedToUserId);
+            $isActiveStaff = $db->table('users')
+                ->where('id', $assignedToUserId)
+                ->where('active', 1)
+                ->where('deleted_at', null)
+                ->countAllResults() > 0;
+            $hasPrivilegedRole = $db->table('auth_groups_users')
+                ->where('user_id', $assignedToUserId)
+                ->whereIn('group', ['mit_chairperson', 'mis_chairperson', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
+                ->countAllResults() > 0;
+
+            if ($staffDepartment !== $userDepartment || ! $isActiveStaff || $hasPrivilegedRole) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'You can assign this request only to staff in your own department.',
+                ])->setStatusCode(403);
+            }
+
+            $assignmentStage = 'staff';
+            $currentStageAssignment = $staffAssignment;
         } else {
-            // New assignment
-            $result = $this->taskService->assignTask($requestId, $assignedToUserId, (int) $user->id, $notes, $requestType);
+            $assignmentStage = 'staff';
+            $currentStageAssignment = $staffAssignment;
+        }
+
+        if ($currentStageAssignment !== null) {
+            $result = $this->taskService->reassignTask(
+                $requestId,
+                $assignedToUserId,
+                (int) $user->id,
+                $notes,
+                $requestType,
+                $assignmentStage
+            );
+        } else {
+            $result = $this->taskService->assignTask(
+                $requestId,
+                $assignedToUserId,
+                (int) $user->id,
+                $notes,
+                $requestType,
+                $assignmentStage
+            );
         }
 
         $statusCode = $result['success'] ? 200 : 500;

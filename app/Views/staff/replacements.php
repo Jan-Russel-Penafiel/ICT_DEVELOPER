@@ -7,7 +7,7 @@ $requests = $requests ?? [];
     <div>
         <h1>Lost-ID replacements</h1>
         <p class="muted">Record payments and manage replacement requests.</p>
-    </div><?php if (staff_can('admin', 'cashier')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
+    </div><?php if (staff_can('superuser', 'admin', 'cashier')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'replacements-table',
@@ -16,7 +16,7 @@ $requests = $requests ?? [];
     'count' => count($requests),
     'filters' => [['label' => 'Status', 'column' => 3, 'options' => array_merge([['value' => '', 'label' => 'All statuses']], array_map(static fn ($value) => ['value' => $value, 'label' => $value], ['Active', 'Completed', 'Cancelled']))]],
 ]) ?>
-<?php if (staff_can('admin', 'cashier')): ?><dialog id="record-payment" class="modal modal-wide" data-open-on-error>
+<?php if (staff_can('superuser', 'admin', 'cashier')): ?><dialog id="record-payment" class="modal modal-wide" data-open-on-error>
         <header class="modal-header">
             <h2>Record replacement payment</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
@@ -61,7 +61,7 @@ $requests = $requests ?? [];
                                     <button type="button" class="button small primary" data-modal-open="mark-paid-<?= $item['id'] ?>">Mark as Paid</button>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
+                                <?php if (staff_can('superuser', 'ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
                                     <?php 
                                     // Don't show assign button for completed/cancelled
                                     $isCompleted = in_array(strtolower($item['status']), ['completed', 'cancelled'], true);
@@ -71,12 +71,13 @@ $requests = $requests ?? [];
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['reference_no'],
                                             'requestType' => 'replacement',
-                                            'isAssigned' => !empty($item['assigned_to_username'])
+                                            'isAssigned' => !empty($item['assigned_to_username']),
+                                            'assignmentLabel' => 'Staff',
                                         ]) ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('superuser', 'admin')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
                         <td colspan="6">No replacement requests found.</td>

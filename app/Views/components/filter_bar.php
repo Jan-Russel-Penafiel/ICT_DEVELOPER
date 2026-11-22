@@ -8,7 +8,7 @@ $count = (int) ($count ?? 0);
 <section class="panel filter-bar" aria-label="<?= esc($ariaLabel) ?>">
     <?php foreach ($filters as $filter): ?>
         <label><?= esc($filter['label']) ?>
-            <select data-table-filter="<?= esc($tableId) ?>" data-column="<?= esc((string) $filter['column']) ?>"<?= ! empty($filter['exact']) ? ' data-exact="true"' : '' ?>>
+            <select data-table-filter="<?= esc($tableId) ?>" data-column="<?= esc((string) $filter['column']) ?>"<?= ! empty($filter['exact']) ? ' data-exact="true"' : '' ?> data-select2 data-placeholder="<?= esc($filter['options'][0]['label'] ?? 'Select...') ?>">
                 <?php foreach ($filter['options'] as $option): ?>
                     <option value="<?= esc((string) ($option['value'] ?? '')) ?>"><?= esc((string) $option['label']) ?></option>
                 <?php endforeach ?>

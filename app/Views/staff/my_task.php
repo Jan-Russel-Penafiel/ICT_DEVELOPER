@@ -5,6 +5,7 @@ $tasks = $tasks ?? [];
 $typeCounts = $typeCounts ?? [];
 $completedCount = $completedCount ?? 0;
 $requestTypeFilter = $requestTypeFilter ?? 'all';
+$dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
 ?>
 <header class="page-heading">
@@ -12,6 +13,47 @@ $availableStaff = $availableStaff ?? [];
         <h1>My Tasks</h1>
         <p class="muted">Manage your assigned tasks and route them to fellow staff members.</p>
     </div>
+    <?php if ($requestTypeFilter === 'completed'): ?>
+    <div class="filter-print-controls">
+        <label for="completed-filter" class="filter-label">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+            </svg>
+            <select id="completed-filter" class="filter-dropdown">
+                <option value="all" <?= $dateFilter === 'all' ? 'selected' : '' ?>>All Completed</option>
+                <option value="weekly" <?= $dateFilter === 'weekly' ? 'selected' : '' ?>>By Week</option>
+                <option value="monthly" <?= $dateFilter === 'monthly' ? 'selected' : '' ?>>By Month</option>
+            </select>
+        </label>
+        
+        <!-- Week Picker (shown when 'By Week' is selected) -->
+        <div id="week-picker-container" class="date-picker-container" style="display: none;">
+            <label for="week-picker" class="filter-label">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <input type="week" id="week-picker" class="date-picker-input" />
+            </label>
+        </div>
+        
+        <!-- Month Picker (shown when 'By Month' is selected) -->
+        <div id="month-picker-container" class="date-picker-container" style="display: none;">
+            <label for="month-picker" class="filter-label">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <input type="month" id="month-picker" class="date-picker-input" />
+            </label>
+        </div>
+        
+        <button type="button" id="print-completed-tasks" class="button small outline print-btn">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+            </svg>
+            Print
+        </button>
+    </div>
+    <?php endif; ?>
 </header>
 
 <!-- Request Type Filter Tabs -->
@@ -40,17 +82,36 @@ $availableStaff = $availableStaff ?? [];
 
 <!-- Tasks Table -->
 <section class="table-workspace">
+    <?php if ($requestTypeFilter === 'completed'): ?>
+    <!-- Completed Tasks Filter and Print Controls -->
+    <div class="completed-tasks-controls">
+        <?= view('components/table_toolbar', [
+            'tableId' => 'my-tasks-table', 
+            'title' => 'Completed Tasks', 
+            'count' => count($tasks), 
+            'searchPlaceholder' => 'Search completed tasks'
+        ]) ?>
+    </div>
+    <?php else: ?>
     <?= view('components/table_toolbar', [
         'tableId' => 'my-tasks-table', 
         'title' => $requestTypeFilter && $requestTypeFilter !== 'all' 
             ? ($requestTypeFilter === 'repair_request' ? 'ICT Service Requests' 
                 : ($requestTypeFilter === 'id_request' ? 'ID Queue' 
-                    : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacements' 
-                        : 'Completed Tasks')))
+                    : 'Lost-ID Replacements'))
             : 'All tasks', 
         'count' => count($tasks), 
         'searchPlaceholder' => 'Search tasks'
     ]) ?>
+    <?php endif; ?>
+    
+    <!-- Print Header (hidden on screen, shown on print) -->
+    <div class="print-header">
+        <h1>My Completed Tasks Report</h1>
+        <p>Generated on <?= date('F d, Y h:i A') ?></p>
+        <p id="print-filter-info">Filter: All Completed Tasks</p>
+    </div>
+    
     <div class="table-wrap">
         <table id="my-tasks-table" class="data-table">
             <thead>
@@ -66,6 +127,7 @@ $availableStaff = $availableStaff ?? [];
             </thead>
             <tbody>
             <?php foreach ($tasks as $task): 
+                $taskAssignedDate = date('Y-m-d', strtotime($task['assigned_at']));
                 // Determine task type display
                 $taskTypeLabel = 'Unknown';
                 if ($task['request_type'] === 'repair_request') {
@@ -85,7 +147,7 @@ $availableStaff = $availableStaff ?? [];
                     $taskDetail = 'Lost ID: ' . ($task['or_number'] ?? 'N/A');
                 }
             ?>
-                <tr>
+                <tr data-date="<?= esc($taskAssignedDate) ?>">
                     <td>
                         <span class="row-main"><?= esc($task['request_no']) ?></span>
                         <?php if (!empty($taskDetail)): ?>
@@ -111,20 +173,14 @@ $availableStaff = $availableStaff ?? [];
                     </td>
                     <td>
                         <div class="row-actions">
-                            <?php if ($task['request_type'] === 'repair_request'): ?>
-                                <a href="<?= site_url('staff/repairs') ?>" class="button small outline">View Details</a>
-                            <?php elseif ($task['request_type'] === 'id_request'): ?>
-                                <a href="<?= site_url('staff/ids') ?>" class="button small outline">View Details</a>
-                            <?php elseif ($task['request_type'] === 'replacement'): ?>
-                                <a href="<?= site_url('staff/replacements') ?>" class="button small outline">View Details</a>
-                            <?php endif; ?>
+                            <button type="button" 
+                                    class="button small outline view-details-btn" 
+                                    data-task-id="<?= $task['id'] ?>"
+                                    data-modal-open="task-details-<?= $task['id'] ?>">
+                                View Details
+                            </button>
                             
-                            <?php 
-                            // Check if task is completed/closed
-                            $isCompleted = in_array(strtolower($task['status']), ['completed', 'rejected', 'released', 'cancelled'], true);
-                            ?>
-                            
-                            <?php if (!$isCompleted): ?>
+                            <?php if (strtolower(trim((string) $task['status'])) === 'assigned'): ?>
                                 <button type="button" 
                                         class="button small" 
                                         data-modal-open="route-task-<?= $task['id'] ?>">
@@ -196,7 +252,7 @@ $availableStaff = $availableStaff ?? [];
             </div>
             
             <label class="full">Route to Staff Member
-                <select name="route_to_user_id" required>
+                <select name="route_to_user_id" required data-select2>
                     <option value="">-- Select staff member --</option>
                     <?php foreach ($availableStaff as $staff): ?>
                         <option value="<?= $staff['user_id'] ?>">
@@ -237,9 +293,180 @@ $availableStaff = $availableStaff ?? [];
         </div>
     </div>
 </dialog>
+
+<!-- Task Details Modal -->
+<dialog id="task-details-<?= $task['id'] ?>" class="modal modal-large">
+    <header class="modal-header">
+        <h2>Task Details — <?= esc($task['request_no']) ?></h2>
+        <button type="button" class="modal-close" data-modal-close>×</button>
+    </header>
+    <div class="modal-body">
+        <div class="task-details-container" data-task-id="<?= $task['id'] ?>">
+            <p class="muted">Loading task details...</p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="button secondary" data-modal-close>Close</button>
+        </div>
+    </div>
+</dialog>
 <?php endforeach; ?>
 
 <style>
+/* Completed Tasks Controls */
+.completed-tasks-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.completed-tasks-controls .table-toolbar {
+    width: 100%;
+}
+
+.completed-tasks-controls .table-tools {
+    margin-left: auto;
+}
+
+.filter-print-controls {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.date-picker-container {
+    display: flex;
+    align-items: center;
+}
+
+.filter-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0;
+}
+
+.filter-label svg {
+    color: var(--muted);
+    flex-shrink: 0;
+}
+
+.filter-dropdown,
+.date-picker-input {
+    min-height: 34px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: white;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.filter-dropdown:hover,
+.filter-dropdown:focus,
+.date-picker-input:hover,
+.date-picker-input:focus {
+    border-color: var(--forest);
+    outline: none;
+}
+
+.date-picker-input {
+    min-width: 160px;
+}
+
+.print-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.print-btn svg {
+    flex-shrink: 0;
+}
+
+/* Print Styles */
+@media print {
+    /* Hide non-printable elements */
+    .page-heading,
+    .account-tabs,
+    .filter-print-controls,
+    .table-toolbar,
+    .row-actions,
+    nav,
+    footer,
+    .modal,
+    button {
+        display: none !important;
+    }
+    
+    .table-workspace {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .data-table {
+        width: 100% !important;
+        border-collapse: collapse;
+    }
+    
+    .data-table th,
+    .data-table td {
+        border: 1px solid #ddd !important;
+        padding: 8px !important;
+        font-size: 11px !important;
+    }
+    
+    .data-table th {
+        background-color: #f3f4f6 !important;
+        font-weight: 700 !important;
+        text-align: left;
+    }
+    
+    /* Show print header */
+    .print-header {
+        display: block !important;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+    
+    .print-header h1 {
+        font-size: 18px;
+        margin: 0 0 5px 0;
+    }
+    
+    .print-header p {
+        font-size: 12px;
+        margin: 0;
+        color: #666;
+    }
+    
+    /* Ensure badges and chips are visible */
+    .task-type-badge,
+    .chip {
+        border: 1px solid #000 !important;
+        padding: 2px 6px !important;
+    }
+    
+    /* Page break control */
+    tr {
+        page-break-inside: avoid;
+    }
+}
+
+/* Print header - hidden by default */
+.print-header {
+    display: none;
+}
+
 /* Account Tabs Style (matching institutional accounts page) */
 .account-tabs {
     display: flex;
@@ -351,6 +578,75 @@ $availableStaff = $availableStaff ?? [];
 .task-info-details dd {
     margin: 0;
     font-size: 13px;
+}
+
+/* Task Details Modal - Matching Service Request Details style */
+.task-details-container {
+    min-height: 300px;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+.detail-section {
+    background: #f8fafc;
+    padding: 1rem;
+    border-radius: 0.5rem;
+}
+
+.detail-section.full {
+    grid-column: 1 / -1;
+}
+
+.detail-section h3 {
+    margin: 0 0 1rem 0;
+    font-size: 1rem;
+    color: #047857;
+    border-bottom: 2px solid #047857;
+    padding-bottom: 0.5rem;
+}
+
+.detail-section dl {
+    margin: 0;
+}
+
+.detail-section dt {
+    font-weight: 600;
+    margin-top: 0.75rem;
+}
+
+.detail-section dt:first-child {
+    margin-top: 0;
+}
+
+.detail-section dd {
+    margin: 0.25rem 0 0 0;
+}
+
+.detail-section p {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.service-type-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.service-type-list li {
+    background: #047857;
+    color: white;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
 }
 
 /* Routing History */
@@ -479,10 +775,63 @@ $availableStaff = $availableStaff ?? [];
 
 /* Modal adjustments */
 .modal-large {
-    max-width: 800px;
+    max-width: 900px;
+}
+
+.modal-large .modal-body {
+    max-height: calc(100dvh - 160px);
+    overflow-y: auto;
+}
+
+.modal-wide .modal-body {
+    max-height: calc(100dvh - 160px);
+    overflow-y: auto;
 }
 
 @media (max-width: 640px) {
+    .completed-tasks-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .completed-tasks-controls .table-toolbar {
+        justify-content: space-between;
+    }
+    
+    .filter-print-controls {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+    }
+    
+    .filter-label {
+        flex: 1;
+        min-width: 0;
+    }
+    
+    .filter-dropdown {
+        width: 100%;
+        min-width: 120px;
+    }
+    
+    .date-picker-container {
+        width: 100%;
+        margin-top: 0.5rem;
+    }
+    
+    .date-picker-container .filter-label {
+        width: 100%;
+    }
+    
+    .date-picker-input {
+        width: 100%;
+        min-width: auto;
+    }
+    
+    .print-btn {
+        flex-shrink: 0;
+    }
+    
     .account-tabs {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
@@ -505,6 +854,19 @@ $availableStaff = $availableStaff ?? [];
     .task-info-details dt:first-child {
         margin-top: 0;
     }
+    
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .row-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .row-actions .button {
+        width: 100%;
+    }
 }
 </style>
 
@@ -514,6 +876,179 @@ document.addEventListener('DOMContentLoaded', function() {
     const csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfTokenMeta ? csrfTokenMeta.content : '';
     const csrfHeaderName = 'X-CSRF-TOKEN'; // From Security config
+    
+    // Completed Tasks Filter Functionality
+    const completedFilter = document.getElementById('completed-filter');
+    const weekPickerContainer = document.getElementById('week-picker-container');
+    const monthPickerContainer = document.getElementById('month-picker-container');
+    const weekPicker = document.getElementById('week-picker');
+    const monthPicker = document.getElementById('month-picker');
+    const tasksTable = document.getElementById('my-tasks-table');
+    
+    if (completedFilter && tasksTable) {
+        // Store original rows
+        const tbody = tasksTable.querySelector('tbody');
+        const allRows = Array.from(tbody.querySelectorAll('tr:not(.empty-row)'));
+        
+        // Initialize date pickers with current date
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+        
+        // Set month picker default
+        if (monthPicker) {
+            monthPicker.value = `${currentYear}-${currentMonth}`;
+        }
+        
+        // Set week picker default (format: YYYY-Www)
+        if (weekPicker) {
+            const weekNumber = getWeekNumber(now);
+            weekPicker.value = `${currentYear}-W${String(weekNumber).padStart(2, '0')}`;
+        }
+        
+        // Function to get ISO week number
+        function getWeekNumber(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        }
+        
+        // Toggle date picker visibility based on filter type
+        function updateDatePickerVisibility() {
+            const filterValue = completedFilter.value;
+            
+            if (weekPickerContainer && monthPickerContainer) {
+                weekPickerContainer.style.display = filterValue === 'weekly' ? 'flex' : 'none';
+                monthPickerContainer.style.display = filterValue === 'monthly' ? 'flex' : 'none';
+            }
+            
+            // Apply filter when changing filter type
+            applyCompletedFilter();
+        }
+        
+        function applyCompletedFilter() {
+            const filterValue = completedFilter.value;
+            let visibleCount = 0;
+            let filterText = 'All Completed Tasks';
+            
+            // Get selected week or month
+            let selectedWeek = weekPicker ? weekPicker.value : null;
+            let selectedMonth = monthPicker ? monthPicker.value : null;
+    
+            allRows.forEach(row => {
+                const rowDateStr = row.dataset.date || '';
+                if (!rowDateStr) {
+                    row.style.display = 'none';
+                    return;
+                }
+                
+                // Parse date string (format: YYYY-MM-DD)
+                const rowDate = new Date(rowDateStr + 'T00:00:00');
+                let shouldShow = false;
+    
+                if (filterValue === 'all') {
+                    shouldShow = true;
+                    filterText = 'All Completed Tasks';
+                } else if (filterValue === 'weekly' && selectedWeek) {
+                    // Parse week: YYYY-Www (e.g., 2025-W03)
+                    const [year, week] = selectedWeek.split('-W').map(Number);
+                    
+                    // Get the start and end of the selected week
+                    const weekStart = getDateOfISOWeek(week, year);
+                    const weekEnd = new Date(weekStart);
+                    weekEnd.setDate(weekEnd.getDate() + 6);
+                    weekEnd.setHours(23, 59, 59, 999);
+                    
+                    shouldShow = rowDate >= weekStart && rowDate <= weekEnd;
+                    
+                    // Format filter text
+                    const startStr = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    const endStr = weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                    filterText = `Week ${week}, ${year} (${startStr} - ${endStr})`;
+                } else if (filterValue === 'monthly' && selectedMonth) {
+                    // Parse month: YYYY-MM
+                    const [year, month] = selectedMonth.split('-').map(Number);
+                    const rowYear = rowDate.getFullYear();
+                    const rowMonth = rowDate.getMonth() + 1;
+                    
+                    shouldShow = rowYear === year && rowMonth === month;
+                    
+                    // Format filter text
+                    const monthDate = new Date(year, month - 1, 1);
+                    filterText = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                }
+    
+                if (shouldShow) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+    
+            // Update count in toolbar
+            const countElement = document.querySelector('[data-table-count="my-tasks-table"]');
+            if (countElement) {
+                countElement.textContent = visibleCount + ' shown';
+            }
+    
+            // Show/hide empty row
+            const emptyRow = tbody.querySelector('.empty-row');
+            if (emptyRow) {
+                if (visibleCount === 0) {
+                    emptyRow.style.display = '';
+                    emptyRow.querySelector('td').textContent = 'No tasks found for the selected period.';
+                } else {
+                    emptyRow.style.display = 'none';
+                }
+            }
+    
+            // Update print filter info
+            const printFilterInfo = document.getElementById('print-filter-info');
+            if (printFilterInfo) {
+                printFilterInfo.textContent = 'Filter: ' + filterText;
+            }
+        }
+        
+        // Helper function to get the start date of an ISO week
+        function getDateOfISOWeek(week, year) {
+            const simple = new Date(year, 0, 1 + (week - 1) * 7);
+            const dow = simple.getDay();
+            const ISOweekStart = simple;
+            if (dow <= 4) {
+                ISOweekStart.setDate(simple.getDate() - simple.getDay() + 1);
+            } else {
+                ISOweekStart.setDate(simple.getDate() + 8 - simple.getDay());
+            }
+            ISOweekStart.setHours(0, 0, 0, 0);
+            return ISOweekStart;
+        }
+    
+        // Event listeners
+        completedFilter.addEventListener('change', updateDatePickerVisibility);
+        
+        if (weekPicker) {
+            weekPicker.addEventListener('change', applyCompletedFilter);
+        }
+        
+        if (monthPicker) {
+            monthPicker.addEventListener('change', applyCompletedFilter);
+        }
+    
+        // Initialize on page load
+        updateDatePickerVisibility();
+    }
+    
+    // Print Functionality
+    const printButton = document.getElementById('print-completed-tasks');
+    if (printButton) {
+        printButton.addEventListener('click', function() {
+            // Print dialog will use the updated filter info from applyCompletedFilter
+            window.print();
+        });
+    }
     
     // Handle route task form submission
     document.querySelectorAll('.route-task-form').forEach(form => {
@@ -640,6 +1175,146 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch (error) {
                 container.innerHTML = '<div class="history-empty" style="color: var(--danger);">Failed to load routing history.</div>';
+            }
+        });
+    });
+
+    // Load task details when View Details button is clicked
+    document.querySelectorAll('.view-details-btn').forEach(button => {
+        button.addEventListener('click', async function() {
+            const taskId = this.dataset.taskId;
+            const modalId = this.dataset.modalOpen;
+            const modal = document.getElementById(modalId);
+            const container = modal.querySelector('.task-details-container');
+            
+            // Show loading state
+            container.innerHTML = '<p class="muted">Loading task details...</p>';
+            
+            try {
+                const response = await fetch(`<?= site_url('staff/my-task/task-details/') ?>${taskId}`);
+                const result = await response.json();
+                
+                if (result.success && result.request && result.task) {
+                    const request = result.request;
+                    const task = result.task;
+                    
+                    let html = '<div class="detail-grid">';
+                    
+                    // Request Information Section
+                    html += '<div class="detail-section">';
+                    html += '<h3>Request Information</h3>';
+                    html += '<dl>';
+                    html += `<dt>Reference No:</dt>`;
+                    html += `<dd>${request.request_no}</dd>`;
+                    html += `<dt>Type:</dt>`;
+                    html += `<dd><span class="task-type-badge task-type-${task.request_type}">${request.type_label}</span></dd>`;
+                    html += `<dt>Status:</dt>`;
+                    html += `<dd><span class="chip chip-${request.status.toLowerCase()}">${request.status}</span></dd>`;
+                    html += `<dt>Date Created:</dt>`;
+                    html += `<dd>${new Date(request.created_at).toLocaleString()}</dd>`;
+                    if (request.is_priority) {
+                        html += `<dt>Priority:</dt>`;
+                        html += `<dd><span style="color: #dc2626; font-weight: 600;">YES</span></dd>`;
+                    }
+                    html += '</dl>';
+                    html += '</div>';
+                    
+                    // Client Information Section
+                    html += '<div class="detail-section">';
+                    html += '<h3>Client Information</h3>';
+                    html += '<dl>';
+                    html += `<dt>Name:</dt>`;
+                    html += `<dd>${request.client_name}</dd>`;
+                    html += `<dt>Contact:</dt>`;
+                    html += `<dd>${request.contact_number}</dd>`;
+                    html += `<dt>Email:</dt>`;
+                    html += `<dd>${request.email || 'N/A'}</dd>`;
+                    html += `<dt>Office/Campus:</dt>`;
+                    html += `<dd>${request.office}</dd>`;
+                    
+                    // Add program/course and year level for ID requests
+                    if (task.request_type === 'id_request' || task.request_type === 'replacement') {
+                        html += `<dt>Program/Strand:</dt>`;
+                        html += `<dd>${request.program_strand || 'N/A'}</dd>`;
+                        html += `<dt>Year Level:</dt>`;
+                        html += `<dd>${request.year_level || 'N/A'}</dd>`;
+                        html += `<dt>Section:</dt>`;
+                        html += `<dd>${request.section || 'N/A'}</dd>`;
+                    }
+                    
+                    html += '</dl>';
+                    html += '</div>';
+                    
+                    // Service Details Section (for ICT Service Requests) - Full width
+                    if (task.request_type === 'repair_request') {
+                        html += '<div class="detail-section full">';
+                        html += '<h3>Service Type</h3>';
+                        
+                        if (request.service_types) {
+                            html += '<ul class="service-type-list">';
+                            if (request.service_types.network) html += '<li>Network</li>';
+                            if (request.service_types.hardware) html += '<li>Hardware</li>';
+                            if (request.service_types.software) html += '<li>Software</li>';
+                            if (request.service_types.it_assistance) html += '<li>IT Assistance</li>';
+                            if (request.service_types.others) html += '<li>Others</li>';
+                            html += '</ul>';
+                        }
+                        
+                        html += '</div>';
+                        
+                        if (request.service_description) {
+                            html += '<div class="detail-section full">';
+                            html += '<h3>Service Description</h3>';
+                            html += `<p>${request.service_description}</p>`;
+                            html += '</div>';
+                        }
+                    }
+                    
+                    // ID Type Section for ID requests - Full width
+                    if (task.request_type === 'id_request' || task.request_type === 'replacement') {
+                        html += '<div class="detail-section full">';
+                        html += '<h3>ID Request Details</h3>';
+                        html += '<dl>';
+                        if (task.request_type === 'id_request') {
+                            html += `<dt>ID Type:</dt>`;
+                            html += `<dd>${request.id_type || 'N/A'}</dd>`;
+                        } else {
+                            html += `<dt>OR Number:</dt>`;
+                            html += `<dd>${request.or_number || 'N/A'}</dd>`;
+                        }
+                        html += '</dl>';
+                        html += '</div>';
+                    }
+                    
+                    // Assignment Notes Section - Full width
+                    if (task.assignment_notes && task.assignment_notes.trim() !== '') {
+                        html += '<div class="detail-section full">';
+                        html += '<h3>Assignment Information</h3>';
+                        html += '<dl>';
+                        html += `<dt>Assigned By:</dt>`;
+                        html += `<dd>${request.assigned_by || 'Unknown'} on ${new Date(task.assigned_at).toLocaleString()}</dd>`;
+                        html += `<dt>Assignment Notes:</dt>`;
+                        html += `<dd>${task.assignment_notes}</dd>`;
+                        html += '</dl>';
+                        html += '</div>';
+                    } else {
+                        html += '<div class="detail-section full">';
+                        html += '<h3>Assignment Information</h3>';
+                        html += '<dl>';
+                        html += `<dt>Assigned By:</dt>`;
+                        html += `<dd>${request.assigned_by || 'Unknown'} on ${new Date(task.assigned_at).toLocaleString()}</dd>`;
+                        html += '</dl>';
+                        html += '</div>';
+                    }
+                    
+                    html += '</div>'; // Close detail-grid
+                    
+                    container.innerHTML = html;
+                } else {
+                    throw new Error(result.message || 'Failed to load task details');
+                }
+            } catch (error) {
+                container.innerHTML = '<div style="color: var(--danger); padding: 2rem; text-align: center;">Failed to load task details. Please try again.</div>';
             }
         });
     });

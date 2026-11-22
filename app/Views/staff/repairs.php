@@ -83,7 +83,7 @@ $offices = $offices ?? [];
                         <div class="row-actions">
                             <button type="button" class="button small outline" data-modal-open="repair-view-<?= $item['id'] ?>">View</button>
                             
-                            <?php if ($item['status'] === 'submitted'): ?>
+                            <?php if ($item['status'] === 'submitted' && (! auth()->user()->inGroup('mit_chairperson', 'mis_chairperson') || (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id())): ?>
                                 <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/receive') ?>" style="display: inline;">
                                     <?= csrf_field() ?>
                                     <button class="button small">Receive</button>
@@ -93,14 +93,15 @@ $offices = $offices ?? [];
                             <?php 
                             // Show assign/reassign button if not completed/rejected and authorized
                             $canAssign = in_array(strtolower($item['status']), ['submitted', 'received', 'diagnosed', 'assessed', 'assigned'], true) 
-                                && staff_can('ict_director', 'mit_chairperson', 'mis_chairperson');
+                                && staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff');
                             ?>
                             <?php if ($canAssign): ?>
                                 <?= view('components/assign_button', [
                                     'requestId' => $item['id'],
                                     'requestNo' => $item['request_no'],
                                     'requestType' => 'repair',
-                                    'isAssigned' => !empty($item['assigned_to_username'])
+                                    'isAssigned' => !empty($item['assigned_to_username']),
+                                    'assignmentLabel' => 'Staff',
                                 ]) ?>
                             <?php endif; ?>
                             
@@ -282,7 +283,7 @@ $offices = $offices ?? [];
             <?= csrf_field() ?>
             
             <label class="full">Can be repaired/installed?
-                <select name="can_be_repaired" required>
+                <select name="can_be_repaired" required data-select2>
                     <option value="">-- Select --</option>
                     <option value="1" <?= isset($item['can_be_repaired']) && $item['can_be_repaired'] == 1 ? 'selected' : '' ?>>YES</option>
                     <option value="0" <?= isset($item['can_be_repaired']) && $item['can_be_repaired'] == 0 ? 'selected' : '' ?>>NO</option>

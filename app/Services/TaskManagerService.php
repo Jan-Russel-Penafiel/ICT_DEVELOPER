@@ -33,7 +33,45 @@ final class TaskManagerService
     }
 
     /**
-     * Assign a task to a staff member
+     * Check whether a request/task status has already been changed.
+     */
+    public function hasStatusChanged(int $requestId, string $requestType = 'repair_request'): bool
+    {
+        $assignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType);
+        if ($assignment === null) {
+            return false;
+        }
+
+        $assignedAt = $assignment['assigned_at'];
+        $historyChanged = $this->historyModel
+            ->where('request_id', $requestId)
+            ->where('request_type', $requestType)
+            ->whereIn('event_type', ['status_changed', 'status_updated'])
+            ->where('created_at >=', $assignedAt)
+            ->first();
+
+        if ($historyChanged !== null) {
+            return true;
+        }
+
+        $entityType = match ($requestType) {
+            'id_request', 'replacement' => 'id_request',
+            'reset' => 'reset_request',
+            default => 'repair_request',
+        };
+
+        $statusLog = (new \App\Models\StatusLogModel())
+            ->where('entity_type', $entityType)
+            ->where('entity_id', $requestId)
+            ->where('from_status IS NOT NULL')
+            ->where('created_at >=', $assignedAt)
+            ->first();
+
+        return $statusLog !== null;
+    }
+
+    /**
+     * Assign a request to a supervisor or staff member
      * Implements atomic transaction with assignment, status update, and history logging
      */
     public function assignTask(
@@ -41,7 +79,8 @@ final class TaskManagerService
         int $assignedToUserId,
         int $assignedByUserId,
         ?string $notes = null,
-        string $requestType = 'repair_request'
+        string $requestType = 'repair_request',
+        string $assignmentStage = 'staff'
     ): array {
         $db = \Config\Database::connect();
         
@@ -83,6 +122,7 @@ final class TaskManagerService
             $assignmentData = [
                 'request_id' => $requestId,
                 'request_type' => $requestType,
+                'assignment_stage' => $assignmentStage,
                 'assigned_to_user_id' => $assignedToUserId,
                 'assigned_by_user_id' => $assignedByUserId,
                 'assignment_notes' => $notes,
@@ -97,7 +137,7 @@ final class TaskManagerService
 
             // Update request status only for repair requests
             // Set to 'received' so staff can immediately start diagnosis
-            if ($requestType === 'repair_request') {
+            if ($requestType === 'repair_request' && $assignmentStage === 'staff') {
                 $updated = $this->requestModel->update($requestId, [
                     'status' => 'received',
                     'received_by_staff_id' => $assignedToUserId,
@@ -112,7 +152,7 @@ final class TaskManagerService
             // Record in assignment history
             $this->historyModel->recordAssignment($requestId, $assignedByUserId, $assignedToUserId, $notes, $requestType);
 
-            // Create notification for assigned staff
+            // Notify the assigned supervisor or staff member.
             $notificationData = [];
             if ($requestType === 'id_request' || $requestType === 'replacement') {
                 $notificationData = [
@@ -141,7 +181,8 @@ final class TaskManagerService
                 $assignedToUserId,
                 $requestId,
                 $notificationData,
-                $requestType
+                $requestType,
+                $assignmentStage
             );
 
             $db->transCommit();
@@ -149,7 +190,9 @@ final class TaskManagerService
             return [
                 'success' => true,
                 'assignment_id' => $assignmentId,
-                'message' => 'Task assigned successfully',
+                'message' => $assignmentStage === 'supervisor'
+                    ? 'Request routed to supervisor successfully.'
+                    : 'Task assigned successfully.',
             ];
         } catch (\Exception $e) {
             $db->transRollback();
@@ -162,14 +205,15 @@ final class TaskManagerService
     }
 
     /**
-     * Reassign a task to a different staff member
+     * Reassign a supervisor route or staff assignment
      */
     public function reassignTask(
         int $requestId,
         int $newStaffUserId,
         int $reassignedByUserId,
         ?string $notes = null,
-        string $requestType = 'repair_request'
+        string $requestType = 'repair_request',
+        string $assignmentStage = 'staff'
     ): array {
         $db = \Config\Database::connect();
         
@@ -177,20 +221,40 @@ final class TaskManagerService
             $db->transBegin();
             
             // Get current assignment
-            $currentAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType);
+            $currentAssignment = $this->assignmentModel->getCurrentAssignment(
+                $requestId,
+                $requestType,
+                $assignmentStage
+            );
 
             if ($currentAssignment === null) {
                 // No current assignment found - fall back to new assignment
                 log_message('info', "No existing assignment found for request #{$requestId} type {$requestType}, creating new assignment instead");
                 $db->transRollback();
-                return $this->assignTask($requestId, $newStaffUserId, $reassignedByUserId, $notes, $requestType);
+                return $this->assignTask(
+                    $requestId,
+                    $newStaffUserId,
+                    $reassignedByUserId,
+                    $notes,
+                    $requestType,
+                    $assignmentStage
+                );
             }
 
             $previousStaffId = (int) $currentAssignment['assigned_to_user_id'];
             
             // Check if assigning to the same person
             if ($previousStaffId === $newStaffUserId) {
-                throw new \RuntimeException('Task is already assigned to this staff member');
+                $db->transRollback();
+
+                return [
+                    'success' => true,
+                    'unchanged' => true,
+                    'assignment_id' => (int) $currentAssignment['id'],
+                    'message' => $assignmentStage === 'supervisor'
+                        ? 'This request is already routed to this supervisor.'
+                        : 'Task is already assigned to this staff member.',
+                ];
             }
 
             // Soft delete old assignment
@@ -204,6 +268,7 @@ final class TaskManagerService
             $assignmentData = [
                 'request_id' => $requestId,
                 'request_type' => $requestType,
+                'assignment_stage' => $assignmentStage,
                 'assigned_to_user_id' => $newStaffUserId,
                 'assigned_by_user_id' => $reassignedByUserId,
                 'assignment_notes' => $notes,
@@ -289,7 +354,8 @@ final class TaskManagerService
                 $newStaffUserId,
                 $requestId,
                 $notificationData,
-                $requestType
+                $requestType,
+                $assignmentStage
             );
 
             $db->transCommit();
@@ -297,7 +363,9 @@ final class TaskManagerService
             return [
                 'success' => true,
                 'assignment_id' => $assignmentId,
-                'message' => 'Task reassigned successfully',
+                'message' => $assignmentStage === 'supervisor'
+                    ? 'Supervisor route updated successfully.'
+                    : 'Task reassigned successfully.',
             ];
         } catch (\Exception $e) {
             $db->transRollback();

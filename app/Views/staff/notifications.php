@@ -177,9 +177,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const markAllBtn = document.getElementById('mark-all-read');
     if (markAllBtn) {
         markAllBtn.addEventListener('click', function() {
-            if (confirm('Mark all notifications as read?')) {
-                markAllAsRead();
-            }
+            ictConfirm({
+                title: 'Mark All as Read?',
+                text: 'Mark all notifications as read?',
+                icon: 'question',
+                confirmButtonText: 'Yes, Mark All'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    markAllAsRead();
+                }
+            });
         });
     }
 

@@ -55,6 +55,7 @@ final class TasksMonitoringController extends BaseController
             SELECT DISTINCT u.id as user_id, u.username
             FROM task_assignments ta
             JOIN users u ON u.id = ta.assigned_to_user_id
+            WHERE ta.assignment_stage = 'staff' AND ta.deleted_at IS NULL
             ORDER BY u.username ASC
         ");
         $staffMembers = $staffQuery->getResultArray();
@@ -68,6 +69,7 @@ final class TasksMonitoringController extends BaseController
         // Build query for tasks
         $builder = $this->assignmentModel
             ->select('task_assignments.*')
+            ->where('task_assignments.assignment_stage', 'staff')
             ->distinct();
 
         // Apply staff filter - now accepts username instead of user_id

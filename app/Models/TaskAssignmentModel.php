@@ -15,6 +15,7 @@ final class TaskAssignmentModel extends BaseIctModel
     protected $allowedFields = [
         'request_id',
         'request_type',
+        'assignment_stage',
         'assigned_to_user_id',
         'assigned_by_user_id',
         'assignment_notes',
@@ -27,12 +28,17 @@ final class TaskAssignmentModel extends BaseIctModel
     /**
      * Get the current active assignment for a request
      */
-    public function getCurrentAssignment(int $requestId, string $requestType = 'repair_request'): ?array
+    public function getCurrentAssignment(
+        int $requestId,
+        string $requestType = 'repair_request',
+        string $assignmentStage = 'staff'
+    ): ?array
     {
         return $this->select('task_assignments.*, u.username as assigned_to_username')
             ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
             ->where('task_assignments.request_id', $requestId)
             ->where('task_assignments.request_type', $requestType)
+            ->where('task_assignments.assignment_stage', $assignmentStage)
             ->orderBy('task_assignments.assigned_at', 'DESC')
             ->first();
     }
@@ -44,7 +50,8 @@ final class TaskAssignmentModel extends BaseIctModel
     {
         $builder = $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.service_description, rr.status, rr.created_at as request_created_at')
             ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
-            ->where('task_assignments.assigned_to_user_id', $userId);
+            ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.assignment_stage', 'staff');
 
         if ($status !== null) {
             $builder->where('rr.status', $status);
@@ -63,6 +70,7 @@ final class TaskAssignmentModel extends BaseIctModel
             ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
             ->join('staff_profiles sp', 'sp.user_id = u.id')
             ->where('sp.department', $department)
+            ->where('task_assignments.assignment_stage', 'staff')
             ->orderBy('task_assignments.assigned_at', 'DESC')
             ->findAll();
     }
@@ -99,6 +107,7 @@ final class TaskAssignmentModel extends BaseIctModel
         $results = $this->select('rr.status, COUNT(*) as count')
             ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
             ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.assignment_stage', 'staff')
             ->groupBy('rr.status')
             ->findAll();
 
@@ -117,6 +126,7 @@ final class TaskAssignmentModel extends BaseIctModel
     {
         return $this->where('request_id', $requestId)
             ->where('request_type', $requestType)
+            ->where('assignment_stage', 'staff')
             ->countAllResults() > 0;
     }
 

@@ -64,11 +64,19 @@ final class StaffProfileModel extends BaseIctModel
      */
     public function getStaffByDepartment(string $department): array
     {
-        return $this->select('staff_profiles.*, users.username, users.id as user_id, auth_groups_users.group as role')
+        $result = $this->select('staff_profiles.*, users.username, users.id as user_id, auth_groups_users.group as role')
             ->join('users', 'users.id = staff_profiles.user_id')
             ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
             ->where('staff_profiles.department', $department)
+            ->where('users.active', 1)
             ->findAll();
+            
+        // Log for debugging
+        if (empty($result)) {
+            log_message('info', "No staff found for department: {$department}");
+        }
+        
+        return $result;
     }
 
     /**

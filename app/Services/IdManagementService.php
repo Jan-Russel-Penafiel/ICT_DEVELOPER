@@ -23,10 +23,10 @@ final class IdManagementService
     ) {
     }
 
-    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
+    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null, ?string $type = null): array
     {
         return [
-            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, null, $filterByAssignedUserId, $departmentStaffIds),
+            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, $type, $filterByAssignedUserId, $departmentStaffIds),
             'campuses' => $this->campuses->alphabetical(),
         ];
     }

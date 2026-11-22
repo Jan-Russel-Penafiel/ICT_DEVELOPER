@@ -40,11 +40,11 @@ final class StaffAccountService
             ->get()
             ->getResultArray();
 
-        // Get supervisors (MIT and MIS chairpersons)
+        // Get supervisors (Triads/ICT In-charge and MIT/MIS chairpersons)
         $supervisors = db_connect()->table($tables['users'] . ' u')
             ->select('u.id, u.username')
             ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'inner')
-            ->whereIn('gu.group', ['mit_chairperson', 'mis_chairperson'])
+            ->whereIn('gu.group', ['triads', 'mit_chairperson', 'mis_chairperson'])
             ->where('u.active', 1)
             ->where('u.deleted_at', null)
             ->orderBy('u.username')
@@ -150,18 +150,18 @@ final class StaffAccountService
     {
         $supervisorId = $supervisorValue === '' ? null : (int) $supervisorValue;
         if ($supervisorId !== null) {
-            // Verify supervisor exists and is a MIT/MIS chairperson
+            // Verify supervisor exists and is an ICT/department supervisor
             $tables = config('Auth')->tables;
             $validSupervisor = db_connect()->table($tables['users'] . ' u')
                 ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'inner')
-                ->whereIn('gu.group', ['mit_chairperson', 'mis_chairperson'])
+                ->whereIn('gu.group', ['triads', 'mit_chairperson', 'mis_chairperson'])
                 ->where('u.id', $supervisorId)
                 ->where('u.active', 1)
                 ->where('u.deleted_at', null)
                 ->countAllResults();
             
             if ($validSupervisor === 0) {
-                throw new RuntimeException('Choose a valid supervisor (MIT or MIS chairperson).');
+                throw new RuntimeException('Choose a valid supervisor (Triads/ICT In-charge or MIT/MIS chairperson).');
             }
         }
 

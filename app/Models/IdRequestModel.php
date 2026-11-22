@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use CodeIgniter\Database\RawSql;
+
 final class IdRequestModel extends BaseIctModel
 {
     protected $table = 'id_requests';
@@ -12,7 +14,7 @@ final class IdRequestModel extends BaseIctModel
 
     public function accessibleRequests(?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
-        $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly);
+        $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly, $type);
 
         if ($type !== null) {
             $query->where('id_requests.type', $type);
@@ -23,18 +25,17 @@ final class IdRequestModel extends BaseIctModel
             $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
         }
         
-        // For chairpersons: show unassigned OR assigned to department staff
+        // Chairpersons can see requests routed to their role or assigned to their department staff.
         if ($departmentStaffIds !== null) {
-            if (empty($departmentStaffIds)) {
-                // Department has no staff, only show unassigned
-                $query->where('ta.assigned_to_user_id IS NULL');
+            $departmentIds = $departmentStaffIds === [] ? [-1] : $departmentStaffIds;
+            $query->groupStart()->whereIn('ta.assigned_to_user_id', $departmentIds);
+            $user = auth()->user();
+            if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+                $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
             } else {
-                // Show unassigned OR assigned to department staff
-                $query->groupStart()
-                    ->where('ta.assigned_to_user_id IS NULL')
-                    ->orWhereIn('ta.assigned_to_user_id', $departmentStaffIds)
-                ->groupEnd();
+                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $departmentIds);
             }
+            $query->groupEnd();
         }
 
         return $query->orderBy('id_requests.created_at', 'DESC')->findAll();
@@ -42,7 +43,7 @@ final class IdRequestModel extends BaseIctModel
 
     public function accessibleRequest(int $id, ?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null): ?array
     {
-        $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly)->where('id_requests.id', $id);
+        $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly, $type)->where('id_requests.id', $id);
 
         if ($type !== null) {
             $query->where('id_requests.type', $type);
@@ -60,14 +61,22 @@ final class IdRequestModel extends BaseIctModel
             ->first();
     }
 
-    private function detailsQuery(?int $campusId, bool $registrarReleaseQueueOnly): self
+    private function detailsQuery(?int $campusId, bool $registrarReleaseQueueOnly, ?string $type = null): self
     {
-        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at')
+        $assignmentType = $type === 'replacement'
+            ? '"replacement"'
+            : ($type === 'new'
+                ? '"id_request"'
+                : 'CASE WHEN id_requests.type = "replacement" THEN "replacement" ELSE "id_request" END');
+
+        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username')
             ->join('students', 'students.id = id_requests.student_id')
             ->join('campuses', 'campuses.id = students.campus_id')
             ->join('registration_links', 'registration_links.id = id_requests.registration_link_id', 'left')
-            ->join('task_assignments ta', 'ta.request_id = id_requests.id AND (ta.request_type = "id_request" OR ta.request_type = "replacement") AND ta.deleted_at IS NULL', 'left')
-            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left');
+            ->join('task_assignments ta', new RawSql('ta.request_id = id_requests.id AND ta.request_type = ' . $assignmentType . ' AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
+            ->join('task_assignments supervisor_assignment', new RawSql('supervisor_assignment.request_id = id_requests.id AND supervisor_assignment.request_type = ' . $assignmentType . ' AND supervisor_assignment.assignment_stage = "supervisor" AND supervisor_assignment.deleted_at IS NULL'), 'left')
+            ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left');
 
         if ($campusId !== null) {
             $query->where('students.campus_id', $campusId);

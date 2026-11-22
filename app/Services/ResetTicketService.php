@@ -69,7 +69,7 @@ final class ResetTicketService
             ];
             
             // Get the assignment to notify the supervisor
-            $assignment = $taskAssignmentModel->getCurrentAssignment($requestId, 'reset_request');
+            $assignment = $taskAssignmentModel->getCurrentAssignment($requestId, 'reset');
             
             if ($assignment !== null) {
                 $supervisorId = (int) $assignment['assigned_by_user_id'];

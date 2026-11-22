@@ -27,6 +27,33 @@
                         </div>
                     <?php endif; ?>
 
+                    <?php 
+                    $configStatus = $configStatus ?? ['configured' => false, 'checks' => []];
+                    ?>
+
+                    <?php if (!$configStatus['configured']): ?>
+                        <div class="alert alert-warning">
+                            <h5><i class="bi bi-exclamation-triangle"></i> Email Service Not Configured</h5>
+                            <p class="mb-2">Email notifications are currently <strong>disabled</strong>. Please configure the following in your <code>.env</code> file:</p>
+                            <ul class="mb-0">
+                                <?php if (!($configStatus['checks']['smtp_user'] ?? false)): ?>
+                                    <li><strong>email.SMTPUser</strong> - Your Gmail address or SMTP username</li>
+                                <?php endif; ?>
+                                <?php if (!($configStatus['checks']['smtp_pass'] ?? false)): ?>
+                                    <li><strong>email.SMTPPass</strong> - Your App Password (not regular password)</li>
+                                <?php endif; ?>
+                                <?php if (!($configStatus['checks']['smtp_host'] ?? false)): ?>
+                                    <li><strong>email.SMTPHost</strong> - SMTP server hostname</li>
+                                <?php endif; ?>
+                            </ul>
+                        </div>
+                    <?php else: ?>
+                        <div class="alert alert-success">
+                            <h5><i class="bi bi-check-circle"></i> Email Service Configured</h5>
+                            <p class="mb-0">Email notifications are <strong>enabled</strong> and ready to use. You can send a test email below to verify.</p>
+                        </div>
+                    <?php endif; ?>
+
                     <div class="mb-4">
                         <h5>Current Email Configuration</h5>
                         <table class="table table-bordered">
@@ -91,9 +118,14 @@
                                 </div>
                             </div>
 
-                            <button type="submit" class="btn btn-primary">
+                            <button type="submit" class="btn btn-primary" <?= !$configStatus['configured'] ? 'disabled' : '' ?>>
                                 <i class="bi bi-send"></i> Send Test Email
                             </button>
+                            <?php if (!$configStatus['configured']): ?>
+                                <p class="text-danger mt-2 mb-0">
+                                    <small><i class="bi bi-info-circle"></i> Please configure email settings in .env file first</small>
+                                </p>
+                            <?php endif; ?>
                         </form>
                     </div>
 

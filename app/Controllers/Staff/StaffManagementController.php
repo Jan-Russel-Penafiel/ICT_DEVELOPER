@@ -47,6 +47,12 @@ final class StaffManagementController extends BaseController
             $department = 'MIS';
             $staff = $this->profileModel->getStaffByDepartment('MIS');
             $viewType = 'department';
+        } elseif ($user->inGroup('superstaff')) {
+            // SuperStaff can see both MIT and MIS departments
+            $mitStaff = $this->profileModel->getStaffByDepartment('MIT');
+            $misStaff = $this->profileModel->getStaffByDepartment('MIS');
+            $staff = array_merge($mitStaff, $misStaff);
+            $viewType = 'all';
         } else {
             return redirect()->back()->with('error', 'Access denied');
         }
@@ -68,11 +74,15 @@ final class StaffManagementController extends BaseController
             return !in_array($u->id, $existingStaffIds) && $u->inGroup('ict');
         });
 
+        // Get department filter from query string
+        $departmentFilter = $this->request->getGet('dept') ?? 'all';
+
         return view('staff/my-staff/index', [
             'staff' => $staff,
             'department' => $department,
             'viewType' => $viewType,
             'availableUsers' => $availableUsers,
+            'departmentFilter' => $departmentFilter,
         ]);
     }
 
@@ -341,13 +351,38 @@ final class StaffManagementController extends BaseController
         $groups = $staffUser->getGroups();
         $primaryRole = !empty($groups) ? $groups[0] : 'Unknown';
 
+        // Get staff profile details
+        $profile = $this->profileModel->where('user_id', $userId)->first();
+        
+        // Get campus name if assigned
+        $campusName = null;
+        if ($profile && $profile['campus_id']) {
+            $campusModel = new \App\Models\CampusModel();
+            $campus = $campusModel->find($profile['campus_id']);
+            $campusName = $campus['name'] ?? null;
+        }
+
+        // Get supervisor name if assigned
+        $supervisorName = null;
+        if ($profile && $profile['supervisor_user_id']) {
+            $supervisor = $userModel->findById($profile['supervisor_user_id']);
+            $supervisorName = $supervisor->username ?? null;
+        }
+
+        // Get email
+        $email = $staffUser->email ?? null;
+
         return $this->response->setJSON([
             'success' => true,
             'staff' => [
                 'id' => $userId,
                 'username' => $staffUser->username ?? 'Unknown',
+                'email' => $email,
                 'department' => $staffDepartment,
                 'role' => $primaryRole,
+                'campus' => $campusName,
+                'supervisor' => $supervisorName,
+                'active' => $staffUser->active ?? false,
             ],
             'statistics' => [
                 'status_counts' => $statusCounts,

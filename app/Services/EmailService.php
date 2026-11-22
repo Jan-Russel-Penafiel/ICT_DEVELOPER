@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\SMTP;
 use PHPMailer\PHPMailer\Exception;
 use Config\Email as EmailConfig;
 
@@ -40,11 +39,6 @@ final class EmailService
             $mail->Port       = $this->config->SMTPPort;
             $mail->Timeout    = $this->config->SMTPTimeout;
 
-            // Enable verbose debug output in development
-            if (ENVIRONMENT === 'development') {
-                $mail->SMTPDebug = SMTP::DEBUG_OFF; // Set to DEBUG_SERVER for detailed logs
-            }
-
             // Sender
             $mail->setFrom($this->config->fromEmail, $this->config->fromName);
             
@@ -65,17 +59,35 @@ final class EmailService
     public function sendAssignmentNotification(string $recipientEmail, string $recipientName, array $data): bool
     {
         try {
+            log_message('info', "sendAssignmentNotification called for {$recipientEmail}");
+            
             $requestNo = $data['request_no'] ?? 'Unknown';
             $clientName = $data['client_name'] ?? $data['student_name'] ?? 'Client';
             $office = $data['office'] ?? $data['campus'] ?? 'Office';
             $notes = $data['assignment_notes'] ?? '';
             $requestType = $data['request_type'] ?? 'task';
+            $assignmentStage = $data['assignment_stage'] ?? 'staff';
+            $isSupervisorRoute = $assignmentStage === 'supervisor';
 
-            $subject = "New Task Assigned: {$requestNo}";
+            $subject = $isSupervisorRoute
+                ? "Request Routed for Supervision: {$requestNo}"
+                : "New Task Assigned: {$requestNo}";
             
-            $message = $this->buildAssignmentEmailBody($recipientName, $requestNo, $clientName, $office, $notes, $requestType);
+            $message = $this->buildAssignmentEmailBody(
+                $recipientName,
+                $requestNo,
+                $clientName,
+                $office,
+                $notes,
+                $requestType,
+                $assignmentStage
+            );
 
-            return $this->sendEmail($recipientEmail, $subject, $message);
+            $result = $this->sendEmail($recipientEmail, $subject, $message);
+            
+            log_message('info', "sendAssignmentNotification result for {$recipientEmail}: " . ($result ? 'success' : 'failed'));
+            
+            return $result;
         } catch (\Exception $e) {
             log_message('error', 'Failed to send assignment email: ' . $e->getMessage());
             return false;
@@ -134,7 +146,15 @@ final class EmailService
      */
     private function sendEmail(string $to, string $subject, string $message): bool
     {
+        // Check if email is configured
+        if (!$this->isConfigured()) {
+            log_message('warning', 'Email not sent to ' . $to . ': Email service is not properly configured. Please update your .env file with valid SMTP credentials.');
+            return false;
+        }
+
         try {
+            log_message('info', "Attempting to send email to {$to} with subject: {$subject}");
+            
             $mail = $this->createMailer();
             
             // Recipient
@@ -156,7 +176,8 @@ final class EmailService
             return true;
             
         } catch (Exception $e) {
-            log_message('error', "PHPMailer Error: {$mail->ErrorInfo}");
+            $mailErrorInfo = isset($mail) ? $mail->ErrorInfo : 'mailer not initialized';
+            log_message('error', "PHPMailer Error: {$mailErrorInfo}");
             log_message('error', 'Email sending exception: ' . $e->getMessage());
             return false;
         } catch (\Exception $e) {
@@ -168,11 +189,28 @@ final class EmailService
     /**
      * Build assignment email body (HTML)
      */
-    private function buildAssignmentEmailBody(string $recipientName, string $requestNo, string $clientName, string $office, string $notes, string $requestType): string
+    private function buildAssignmentEmailBody(
+        string $recipientName,
+        string $requestNo,
+        string $clientName,
+        string $office,
+        string $notes,
+        string $requestType,
+        string $assignmentStage
+    ): string
     {
         $requestTypeLabel = $this->formatRequestType($requestType);
         $appUrl = base_url();
         $dashboardUrl = base_url('staff/dashboard');
+        $isSupervisorRoute = $assignmentStage === 'supervisor';
+        $heading = $isSupervisorRoute ? 'Request Routed for Supervision' : 'New Task Assignment';
+        $description = $isSupervisorRoute
+            ? 'This request has been routed to you for supervision. Please review the details and assign the work to an appropriate staff member.'
+            : "You have been assigned a new {$requestTypeLabel}. Please review the details below:";
+        $buttonLabel = $isSupervisorRoute ? 'Review Request' : 'View Task Details';
+        $followUp = $isSupervisorRoute
+            ? 'Please log in to review the request and assign it to staff in your department.'
+            : 'Please log in to your dashboard to start working on this task.';
 
         return <<<HTML
 <!DOCTYPE html>
@@ -192,11 +230,11 @@ final class EmailService
 <body>
     <div class="container">
         <div class="header">
-            <h2>🔔 New Task Assignment</h2>
+            <h2>{$heading}</h2>
         </div>
         <div class="content">
             <p>Hello <strong>{$recipientName}</strong>,</p>
-            <p>You have been assigned a new {$requestTypeLabel}. Please review the details below:</p>
+            <p>{$description}</p>
             
             <div class="details">
                 <p><span class="label">Request No:</span> {$requestNo}</p>
@@ -207,10 +245,10 @@ final class EmailService
             </div>
             
             <p style="text-align: center;">
-                <a href="{$dashboardUrl}" class="button">View Task Details</a>
+                <a href="{$dashboardUrl}" class="button">{$buttonLabel}</a>
             </p>
             
-            <p>Please log in to your dashboard to start working on this task.</p>
+            <p>{$followUp}</p>
         </div>
         <div class="footer">
             <p>This is an automated notification from SKSU ICT Service Management System.</p>
@@ -392,6 +430,7 @@ HTML;
             $mail->addAddress($testEmail);
             
             $subject = 'Test Email - SKSU ICT Notification System';
+            $phpMailerVersion = defined('PHPMailer\PHPMailer\PHPMailer::VERSION') ? \PHPMailer\PHPMailer\PHPMailer::VERSION : 'unknown';
             $message = <<<HTML
 <!DOCTYPE html>
 <html>
@@ -417,7 +456,7 @@ HTML;
                 <p><strong>SMTP Host:</strong> {$this->config->SMTPHost}</p>
                 <p><strong>SMTP Port:</strong> {$this->config->SMTPPort}</p>
                 <p><strong>Encryption:</strong> {$this->config->SMTPCrypto}</p>
-                <p><strong>PHPMailer Version:</strong> {$mail->Version}</p>
+                <p><strong>PHPMailer Version:</strong> {$phpMailerVersion}</p>
             </div>
         </div>
     </div>
@@ -433,7 +472,7 @@ HTML;
 
             return [
                 'success' => true,
-                'message' => 'Test email sent successfully using PHPMailer v' . $mail->Version,
+                'message' => 'Test email sent successfully using PHPMailer v' . PHPMailer::VERSION,
                 'debugger' => null,
             ];
         } catch (Exception $e) {
@@ -457,5 +496,44 @@ HTML;
     private function getFormattedDateTime(): string
     {
         return date('Y-m-d H:i:s');
+    }
+
+    /**
+     * Check if email service is properly configured
+     */
+    public function isConfigured(): bool
+    {
+        return !empty($this->config->SMTPHost) 
+            && !empty($this->config->SMTPUser) 
+            && !empty($this->config->SMTPPass)
+            && $this->config->SMTPUser !== 'your-email@gmail.com'
+            && $this->config->SMTPPass !== 'your-app-password-here';
+    }
+
+    /**
+     * Get configuration status with details
+     */
+    public function getConfigurationStatus(): array
+    {
+        $status = [
+            'configured' => $this->isConfigured(),
+            'checks' => [
+                'smtp_host' => !empty($this->config->SMTPHost),
+                'smtp_user' => !empty($this->config->SMTPUser) && $this->config->SMTPUser !== 'your-email@gmail.com',
+                'smtp_pass' => !empty($this->config->SMTPPass) && $this->config->SMTPPass !== 'your-app-password-here',
+                'from_email' => !empty($this->config->fromEmail),
+                'from_name' => !empty($this->config->fromName),
+            ],
+            'config' => [
+                'smtp_host' => $this->config->SMTPHost,
+                'smtp_port' => $this->config->SMTPPort,
+                'smtp_crypto' => $this->config->SMTPCrypto,
+                'smtp_user' => $this->config->SMTPUser,
+                'from_email' => $this->config->fromEmail,
+                'from_name' => $this->config->fromName,
+            ]
+        ];
+
+        return $status;
     }
 }

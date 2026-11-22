@@ -15,6 +15,8 @@ class AuthGroups extends ShieldAuthGroups
         'admin' => ['title' => 'Administrator', 'description' => 'System configuration and all queues.'],
         'ict' => ['title' => 'ICT Staff', 'description' => 'ID production, accounts, resets and repairs.'],
         'ict_director' => ['title' => 'ICT Director', 'description' => 'Oversees all departments and task assignments.'],
+        'triads' => ['title' => 'Triads (ICT In-charge)', 'description' => 'Supervises incoming ICT requests and assigns them to MIT or MIS chairpersons.'],
+        'superstaff' => ['title' => 'Super Staff', 'description' => 'Combined MIT and MIS chairperson permissions for departmental oversight.'],
         'mit_chairperson' => ['title' => 'MIT Chairperson', 'description' => 'Manages MIT department staff and assignments.'],
         'mis_chairperson' => ['title' => 'MIS Chairperson', 'description' => 'Manages MIS department staff and assignments.'],
         'staff' => ['title' => 'Staff Member', 'description' => 'Department staff who can receive and route tasks.'],
@@ -97,6 +99,24 @@ class AuthGroups extends ShieldAuthGroups
         ],
         'ict_director' => [
             '*', // Full access to all permissions
+        ],
+        'triads' => [
+            'ids.manage', 'ids.view', 'ids.update',
+            'accounts.manage', 'accounts.view', 'accounts.update',
+            'resets.manage', 'resets.view', 'resets.update',
+            'repairs.manage', 'repairs.view', 'repairs.update',
+            'tasks.assign', 'tasks.view', 'tasks.manage', 'tasks.route',
+            'staff.view',
+            'audit.view', 'reports.view', 'reports.export',
+            'notifications.view',
+        ],
+        'superstaff' => [
+            // Combined MIT and MIS chairperson permissions
+            'repairs.manage', 'repairs.view', 'repairs.update', 'repairs.delete',
+            'tasks.assign', 'tasks.view', 'tasks.manage', 'tasks.route',
+            'staff.manage', 'staff.view', 'staff.create', 'staff.update', 'staff.delete',
+            'audit.view', 'reports.view', 'reports.export',
+            'notifications.view', 'notifications.manage',
         ],
         'mit_chairperson' => [
             'repairs.manage', 'repairs.view', 'repairs.update',

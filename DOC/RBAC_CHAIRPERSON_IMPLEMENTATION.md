@@ -2,7 +2,17 @@
 
 ## Overview
 
-This document describes the Role-Based Access Control (RBAC) implementation for MIT and MIS chairpersons in the ICT Service Management System. Chairpersons can now view both **unassigned requests** and **requests assigned to their department staff members**.
+This document describes the Triads-first request assignment flow and department-level visibility for MIT and MIS chairpersons.
+
+## Current Request Flow
+
+1. Triads (ICT In-charge) review ID requests, Lost-ID replacements, password resets, and ICT service requests from the single `/staff/triads/requests` workspace.
+2. Triads route each request to an active MIT or MIS Chairperson as its supervisor; this does not assign the work to staff.
+3. The routed request appears in the chairperson's request queue with the staff assignee shown as **Unassigned**.
+4. The chairperson assigns the work to an active staff member in their own department. Only that staff assignment appears in the staff member's task list.
+5. Requests without a Triads supervisor route remain hidden from chairpersons.
+
+The Triads role does not use the individual queue pages; its navigation and `/staff` landing page lead to the tabbed request workspace.
 
 ## Implementation Date
 
@@ -14,13 +24,14 @@ Previously, chairpersons could only see:
 - All requests (same as admins) - too broad, OR
 - Only their personally assigned requests - too narrow
 
-**What was needed**: Chairpersons should see:
-1. All unassigned requests (so they can assign them to their staff)
-2. All requests assigned to staff members in their department (MIT or MIS)
+**Current behavior**: Chairpersons see:
+1. Requests routed to their chairperson account by Triads; the work assignee is **Unassigned** until they select staff
+2. Requests assigned to staff members in their department
+3. No requests that have not been routed by Triads
 
 This allows chairpersons to:
 - Monitor their team's workload
-- Assign new requests to appropriate staff
+- Assign routed requests to appropriate departmental staff
 - Track progress on departmental tasks
 - Provide oversight without seeing irrelevant tasks from other departments
 
@@ -30,6 +41,7 @@ The RBAC implementation applies to these pages:
 
 | Page | Path | Request Type |
 |------|------|--------------|
+| Triads Request Supervision | `/staff/triads/requests` | All four types in tabs; supervisor routing to a chairperson |
 | ID Queue | `/staff/ids` | ID Requests (new IDs) |
 | Lost-ID Replacements | `/staff/replacements` | ID Replacements |
 | Password Reset Tickets | `/staff/resets` | Password Reset Requests |
@@ -41,8 +53,9 @@ The RBAC implementation applies to these pages:
 |------|-----------|-------------|
 | **Admin** | N/A | All requests (system-wide) |
 | **ICT Director** | N/A | All requests (system-wide) |
-| **MIT Chairperson** | MIT | Unassigned + MIT staff requests |
-| **MIS Chairperson** | MIS | Unassigned + MIS staff requests |
+| **Triads (ICT In-charge)** | N/A | All four request types; assigns first to a chairperson |
+| **MIT Chairperson** | MIT | Requests routed to the MIT chairperson and requests assigned to MIT staff |
+| **MIS Chairperson** | MIS | Requests routed to the MIS chairperson and requests assigned to MIS staff |
 | **ICT Staff** | MIT or MIS | Only their assigned requests |
 
 ## Technical Implementation
@@ -88,9 +101,9 @@ WHERE ta.assigned_to_user_id = 5  -- staff member's ID
 
 **For Chairpersons**:
 ```sql
--- Show unassigned OR assigned to department staff
-WHERE ta.assigned_to_user_id IS NULL  -- unassigned
-   OR ta.assigned_to_user_id IN (5, 12, 18, 23)  -- MIT staff IDs
+-- Worker assignment is separate from supervisor routing
+WHERE staff_assignment.assigned_to_user_id IN (5, 12, 18, 23)
+   OR supervisor_assignment.assigned_to_user_id IN (5, 12, 18, 23)
 ```
 
 **For Admins/Directors**:
@@ -114,8 +127,8 @@ public function accessibleRequests(
 
 **Query Logic**:
 - If `$departmentStaffIds` is null → No filtering (admin view)
-- If `$departmentStaffIds` is empty array → Only unassigned
-- If `$departmentStaffIds` has IDs → Unassigned OR assigned to those IDs
+- If `$departmentStaffIds` is empty array → No requests
+- If `$departmentStaffIds` has IDs → Only requests assigned to those IDs
 
 #### `RepairRequestModel.php`
 
@@ -207,6 +220,7 @@ CREATE TABLE task_assignments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     request_id INT NOT NULL,
     request_type VARCHAR(50) NOT NULL,  -- 'id_request', 'replacement', 'reset', 'repair_request'
+    assignment_stage VARCHAR(20) NOT NULL DEFAULT 'staff', -- 'supervisor' or 'staff'
     assigned_to_user_id INT NOT NULL,
     assigned_by_user_id INT NULL,
     assigned_at DATETIME NOT NULL,
@@ -233,11 +247,12 @@ CREATE TABLE task_assignments (
 ```
 Reference    Student         Status      Assigned To
 ---------------------------------------------------------
-IDR-001      Jane Smith      Submitted   [Unassigned]     ✅ Shows (unassigned)
+IDR-000      Jane Smith      Submitted   [Unassigned]     ❌ Hidden (not yet routed by Triads)
+IDR-001      Jane Smith      Submitted   [Unassigned]     ✅ Shows (routed to this MIT Chairperson)
 IDR-002      John Doe        Verified    Alice            ✅ Shows (MIT staff)
 IDR-003      Mary Johnson    Printed     Bob              ✅ Shows (MIT staff)
 IDR-004      Tom Wilson      Submitted   Diana            ❌ Hidden (MIS staff)
-IDR-005      Sarah Brown     Verified    [Unassigned]     ✅ Shows (unassigned)
+IDR-005      Sarah Brown     Submitted   [Unassigned]     ✅ Shows (routed to this MIT Chairperson; staff unassigned)
 ```
 
 ### Scenario 2: MIS Chairperson Views Repairs
@@ -252,7 +267,7 @@ IDR-005      Sarah Brown     Verified    [Unassigned]     ✅ Shows (unassigned)
 ```
 Request No   Office          Status      Assigned To
 ---------------------------------------------------------
-SRV-001      Admin Office    Submitted   [Unassigned]     ✅ Shows (unassigned)
+SRV-001      Admin Office    Submitted   [Unassigned]     ❌ Hidden (Triads first)
 SRV-002      Library         Received    Diana            ✅ Shows (MIS staff)
 SRV-003      Cafeteria       Diagnosed   Edward           ✅ Shows (MIS staff)
 SRV-004      IT Office       Received    Alice            ❌ Hidden (MIT staff)
@@ -276,7 +291,7 @@ IDR-005      Sarah Brown     Verified    [Unassigned]     ❌ Hidden (unassigned
 ### For Chairpersons
 
 1. **Better Oversight**: See all work in their department
-2. **Efficient Assignment**: View unassigned requests to distribute work
+2. **Controlled Assignment**: Requests reach chairpersons only after Triads routes them
 3. **Workload Management**: Monitor staff assignments and balance
 4. **Focused View**: Only see relevant department requests, not system-wide noise
 
@@ -291,32 +306,38 @@ IDR-005      Sarah Brown     Verified    [Unassigned]     ❌ Hidden (unassigned
 
 ### As MIT Chairperson
 
-- [ ] Can see unassigned ID requests
+- [ ] Sees requests routed to this chairperson by Triads with staff assignee shown as Unassigned
+- [ ] Can assign routed requests only to staff in the MIT department
+- [ ] Supervisor-only routes do not appear in a staff member's My Tasks list
+- [ ] Cannot see ID requests with no Triads supervisor route
 - [ ] Can see ID requests assigned to MIT staff
 - [ ] Cannot see ID requests assigned to MIS staff
-- [ ] Can see unassigned replacements
+- [ ] Cannot see replacements with no Triads supervisor route
 - [ ] Can see replacements assigned to MIT staff
-- [ ] Can see unassigned password resets
+- [ ] Cannot see password resets with no Triads supervisor route
 - [ ] Can see password resets assigned to MIT staff
-- [ ] Can see unassigned repair requests
+- [ ] Cannot see repair requests with no Triads supervisor route
 - [ ] Can see repair requests assigned to MIT staff
 
 ### As MIS Chairperson
 
-- [ ] Can see unassigned ID requests
+- [ ] Sees requests routed to this chairperson by Triads with staff assignee shown as Unassigned
+- [ ] Can assign routed requests only to staff in the MIS department
+- [ ] Supervisor-only routes do not appear in a staff member's My Tasks list
+- [ ] Cannot see ID requests with no Triads supervisor route
 - [ ] Can see ID requests assigned to MIS staff
 - [ ] Cannot see ID requests assigned to MIT staff
-- [ ] Can see unassigned replacements
+- [ ] Cannot see replacements with no Triads supervisor route
 - [ ] Can see replacements assigned to MIS staff
-- [ ] Can see unassigned password resets
+- [ ] Cannot see password resets with no Triads supervisor route
 - [ ] Can see password resets assigned to MIS staff
-- [ ] Can see unassigned repair requests
+- [ ] Cannot see repair requests with no Triads supervisor route
 - [ ] Can see repair requests assigned to MIS staff
 
 ### As Regular Staff
 
 - [ ] Can only see requests assigned to them
-- [ ] Cannot see unassigned requests
+- [ ] Cannot see requests without a staff assignment
 - [ ] Cannot see requests assigned to other staff
 
 ### As Admin/Director
@@ -325,20 +346,24 @@ IDR-005      Sarah Brown     Verified    [Unassigned]     ❌ Hidden (unassigned
 - [ ] Can see requests from all departments
 - [ ] No filtering applied
 
+### As Triads (ICT In-charge)
+
+- [ ] Can use one page with tabs for ID, replacement, reset, and service requests
+- [ ] Can route a request only to an active MIT or MIS Chairperson
+- [ ] The workspace distinguishes the supervisor from the staff assignee
+- [ ] Cannot assign requests directly to staff or administrators
+- [ ] Initial assignment by another role is rejected
+
 ## Code Locations
 
 ### Modified Files
 
-1. `app/Helpers/staff_helper.php` - Added helper functions
-2. `app/Models/IdRequestModel.php` - Added department filtering
-3. `app/Models/RepairRequestModel.php` - Added department filtering
-4. `app/Models/ResetRequestModel.php` - Added department filtering
-5. `app/Controllers/Staff/IdController.php` - Pass department staff IDs
-6. `app/Controllers/Staff/RepairsController.php` - Pass department staff IDs
-7. `app/Controllers/Staff/AccountsController.php` - Pass department staff IDs
-8. `app/Services/IdManagementService.php` - Accept department staff IDs
-9. `app/Services/RepairRequestService.php` - Accept department staff IDs
-10. `app/Services/ResetTicketService.php` - Accept department staff IDs
+1. `app/Helpers/staff_helper.php` - Department visibility helpers
+2. `app/Models/IdRequestModel.php`, `RepairRequestModel.php`, and `ResetRequestModel.php` - Separate supervisor routes from staff assignments
+3. `app/Controllers/Staff/TriadsRequestsController.php` and `app/Views/staff/triads_requests.php` - Tabbed Triads supervisor-routing workspace
+4. `app/Controllers/Staff/TaskAssignmentController.php` and `app/Services/TaskManagerService.php` - Enforce the supervisor-first, staff-second workflow
+5. `app/Database/Migrations/2027-01-28-000001_AddAssignmentStageToTaskAssignments.php` - Add assignment stages and migrate existing Triads-to-chairperson routes
+6. `app/Config/Routes.php` - Restrict the Triads workspace and exclude Triads from individual queues
 
 ### Supporting Files
 
@@ -390,6 +415,8 @@ If departments change:
 ### Access Control
 
 - Chairpersons cannot see tasks from other departments
+- Chairpersons cannot see requests without a Triads supervisor route
+- Only Triads can create the first assignment, and only to an MIT/MIS Chairperson
 - Regular staff cannot see unassigned tasks
 - Admins bypass all department filters (intentional)
 
@@ -410,9 +437,9 @@ If departments change:
 ### Chairperson Sees No Requests
 
 **Possible Causes**:
-1. No staff assigned to their department in `staff_profiles`
+1. No requests have yet been routed to the chairperson or their department
 2. User not properly assigned to chairperson group
-3. All requests are assigned to other departments
+3. Staff profiles are assigned to the wrong department
 
 **Solution**:
 ```sql
@@ -439,23 +466,18 @@ JOIN auth_groups_users agu ON agu.user_id = u.id
 WHERE sp.department = 'MIT';
 ```
 
-### Staff Member Sees Unassigned Requests
+### Chairperson Cannot See an Unassigned Request
 
 **Possible Causes**:
-1. User mistakenly assigned to chairperson group
-2. `staff_should_filter_by_assignment()` returning false
+1. Triads has not yet routed the request to an MIT or MIS Chairperson
+2. The current assignment is soft-deleted or points to another department
 
 **Solution**:
-```php
-// Debug the helper function
-var_dump(staff_should_filter_by_assignment());
-var_dump(staff_filter_user_id());
-var_dump(staff_get_department_staff_ids());
-```
+Assign the request to the appropriate active chairperson from the Triads request workspace.
 
 ## Conclusion
 
-This RBAC implementation provides MIT and MIS chairpersons with appropriate visibility into their department's work while maintaining security boundaries. The pattern is consistent, scalable, and easy to extend to additional request types or departments.
+The Triads-first workflow centralizes incoming request supervision and prevents MIT/MIS chairpersons from seeing unrouted requests, while showing routed work as unassigned until a chairperson assigns it to departmental staff.
 
 **Status**: ✅ IMPLEMENTED AND READY FOR TESTING
 

@@ -78,15 +78,24 @@ final class NotificationModel extends BaseIctModel
     /**
      * Create an assignment notification
      */
-    public function createAssignmentNotification(int $userId, int $requestId, array $data, string $requestType = 'repair_request'): int|false
+    public function createAssignmentNotification(
+        int $userId,
+        int $requestId,
+        array $data,
+        string $requestType = 'repair_request',
+        string $assignmentStage = 'staff'
+    ): int|false
     {
+        $isSupervisorRoute = $assignmentStage === 'supervisor';
+        $requesterName = $data['client_name'] ?? $data['student_name'] ?? $data['requester_name'] ?? 'Client';
         $message = sprintf(
-            'New task assigned: %s - %s (%s)',
+            $isSupervisorRoute ? 'New request routed to you for supervision: %s - %s (%s)' : 'New task assigned: %s - %s (%s)',
             $data['request_no'] ?? 'Unknown',
-            $data['client_name'] ?? $data['student_name'] ?? 'Client',
+            $requesterName,
             $data['office'] ?? $data['campus'] ?? 'Office'
         );
 
+        $data['assignment_stage'] = $assignmentStage;
         $notificationId = $this->insert([
             'user_id' => $userId,
             'type' => 'assignment',
@@ -131,6 +140,35 @@ final class NotificationModel extends BaseIctModel
         // Send email notification
         if ($notificationId) {
             $this->sendEmailNotification($userId, 'status_update', array_merge($data, ['request_type' => $requestType]));
+        }
+
+        return $notificationId;
+    }
+
+    /**
+     * Create a task routed notification
+     */
+    public function createTaskRoutedNotification(int $userId, int $requestId, array $data, string $requestType = 'repair_request'): int|false
+    {
+        $message = sprintf(
+            'Task %s has been routed to you by %s',
+            $data['request_no'] ?? 'Unknown',
+            $data['from_user'] ?? 'a colleague'
+        );
+
+        $notificationId = $this->insert([
+            'user_id' => $userId,
+            'type' => 'task_routed',
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'message' => $message,
+            'data' => json_encode($data),
+            'is_read' => 0,
+        ]);
+
+        // Send email notification
+        if ($notificationId) {
+            $this->sendEmailNotification($userId, 'task_routed', array_merge($data, ['request_type' => $requestType]));
         }
 
         return $notificationId;
@@ -183,7 +221,7 @@ final class NotificationModel extends BaseIctModel
             $user = $userModel->findById($userId);
             
             if ($user === null) {
-                log_message('warning', "Cannot send email: User {$userId} not found");
+                log_message('warning', "Cannot send email notification: User {$userId} not found");
                 return;
             }
 
@@ -191,32 +229,61 @@ final class NotificationModel extends BaseIctModel
             $userName = $user->username ?? 'User';
 
             if (empty($userEmail)) {
-                log_message('warning', "Cannot send email: User {$userId} has no email address");
+                log_message('warning', "Cannot send email notification: User {$userId} (username: {$userName}) has no email address");
                 return;
+            }
+
+            // Check if centralized email is configured
+            $emailConfig = config('Email');
+            $recipientEmail = $userEmail;
+            $recipientName = $userName;
+            
+            // For assignment notifications, always send to the staff member's actual email
+            // This ensures staff get notified when Superusers/Chairpersons assign tasks to them
+            if ($type === 'assignment' && !empty($userEmail)) {
+                $recipientEmail = $userEmail;
+                $recipientName = $userName;
+                log_message('info', "Sending assignment email notification to staff user {$userId} ({$userName}) at {$userEmail}");
+            } elseif (!empty($emailConfig->centralizedNotificationEmail)) {
+                // For other notification types, use centralized email if configured
+                $recipientEmail = $emailConfig->centralizedNotificationEmail;
+                $recipientName = 'ICT System Administrator';
+                log_message('info', "Sending {$type} email notification for user {$userId} ({$userName}) to centralized email: {$recipientEmail}");
+            } else {
+                log_message('info', "Sending {$type} email notification to user {$userId} ({$userName}) at {$userEmail}");
             }
 
             // Send email using EmailService
             $emailService = new \App\Services\EmailService();
             
+            $emailSent = false;
             switch ($type) {
                 case 'assignment':
-                    $emailService->sendAssignmentNotification($userEmail, $userName, $data);
+                    $emailSent = $emailService->sendAssignmentNotification($recipientEmail, $recipientName, $data);
                     break;
                 
                 case 'status_update':
-                    $emailService->sendStatusUpdateNotification($userEmail, $userName, $data);
+                    $emailSent = $emailService->sendStatusUpdateNotification($recipientEmail, $recipientName, $data);
                     break;
                 
                 case 'task_routed':
-                    $emailService->sendTaskRoutedNotification($userEmail, $userName, $data);
+                    $emailSent = $emailService->sendTaskRoutedNotification($recipientEmail, $recipientName, $data);
                     break;
                 
                 default:
                     log_message('warning', "Unknown notification type: {$type}");
+                    return;
+            }
+
+            if ($emailSent) {
+                log_message('info', "Email notification sent successfully to {$recipientEmail}");
+            } else {
+                log_message('warning', "Email notification failed to send to {$recipientEmail}");
             }
         } catch (\Exception $e) {
             // Log error but don't break the notification creation
             log_message('error', 'Failed to send email notification: ' . $e->getMessage());
+            log_message('error', 'Stack trace: ' . $e->getTraceAsString());
         }
     }
 }

@@ -48,29 +48,32 @@ final class RepairRequestModel extends BaseIctModel
                             assessed_staff.username as assessed_by_name,
                             ta.assigned_to_user_id,
                             assigned_user.username as assigned_to_username,
-                            ta.assigned_at')
+                            ta.assigned_at,
+                            supervisor_assignment.assigned_to_user_id as supervisor_user_id,
+                            supervisor_user.username as supervisor_username')
             ->join('users as received_staff', 'received_staff.id = repair_requests.received_by_staff_id', 'left')
             ->join('users as assessed_staff', 'assessed_staff.id = repair_requests.assessed_by_staff_id', 'left')
-            ->join('task_assignments ta', 'ta.request_id = repair_requests.id AND ta.request_type = "repair_request" AND ta.deleted_at IS NULL', 'left')
-            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left');
+            ->join('task_assignments ta', 'ta.request_id = repair_requests.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL', 'left')
+            ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
+            ->join('task_assignments supervisor_assignment', 'supervisor_assignment.request_id = repair_requests.id AND supervisor_assignment.request_type = "repair_request" AND supervisor_assignment.assignment_stage = "supervisor" AND supervisor_assignment.deleted_at IS NULL', 'left')
+            ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left');
         
         // Filter by assigned user if provided
         if ($filterByAssignedUserId !== null) {
             $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
         }
         
-        // For chairpersons: show unassigned OR assigned to department staff
+        // Chairpersons can see requests routed to their role or assigned to their department staff.
         if ($departmentStaffIds !== null) {
-            if (empty($departmentStaffIds)) {
-                // Department has no staff, only show unassigned
-                $query->where('ta.assigned_to_user_id IS NULL');
+            $departmentIds = $departmentStaffIds === [] ? [-1] : $departmentStaffIds;
+            $query->groupStart()->whereIn('ta.assigned_to_user_id', $departmentIds);
+            $user = auth()->user();
+            if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+                $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
             } else {
-                // Show unassigned OR assigned to department staff
-                $query->groupStart()
-                    ->where('ta.assigned_to_user_id IS NULL')
-                    ->orWhereIn('ta.assigned_to_user_id', $departmentStaffIds)
-                ->groupEnd();
+                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $departmentIds);
             }
+            $query->groupEnd();
         }
         
         return $query->orderBy('repair_requests.created_at', 'DESC')->findAll();

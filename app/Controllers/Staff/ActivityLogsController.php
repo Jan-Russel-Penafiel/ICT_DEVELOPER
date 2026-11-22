@@ -41,7 +41,7 @@ final class ActivityLogsController extends BaseController
 
         // Determine access level
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'mit_chairperson', 'mis_chairperson');
+        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'mit_chairperson', 'mis_chairperson', 'superstaff');
 
         // Get logs based on user role
         if ($isAdminLevel) {
@@ -52,6 +52,7 @@ final class ActivityLogsController extends BaseController
                 'ict_director',
                 'mit_chairperson',
                 'mis_chairperson',
+                'superstaff',
                 'ict',
                 'registrar',
                 'cashier'
