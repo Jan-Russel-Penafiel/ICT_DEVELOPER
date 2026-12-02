@@ -80,6 +80,13 @@ $statusService->transition($table, $id, $newStatus, $allowedStatuses, $entityTyp
 // → Receiving staff gets notification automatically
 ```
 
+5. **A public request is submitted:**
+```php
+// In PublicPortalService
+$notificationModel->notifyTriadsOfNewRequest($requestId, $requestType, $requestData);
+// → Active Triads users receive an in-app notification
+```
+
 ### Request Types Supported
 
 ```php
@@ -98,6 +105,7 @@ const NOTIFICATION_TYPES = [
     'assignment',      // Task assigned/reassigned
     'status_update',   // Task status changed
     'task_routed',     // Task passed to another staff
+    'new_request',     // Public request submitted; sent to active Triads users
     'custom'           // Your custom type
 ];
 ```

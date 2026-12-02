@@ -169,8 +169,8 @@ foreach ($staff as $member) {
     </header>
     <div class="modal-body">
         <form id="create-staff-account-form" class="grid">
-            <label class="full">Username *
-                <input type="text" id="create-username" name="username" required minlength="3" maxlength="50" placeholder="e.g., john.smith, jsmith">
+            <label class="full">Full name *
+                <input type="text" id="create-username" name="username" required minlength="3" maxlength="50" placeholder="e.g., Juan Dela Cruz">
                 <small class="muted">Minimum 3 characters, maximum 50 characters</small>
                 <small class="error" id="username-error" style="display:none;"></small>
             </label>
@@ -192,12 +192,7 @@ foreach ($staff as $member) {
             </label>
             
             <label class="full">Role *
-                <select id="create-role" name="role" required data-select2 data-placeholder="Select role...">
-                    <option value="">Select role...</option>
-                    <option value="ict">ICT Staff - ID production, accounts, resets and repairs</option>
-                    <option value="registrar">Registrar - Campus ID release work</option>
-                    <option value="cashier">Cashier - Campus replacement payments</option>
-                </select>
+                <input type="text" id="create-role" name="role" required maxlength="100" placeholder="e.g., ICT Staff">
                 <small class="muted">Determines access permissions for the staff member</small>
                 <small class="error" id="role-error" style="display:none;"></small>
             </label>
@@ -441,11 +436,12 @@ document.addEventListener('DOMContentLoaded', function() {
             // Debug: log the data being sent
             console.log('Creating staff account with data:', data);
 
-            fetch('<?= base_url('staff/my-staff/create-account') ?>', {
+            fetch('<?= site_url('staff/my-staff/create-account') ?>', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
+                    'X-Requested-With': 'XMLHttpRequest',
+                    '<?= csrf_header() ?>': '<?= csrf_hash() ?>'
                 },
                 body: JSON.stringify(data)
             })
@@ -491,10 +487,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const formData = new FormData(this);
             const data = Object.fromEntries(formData);
 
-            fetch('<?= base_url('staff/my-staff/add') ?>', {
+            fetch('<?= site_url('staff/my-staff/add') ?>', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    '<?= csrf_header() ?>': '<?= csrf_hash() ?>'
                 },
                 body: JSON.stringify(data)
             })
@@ -528,7 +525,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 modal.showModal();
             }
 
-            fetch(`<?= base_url('staff/my-staff/') ?>${userId}/details`)
+            fetch(`<?= site_url('staff/my-staff/') ?>${userId}/details`)
                 .then(res => res.json())
                 .then(result => {
                     if (result.success) {
@@ -554,7 +551,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += '<dl>';
                         html += `<dt>User ID:</dt>`;
                         html += `<dd>${staff.id}</dd>`;
-                        html += `<dt>Username:</dt>`;
+                        html += `<dt>Full name:</dt>`;
                         html += `<dd>${staff.username}</dd>`;
                         html += `<dt>Email:</dt>`;
                         html += `<dd>${staff.email || '<span class="muted">Not set</span>'}</dd>`;
@@ -611,10 +608,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
 
-                fetch(`<?= base_url('staff/my-staff/') ?>${userId}/remove`, {
+                fetch(`<?= site_url('staff/my-staff/') ?>${userId}/remove`, {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        '<?= csrf_header() ?>': '<?= csrf_hash() ?>'
                     }
                 })
                 .then(res => res.json())

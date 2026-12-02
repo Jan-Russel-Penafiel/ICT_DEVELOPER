@@ -69,7 +69,7 @@ final class IdRequestModel extends BaseIctModel
                 ? '"id_request"'
                 : 'CASE WHEN id_requests.type = "replacement" THEN "replacement" ELSE "id_request" END');
 
-        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username')
+        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, supervisor_assignment.risk_level as supervisor_risk_level')
             ->join('students', 'students.id = id_requests.student_id')
             ->join('campuses', 'campuses.id = students.campus_id')
             ->join('registration_links', 'registration_links.id = id_requests.registration_link_id', 'left')

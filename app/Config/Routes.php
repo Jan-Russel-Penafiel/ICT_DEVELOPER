@@ -86,6 +86,7 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     // My Task routes for Staff Members (accessible to all authenticated staff)
     $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'auth']);
     $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'auth']);
+    $routes->post('my-task/take', 'Staff\MyTaskController::takeTask', ['filter' => 'auth']);
     $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'auth']);
     $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'auth']);
 

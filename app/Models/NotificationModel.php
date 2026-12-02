@@ -175,6 +175,51 @@ final class NotificationModel extends BaseIctModel
     }
 
     /**
+     * Notify active Triads users when a request is submitted.
+     */
+    public function notifyTriadsOfNewRequest(int $requestId, string $requestType, array $data): void
+    {
+        $requestLabels = [
+            'id_request' => 'ID request',
+            'replacement' => 'Lost-ID replacement request',
+            'reset' => 'password reset request',
+            'repair_request' => 'ICT service request',
+        ];
+        $requestLabel = $requestLabels[$requestType] ?? 'service request';
+        $requestNo = $data['request_no'] ?? 'Unknown';
+        $requester = $data['requester_name'] ?? $data['student_name'] ?? $data['client_name'] ?? 'Requester';
+        $message = sprintf('New %s submitted: %s - %s', $requestLabel, $requestNo, $requester);
+
+        try {
+            $recipients = db_connect()->table('users')
+                ->select('users.id')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->where('auth_groups_users.group', 'triads')
+                ->where('users.active', 1)
+                ->get()
+                ->getResultArray();
+
+            foreach ($recipients as $recipient) {
+                $notificationId = $this->insert([
+                    'user_id' => (int) $recipient['id'],
+                    'type' => 'new_request',
+                    'request_id' => $requestId,
+                    'request_type' => $requestType,
+                    'message' => $message,
+                    'data' => json_encode($data),
+                    'is_read' => 0,
+                ]);
+
+                if ($notificationId === false) {
+                    log_message('error', "Failed to create Triads notification for {$requestType} request {$requestId}");
+                }
+            }
+        } catch (\Throwable $exception) {
+            log_message('error', 'Failed to notify Triads about a new request: ' . $exception->getMessage());
+        }
+    }
+
+    /**
      * Get all notifications for a user with pagination
      */
     public function getNotificationsForUser(int $userId, int $page = 1, int $perPage = 50): array

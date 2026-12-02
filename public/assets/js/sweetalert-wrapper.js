@@ -3,7 +3,15 @@
  * Provides consistent alert/notification styling across the application
  */
 
+const originalAlert = window.alert.bind(window);
+const originalConfirm = window.confirm.bind(window);
+
 window.ictAlert = function(options) {
+    if (!window.Swal) {
+        originalAlert(options.text || options.title || 'Notice');
+        return Promise.resolve();
+    }
+
     const defaults = {
         icon: 'info',
         confirmButtonColor: '#087b43',
@@ -21,6 +29,12 @@ window.ictAlert = function(options) {
 };
 
 window.ictConfirm = function(options) {
+    if (!window.Swal) {
+        return Promise.resolve({
+            isConfirmed: originalConfirm(options.text || options.title || 'Are you sure?')
+        });
+    }
+
     const defaults = {
         icon: 'warning',
         showCancelButton: true,
@@ -56,6 +70,11 @@ window.ictError = function(title, text) {
 };
 
 window.ictNotify = function(options) {
+    if (!window.Swal) {
+        originalAlert(options.text || options.title || 'Notice');
+        return Promise.resolve();
+    }
+
     const defaults = {
         toast: true,
         position: 'top-end',
@@ -75,7 +94,7 @@ window.ictNotify = function(options) {
 };
 
 // Backward compatibility - convert standard alert() to SweetAlert2
-window.originalAlert = window.alert;
+window.originalAlert = originalAlert;
 window.alert = function(message) {
     return ictAlert({
         text: message,
@@ -84,7 +103,7 @@ window.alert = function(message) {
 };
 
 // Backward compatibility - convert standard confirm() to SweetAlert2
-window.originalConfirm = window.confirm;
+window.originalConfirm = originalConfirm;
 window.confirm = function(message) {
     return ictConfirm({
         text: message,

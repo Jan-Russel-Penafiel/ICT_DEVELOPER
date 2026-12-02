@@ -16,6 +16,7 @@ final class TaskAssignmentModel extends BaseIctModel
         'request_id',
         'request_type',
         'assignment_stage',
+        'risk_level',
         'assigned_to_user_id',
         'assigned_by_user_id',
         'assignment_notes',

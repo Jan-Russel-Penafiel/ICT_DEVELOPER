@@ -78,14 +78,7 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            'csrf' => [
-                'except' => [
-                    'staff/my-staff/add',
-                    'staff/my-staff/create-account',
-                    'staff/my-staff/*/remove',
-                    'staff/my-task/route',
-                ],
-            ],
+            'csrf',
             // 'invalidchars',
         ],
         'after' => [

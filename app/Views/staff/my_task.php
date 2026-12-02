@@ -216,6 +216,106 @@ $availableStaff = $availableStaff ?? [];
     </div>
 </section>
 
+<!-- Staff-Visible Requests (Unassigned + Low Risk) -->
+<section class="table-workspace">
+    <?= view('components/table_toolbar', [
+        'tableId' => 'visible-tasks-table',
+        'title' => 'Visible Requests',
+        'count' => count($unassignedRequests ?? []),
+        'searchPlaceholder' => 'Search visible requests'
+    ]) ?>
+    <div class="table-wrap">
+        <table id="visible-tasks-table" class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Type</th>
+                    <th>Client / Student</th>
+                    <th>Office / Campus</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                    <th>Assigned To</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($unassignedRequests ?? [] as $request): 
+                $taskTypeLabel = $request['type_label'] ?? 'Unknown';
+                $riskBadge = '';
+                if (!empty($request['risk_level'])) {
+                    $riskBadge = '<span class="risk-chip risk-' . esc($request['risk_level']) . '">' .
+                        ucfirst($request['risk_level']) . ' Risk</span>';
+                }
+            ?>
+                <tr>
+                    <td>
+                        <span class="row-main"><?= esc($request['request_no']) ?></span>
+                        <?php if (!empty($taskDetail = ($request['request_type'] === 'id_request' ? 'New ID' : ($request['request_type'] === 'replacement' ? 'Lost ID' : '')))): ?>
+                            <span class="row-detail"><?= esc($taskDetail) ?></span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <span class="task-type-badge task-type-<?= esc($request['request_type']) ?>">
+                            <?= esc($taskTypeLabel) ?>
+                        </span>
+                    </td>
+                    <td>
+                        <span class="row-main"><?= esc($request['client_name']) ?></span>
+                        <span class="row-detail"><?= esc($request['contact_number']) ?></span>
+                    </td>
+                    <td><?= esc($request['office']) ?></td>
+                    <td><?= $riskBadge ?: '<span class="muted">Not set</span>' ?></td>
+                    <td><span class="chip chip-<?= esc(strtolower($request['status'])) ?>"><?= esc(ucfirst($request['status'])) ?></span></td>
+                    <td>
+                        <?php if ($request['is_assigned'] && !empty($request['assigned_to_username'])): ?>
+                            <span class="muted small">Assigned to <?= esc($request['assigned_to_username']) ?></span>
+                        <?php else: ?>
+                            <span class="muted small">Unassigned</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ($request['can_take']): ?>
+                            <button type="button" 
+                                    class="button small take-task-btn" 
+                                    data-request-id="<?= esc($request['request_id']) ?>"
+                                    data-request-type="<?= esc($request['request_type']) ?>"
+                                    data-request-no="<?= esc($request['request_no']) ?>">
+                                Take Request
+                            </button>
+                        <?php else: ?>
+                            <button type="button" class="button small outline" disabled>
+                                Already Assigned
+                            </button>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if (empty($unassignedRequests)): ?>
+                <tr class="empty-row"><td colspan="8">No visible requests available.</td></tr>
+            <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<style>
+/* Staff-Visible Requests - Take button emphasis */
+.take-task-btn{
+    background:var(--forest);
+    border-color:var(--forest);
+    color:#fff;
+}
+.take-task-btn:hover{
+    background:var(--forest-dark);
+    border-color:var(--forest-dark);
+}
+.risk-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.03em;border:1px solid var(--line)}
+.risk-chip.high{background:#fecaca;color:#991b1b;border-color:#fca5a5}
+.risk-chip.low{background:#dcfce7;color:#15803d;border-color:#86efac}
+.risk-chip.unset{background:#e5e7eb;color:#6b7280;border-color:#cbd5e1}
+.small{font-size:12px}
+</style>
+
 <!-- Route Task Modals -->
 <?php foreach ($tasks as $task): ?>
 <dialog id="route-task-<?= $task['id'] ?>" class="modal modal-wide">
@@ -1063,7 +1163,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const submitButton = this.querySelector('button[type="submit"]');
             
             if (!routeToUserId || !routingNotes) {
-                Swal.fire({
+                window.ictNotify({
                     icon: 'error',
                     title: 'Missing Information',
                     text: 'Please select a staff member and provide routing notes.',
@@ -1100,7 +1200,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const result = await response.json();
                 
                 if (result.success) {
-                    Swal.fire({
+                    window.ictNotify({
                         icon: 'success',
                         title: 'Task Routed',
                         text: result.message,
@@ -1116,7 +1216,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     throw new Error(result.message || 'Failed to route task');
                 }
             } catch (error) {
-                Swal.fire({
+                window.ictNotify({
                     icon: 'error',
                     title: 'Error',
                     text: error.message || 'Failed to route task. Please try again.',
@@ -1129,6 +1229,77 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 submitButton.disabled = false;
                 submitButton.textContent = 'Route Task';
+            }
+        });
+    });
+
+    // Handle Take Request (claim an unassigned request)
+    document.querySelectorAll('.take-task-btn').forEach(button => {
+        button.addEventListener('click', async function() {
+            const requestId = this.dataset.requestId;
+            const requestType = this.dataset.requestType;
+            const requestNo = this.dataset.requestNo;
+            const btn = this;
+
+            const confirmed = window.ictConfirm
+                ? (await window.ictConfirm({
+                    title: 'Take Request',
+                    text: 'Take "' + requestNo + '" and assign it to yourself?',
+                    icon: 'question',
+                    confirmButtonText: 'Take It',
+                    confirmButtonColor: '#087b43',
+                })).isConfirmed
+                : confirm('Take "' + requestNo + '" and assign it to yourself?');
+
+            if (!confirmed) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Taking...';
+
+            try {
+                const response = await fetch('<?= site_url('staff/my-task/take') ?>', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        request_id: parseInt(requestId),
+                        request_type: requestType,
+                    }),
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    window.ictNotify({
+                        icon: 'success',
+                        title: 'Request Taken',
+                        text: result.message,
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 3000,
+                        customClass: { popup: 'ict-toast' },
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    throw new Error(result.message || 'Failed to take request');
+                }
+            } catch (error) {
+                window.ictNotify({
+                    icon: 'error',
+                    title: 'Error',
+                    text: error.message || 'Failed to take request. Please try again.',
+                    toast: true,
+                    position: 'top-end',
+                    showConfirmButton: false,
+                    timer: 4000,
+                    customClass: { popup: 'ict-toast' },
+                });
+                btn.disabled = false;
+                btn.textContent = 'Take Request';
             }
         });
     });

@@ -5,12 +5,13 @@
 <?php
 $notifications = $notifications ?? [];
 $pager = $pager ?? null;
+$isTriadsUser = auth()->user()->inGroup('triads');
 ?>
 
 <header class="page-heading">
     <div>
         <h1>Notifications</h1>
-        <p class="muted">Stay updated on task assignments and status changes.</p>
+        <p class="muted">Stay updated on new requests, task assignments, and status changes.</p>
     </div>
     <?php if (!empty($notifications)): ?>
         <button type="button" class="button" id="mark-all-read">
@@ -25,7 +26,7 @@ $pager = $pager ?? null;
             <path d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <h2 style="margin: 0 0 8px; font-size: 18px; color: var(--ink);">No notifications yet</h2>
-        <p class="muted" style="margin: 0;">You'll see notifications here when tasks are assigned or updated.</p>
+        <p class="muted" style="margin: 0;">You'll see notifications here when requests are submitted, tasks are assigned, or updates are made.</p>
     </div>
 <?php else: ?>
     <section class="table-workspace">
@@ -58,6 +59,9 @@ $pager = $pager ?? null;
                         } elseif ($notification['type'] === 'status_update') {
                             $iconClass = 'fa-sync-alt';
                             $iconColor = '#f59e0b';
+                        } elseif ($notification['type'] === 'new_request') {
+                            $iconClass = 'fa-inbox';
+                            $iconColor = '#087b43';
                         }
                         
                         $data = json_decode($notification['data'] ?? '{}', true);
@@ -66,6 +70,8 @@ $pager = $pager ?? null;
                             data-notification-id="<?= esc($notification['id']) ?>"
                             data-request-id="<?= esc($notification['request_id']) ?>"
                             data-request-type="<?= esc($notification['request_type'] ?? 'repair_request') ?>"
+                            data-notification-type="<?= esc($notification['type']) ?>"
+                            data-triads-user="<?= $isTriadsUser ? '1' : '0' ?>"
                             style="cursor: pointer;"
                             onclick="handleNotificationClick(this, event)">
                             <td style="text-align: center;">
@@ -194,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const formData = new FormData();
         formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
         
-        fetch(`<?= base_url('staff/notifications/') ?>${notificationId}/mark-read`, {
+        fetch(`<?= site_url('staff/notifications/') ?>${notificationId}/mark-read`, {
             method: 'POST',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
@@ -256,7 +262,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const formData = new FormData();
         formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
         
-        fetch('<?= base_url('staff/notifications/mark-all-read') ?>', {
+        fetch('<?= site_url('staff/notifications/mark-all-read') ?>', {
             method: 'POST',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
@@ -283,7 +289,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateNotificationCount() {
-        fetch('<?= base_url('staff/notifications/unread-count') ?>', {
+        fetch('<?= site_url('staff/notifications/unread-count') ?>', {
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
             }
@@ -316,26 +322,37 @@ document.addEventListener('DOMContentLoaded', function() {
         const requestId = row.dataset.requestId;
         const requestType = row.dataset.requestType;
         const isRead = !row.classList.contains('notification-unread');
+        const notificationType = row.dataset.notificationType;
         
         // Determine the URL based on request type
         let targetUrl = '';
         
-        if (requestType === 'repair_request') {
-            targetUrl = '<?= base_url('staff/repairs') ?>';
+        const isTriadsNewRequest = notificationType === 'new_request' && row.dataset.triadsUser === '1';
+        if (isTriadsNewRequest) {
+            const triadsPanelByRequestType = {
+                id_request: 'ids',
+                replacement: 'replacements',
+                reset: 'resets',
+                repair_request: 'services'
+            };
+            const panel = triadsPanelByRequestType[requestType] || 'ids';
+            targetUrl = '<?= site_url('staff/triads/requests') ?>?highlight=' + encodeURIComponent(requestId) + '#triads-panel-' + panel;
+        } else if (requestType === 'repair_request') {
+            targetUrl = '<?= site_url('staff/repairs') ?>';
         } else if (requestType === 'id_request') {
-            targetUrl = '<?= base_url('staff/ids') ?>';
+            targetUrl = '<?= site_url('staff/ids') ?>';
         } else if (requestType === 'replacement') {
-            targetUrl = '<?= base_url('staff/replacements') ?>';
+            targetUrl = '<?= site_url('staff/replacements') ?>';
         } else if (requestType === 'reset') {
-            targetUrl = '<?= base_url('staff/resets') ?>';
+            targetUrl = '<?= site_url('staff/resets') ?>';
         } else {
             // Default to my tasks
-            targetUrl = '<?= base_url('staff/my-task') ?>';
+            targetUrl = '<?= site_url('staff/my-task') ?>';
         }
         
         // Add request ID as query parameter for highlighting
-        if (requestId) {
-            targetUrl += '?highlight=' + requestId;
+        if (requestId && !isTriadsNewRequest) {
+            targetUrl += '?highlight=' + encodeURIComponent(requestId);
         }
         
         // Mark as read first if unread, then navigate

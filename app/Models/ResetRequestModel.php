@@ -12,7 +12,7 @@ final class ResetRequestModel extends BaseIctModel
 
     public function newestFirst(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
-        $query = $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username')
+        $query = $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, supervisor_assignment.risk_level as supervisor_risk_level')
             ->join('task_assignments ta', 'ta.request_id = reset_requests.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL', 'left')
             ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
             ->join('task_assignments supervisor_assignment', 'supervisor_assignment.request_id = reset_requests.id AND supervisor_assignment.request_type = "reset" AND supervisor_assignment.assignment_stage = "supervisor" AND supervisor_assignment.deleted_at IS NULL', 'left')

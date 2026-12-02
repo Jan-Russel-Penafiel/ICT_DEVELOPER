@@ -29,7 +29,7 @@ $supervisors = $supervisors ?? [];
         <h2>Create staff account</h2><button type="button" class="modal-close" data-modal-close>×</button>
     </header>
     <div class="modal-body">
-        <form method="post" class="grid" action="<?= site_url('staff/users') ?>"><?= csrf_field() ?><label>Username<input name="username" required></label><label>Email address<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><label>Confirm password<input type="password" name="password_confirm" required></label><label>Role<select name="group" data-select2><?php foreach ($groups as $key => $group): ?><option value="<?= esc($key) ?>"><?= esc($group['title']) ?></option><?php endforeach ?></select></label><label>Campus<select name="campus_id" data-select2>
+        <form method="post" class="grid" action="<?= site_url('staff/users') ?>"><?= csrf_field() ?><label>Full name<input name="username" required></label><label>Email address<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><label>Confirm password<input type="password" name="password_confirm" required></label><label>Role<input name="group" required></label><label>Campus<select name="campus_id" data-select2>
                     <option value="">No campus restriction</option><?php foreach ($campuses as $campus): ?><option value="<?= $campus['id'] ?>"><?= esc($campus['name']) ?></option><?php endforeach ?>
                 </select></label><label>Supervisor <span class="field-optional">(Triads/ICT In-charge, MIT or MIS Chairperson)</span><select name="supervisor_user_id" data-select2>
                     <option value="">No supervisor</option><?php foreach ($supervisors as $supervisor): ?><option value="<?= $supervisor['id'] ?>"><?= esc($supervisor['username']) ?></option><?php endforeach ?>
@@ -44,7 +44,7 @@ $supervisors = $supervisors ?? [];
         <table id="staff-users-table" class="data-table">
             <thead>
                 <tr>
-                    <th>Username</th>
+                    <th>Full name</th>
                     <th>Email</th>
                     <th>Role</th>
                     <th>Campus</th>
@@ -74,7 +74,7 @@ $supervisors = $supervisors ?? [];
             <h2>Edit staff account</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/users/' . $user['id'] . '/edit') ?>"><?= csrf_field() ?><label>Username<input name="username" value="<?= esc($user['username']) ?>" required></label><label>Email<input type="email" name="email" value="<?= esc($user['email']) ?>" required></label><label>Password <span class="muted">Leave blank to keep current</span><input type="password" name="password"></label><label>Confirm password<input type="password" name="password_confirm"></label><label>Role<select name="group" data-select2><?php foreach ($groups as $key => $group): ?><option value="<?= esc($key) ?>" <?= in_array($key, array_map('trim', explode(',', $user['groups'] ?? '')), true) ? 'selected' : '' ?>><?= esc($group['title']) ?></option><?php endforeach ?></select></label><label>Campus<select name="campus_id" data-select2>
+            <form method="post" class="grid" action="<?= site_url('staff/users/' . $user['id'] . '/edit') ?>"><?= csrf_field() ?><label>Full name<input name="username" value="<?= esc($user['username']) ?>" required></label><label>Email<input type="email" name="email" value="<?= esc($user['email']) ?>" required></label><label>Password <span class="muted">Leave blank to keep current</span><input type="password" name="password"></label><label>Confirm password<input type="password" name="password_confirm"></label><label>Role<input name="group" value="<?= esc($user['groups'] ?? '') ?>" required></label><label>Campus<select name="campus_id" data-select2>
                         <option value="">No campus restriction</option><?php foreach ($campuses as $campus): ?><option value="<?= $campus['id'] ?>" <?= (int)($user['campus_id'] ?? 0) === (int)$campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option><?php endforeach ?>
                     </select></label><label>Supervisor <span class="field-optional">(Triads/ICT In-charge, MIT or MIS Chairperson)</span><select name="supervisor_user_id" data-select2>
                         <option value="">No supervisor</option><?php foreach ($supervisors as $supervisor): ?><option value="<?= $supervisor['id'] ?>" <?= (int)($user['supervisor_user_id'] ?? 0) === (int)$supervisor['id'] ? 'selected' : '' ?>><?= esc($supervisor['username']) ?></option><?php endforeach ?>

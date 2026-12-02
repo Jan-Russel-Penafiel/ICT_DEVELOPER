@@ -35,6 +35,9 @@ final class TaskAssignmentController extends BaseController
         $db = db_connect();
         $allStaff = [];
 
+        // Risk level passed by the triads when marking a request High/Low Risk.
+        $riskLevel = $this->request->getGet('risk_level') ?? null;
+
         if ($user->inGroup('triads')) {
             // ICT In-charge receives every request first and assigns it to the
             // appropriate MIT or MIS chairperson.
@@ -53,6 +56,23 @@ final class TaskAssignmentController extends BaseController
                     : 'MIS Chairperson';
                 unset($chairperson['group']);
                 $allStaff[] = $chairperson;
+            }
+
+            // High Risk requests can also be routed to Superusers / Administrators.
+            if ($riskLevel === 'high') {
+                $superusers = $db->table('users')
+                    ->select('users.id as user_id, users.username')
+                    ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                    ->whereIn('auth_groups_users.group', ['superuser', 'admin'])
+                    ->where('users.active', 1)
+                    ->where('users.deleted_at', null)
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($superusers as $su) {
+                    $su['department_label'] = 'Superuser';
+                    $allStaff[] = $su;
+                }
             }
         } elseif ($user->inGroup('superstaff') || $user->inGroup('ict_director')) {
             // SuperStaff and ICT Director can assign to both MIT and MIS departments
@@ -161,7 +181,7 @@ final class TaskAssignmentController extends BaseController
     }
 
     /**
-     * Assign a request to a supervisor or staff member.
+     * Assign a request to a supervisor (High Risk) or mark its risk level (Low Risk).
      */
     public function assign(): \CodeIgniter\HTTP\ResponseInterface
     {
@@ -182,7 +202,7 @@ final class TaskAssignmentController extends BaseController
                 'id_request' => 'id_request', // already in correct format
                 'repair_request' => 'repair_request', // already in correct format
             ];
-            
+
             // If it's already in the correct format, keep it; otherwise map it
             if (isset($typeMap[$data['request_type']])) {
                 $data['request_type'] = $typeMap[$data['request_type']];
@@ -192,110 +212,90 @@ final class TaskAssignmentController extends BaseController
             $data['request_type'] = 'repair_request';
         }
 
-        // Validation
-        $rules = [
-            'request_id' => 'required|integer',
-            'assigned_to_user_id' => 'required|integer',
-            'assignment_notes' => 'permit_empty|max_length[1000]',
-            'request_type' => 'required|in_list[repair_request,id_request,replacement,reset]',
-        ];
+        $action = $data['action'] ?? 'assign_supervisor';
+        $requestId = (int) ($data['request_id'] ?? 0);
+        $assignedToUserId = isset($data['assigned_to_user_id']) ? (int) $data['assigned_to_user_id'] : 0;
+        $notes = $data['assignment_notes'] ?? null;
+        $requestType = $data['request_type'] ?? 'repair_request';
+        $riskLevel = isset($data['risk_level']) && in_array($data['risk_level'], ['high', 'low'], true)
+            ? $data['risk_level']
+            : null;
 
-        if (! $this->validateData($data, $rules)) {
-            log_message('error', 'Task Assignment Validation Failed: ' . json_encode($this->validator->getErrors()));
+        if (! $riskLevel) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Validation failed: ' . implode(', ', $this->validator->getErrors()),
-                'errors' => $this->validator->getErrors(),
+                'message' => 'Risk level is required.',
             ])->setStatusCode(400);
         }
 
         $user = auth()->user();
         $db = db_connect();
-        $requestId = (int) $data['request_id'];
-        $assignedToUserId = (int) $data['assigned_to_user_id'];
-        $notes = $data['assignment_notes'] ?? null;
-        $requestType = $data['request_type'] ?? 'repair_request';
-
-        $staffAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
-        $supervisorAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'supervisor');
         $isTriads = $user->inGroup('triads');
-        $isChairperson = $user->inGroup('mit_chairperson') || $user->inGroup('mis_chairperson');
 
-        // A task cannot be reassigned after its assigned staff member has changed its status.
-        if ($staffAssignment !== null && $this->taskService->hasStatusChanged($requestId, $requestType)) {
+        if (! $isTriads) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Cannot reassign a task after its status has changed',
+                'message' => 'Only Triads (ICT In-charge) can mark risk or assign supervisors.',
+            ])->setStatusCode(403);
+        }
+
+        // ---- LOW RISK: Mark Risk only (no staff assignment) ----
+        if ($action === 'mark_risk' || $riskLevel === 'low') {
+            $this->setRequestRiskLevel($requestType, $requestId, 'low');
+            return $this->response->setJSON([
+                'success' => true,
+                'action' => 'mark_risk',
+                'message' => 'Request marked as Low Risk. It is now visible to all staff.',
+            ]);
+        }
+
+        // ---- HIGH RISK: Assign to Supervisor ----
+        if ($riskLevel !== 'high') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Invalid risk level for supervisor assignment.',
             ])->setStatusCode(400);
         }
 
-        if ($isTriads && $staffAssignment !== null) {
+        // Validate assigned_to_user_id is present for High Risk
+        if (! $assignedToUserId) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'A supervisor must be selected for High Risk requests.',
+            ])->setStatusCode(400);
+        }
+
+        $staffAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
+        $supervisorAssignment = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'supervisor');
+
+        // A task cannot be reassigned after its assigned staff member has changed its status.
+        if ($staffAssignment !== null && $this->taskService->hasStatusChanged($requestId, $requestType)) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'The supervisor cannot be changed after staff work has been assigned.',
             ])->setStatusCode(409);
         }
 
-        if (! $isTriads && $staffAssignment === null && $supervisorAssignment === null) {
+        // High Risk: eligible groups are MIT chairperson, MIS chairperson, superuser, admin
+        $eligibleGroups = ['mit_chairperson', 'mis_chairperson', 'superuser', 'admin'];
+
+        $isEligibleSupervisor = $db->table('users')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+            ->where('users.id', $assignedToUserId)
+            ->where('users.active', 1)
+            ->where('users.deleted_at', null)
+            ->whereIn('auth_groups_users.group', $eligibleGroups)
+            ->countAllResults() > 0;
+
+        if (! $isEligibleSupervisor) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Unassigned requests must first be assigned by Triads (ICT In-charge).',
+                'message' => 'High Risk requests can only be assigned to an active MIT Chairperson, MIS Chairperson, or Superuser/Administrator.',
             ])->setStatusCode(403);
         }
 
-        if ($isTriads) {
-            $isEligibleSupervisor = $db->table('users')
-                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                ->where('users.id', $assignedToUserId)
-                ->where('users.active', 1)
-                ->where('users.deleted_at', null)
-                ->whereIn('auth_groups_users.group', ['mit_chairperson', 'mis_chairperson'])
-                ->countAllResults() > 0;
-
-            if (! $isEligibleSupervisor) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Triads can assign requests only to an active MIT or MIS Chairperson.',
-                ])->setStatusCode(403);
-            }
-            $assignmentStage = 'supervisor';
-            $currentStageAssignment = $supervisorAssignment;
-        } elseif ($isChairperson) {
-            if (
-                $supervisorAssignment === null
-                || (int) $supervisorAssignment['assigned_to_user_id'] !== (int) $user->id
-            ) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'This request has not been routed to your chairperson role by Triads.',
-                ])->setStatusCode(403);
-            }
-
-            $userDepartment = $user->inGroup('mit_chairperson') ? 'MIT' : 'MIS';
-            $staffDepartment = $this->profileModel->getDepartmentForUser($assignedToUserId);
-            $isActiveStaff = $db->table('users')
-                ->where('id', $assignedToUserId)
-                ->where('active', 1)
-                ->where('deleted_at', null)
-                ->countAllResults() > 0;
-            $hasPrivilegedRole = $db->table('auth_groups_users')
-                ->where('user_id', $assignedToUserId)
-                ->whereIn('group', ['mit_chairperson', 'mis_chairperson', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
-                ->countAllResults() > 0;
-
-            if ($staffDepartment !== $userDepartment || ! $isActiveStaff || $hasPrivilegedRole) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'You can assign this request only to staff in your own department.',
-                ])->setStatusCode(403);
-            }
-
-            $assignmentStage = 'staff';
-            $currentStageAssignment = $staffAssignment;
-        } else {
-            $assignmentStage = 'staff';
-            $currentStageAssignment = $staffAssignment;
-        }
+        $assignmentStage = 'supervisor';
+        $currentStageAssignment = $supervisorAssignment;
 
         if ($currentStageAssignment !== null) {
             $result = $this->taskService->reassignTask(
@@ -304,7 +304,8 @@ final class TaskAssignmentController extends BaseController
                 (int) $user->id,
                 $notes,
                 $requestType,
-                $assignmentStage
+                $assignmentStage,
+                'high'
             );
         } else {
             $result = $this->taskService->assignTask(
@@ -313,12 +314,40 @@ final class TaskAssignmentController extends BaseController
                 (int) $user->id,
                 $notes,
                 $requestType,
-                $assignmentStage
+                $assignmentStage,
+                'high'
             );
         }
 
+        // Also persist risk_level='high' on the request table itself
+        $this->setRequestRiskLevel($requestType, $requestId, 'high');
+
         $statusCode = $result['success'] ? 200 : 500;
 
-        return $this->response->setJSON($result)->setStatusCode($statusCode);
+        return $this->response->setJSON([
+            'success' => $result['success'],
+            'action' => 'assign_supervisor',
+            'message' => $result['message'] ?? 'Supervisor assigned.',
+            'assignment_id' => $result['assignment_id'] ?? null,
+        ])->setStatusCode($statusCode);
+    }
+
+    /**
+     * Persist the risk level on the request table itself (so it is visible
+     * without requiring a task assignment record).
+     */
+    private function setRequestRiskLevel(string $requestType, int $requestId, string $riskLevel): void
+    {
+        try {
+            $db = db_connect();
+            $table = match ($requestType) {
+                'id_request', 'replacement' => 'id_requests',
+                'reset' => 'reset_requests',
+                default => 'repair_requests',
+            };
+            $db->table($table)->where('id', $requestId)->update(['risk_level' => $riskLevel]);
+        } catch (\Exception $e) {
+            log_message('warning', 'Failed to persist risk_level on request table: ' . $e->getMessage());
+        }
     }
 }

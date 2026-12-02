@@ -11,6 +11,10 @@ CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-acco
    `php spark shield:user create -n admin -e admin@your-school.edu -g admin`
 5. Sign in as an administrator and use **Staff workspace -> Staff accounts** to create additional users in the `admin`, `ict`, `registrar`, or `cashier` group. Registrar and Cashier accounts require a campus assignment.
 
+On shared hosting, upload the tracked `writable/cache/index.html` so the cache directory is present, and ensure PHP can write to both `writable/cache` and `writable/session` in the hosting file manager. Session-backed CSRF requires the session directory to be writable. Set `app.baseURL` to the canonical HTTPS URL where `public/` is served (include `/public/` if it remains in the URL). Keep `app.indexPage` as `index.php` when the host requires it; application route links use `site_url()` to honor this setting. Do not make writable directories world-writable (`777`).
+
+Select2 and SweetAlert are progressive enhancements: native selects and browser alert/confirmation dialogs remain available if their external CDN scripts cannot load.
+
 Public routes are `/register/{token}`, `/track`, `/reset-request`, and `/repair-request`. Staff routes begin at `/staff`. Institutional accounts are imported as a student-number CSV or XLSX roster for one selected campus and section; every listed student must already be registered in that same campus and section.
 
 Photos are deliberately saved beneath `writable/private/`, never under `public/`. Configure SMTP before enabling any email notices. The repair form uses a print stylesheet instead of Dompdf because the currently available Dompdf release is blocked by Composer security advisories.

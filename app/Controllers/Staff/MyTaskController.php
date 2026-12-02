@@ -10,6 +10,7 @@ use App\Models\RepairRequestModel;
 use App\Models\StaffProfileModel;
 use App\Models\AssignmentHistoryModel;
 use App\Models\NotificationModel;
+use CodeIgniter\Database\RawSql;
 
 /**
  * MyTaskController
@@ -35,9 +36,13 @@ final class MyTaskController extends BaseController
     /**
      * Display staff member's assigned tasks with filtering tabs
      */
-    public function index(): string
+    public function index(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = auth()->user();
+        if ($user->inGroup('triads')) {
+            return redirect()->to(site_url('staff/triads/requests'));
+        }
+
         $userId = (int) $user->id;
 
         // Get filter from query params
@@ -170,6 +175,11 @@ final class MyTaskController extends BaseController
                 ->findAll();
         }
 
+        // All staff-visible requests: unassigned (any risk) + low-risk (assigned or not).
+        $visibleRequests = $requestTypeFilter === 'all'
+            ? $this->getVisibleRequests()
+            : [];
+
         return view('staff/my_task', [
             'title' => 'My Tasks',
             'tasks' => $tasks,
@@ -178,6 +188,233 @@ final class MyTaskController extends BaseController
             'requestTypeFilter' => $requestTypeFilter,
             'dateFilter' => $dateFilter,
             'availableStaff' => $availableStaff,
+            'unassignedRequests' => $visibleRequests,
+        ]);
+    }
+
+    /**
+     * Fetch all requests visible to any staff member:
+     *   - Every unassigned request (any risk) -> can be taken
+     *   - Every Low Risk request (assigned or not) -> visible to all staff
+     */
+    private function getVisibleRequests(): array
+    {
+        $db = db_connect();
+        $visible = [];
+
+        // Helper to normalize a row
+        $normalize = function (array $row, string $requestType, ?array $assignment = null): array {
+            $assignedTo = null;
+            if ($assignment) {
+                $assignedTo = $assignment['assigned_to_username'] ?? null;
+            }
+            return [
+                'request_id' => (int) $row['id'],
+                'request_type' => $requestType,
+                'request_no' => $row['reference_no'] ?? $row['request_no'] ?? $row['ref_no'] ?? '',
+                'client_name' => $row['client_name']
+                    ?? trim((string) ($row['last_name'] ?? '') . ', ' . (string) ($row['first_name'] ?? ''))
+                    ?? $row['requester_name'] ?? '',
+                'contact_number' => $row['student_no'] ?? $row['contact_number'] ?? '',
+                'office' => $row['campus'] ?? $row['office'] ?? $row['channel'] ?? '',
+                'status' => $row['status'],
+                'risk_level' => $row['risk_level'] ?? null,
+                'type_label' => $row['type_label'] ?? 'Request',
+                'created_at' => $row['created_at'],
+                'assigned_to_username' => $assignedTo,
+                'is_assigned' => $assignment !== null,
+                'can_take' => $assignment === null,
+            ];
+        };
+
+        // --- ID requests & Lost-ID replacements ---
+        $idRows = $db->table('id_requests ir')
+            ->select('ir.id, ir.reference_no, ir.type, ir.status, ir.risk_level, ir.created_at,
+                      s.student_no, s.first_name, s.last_name, c.name as campus,
+                      ta.assigned_to_user_id, u.username as assigned_to_username')
+            ->join('students s', 's.id = ir.student_id')
+            ->join('campuses c', 'c.id = s.campus_id')
+            ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+            ->where('ir.deleted_at', null)
+            ->where(function ($q) use ($db) {
+                // Visible if: unassigned OR low risk
+                $q->where('ta.id', null)
+                  ->orWhere('ir.risk_level', 'low');
+            })
+            ->orderBy('ir.created_at', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($idRows as $row) {
+            $assignment = $row['assigned_to_user_id'] ? [
+                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                'assigned_to_username' => $row['assigned_to_username'],
+            ] : null;
+            $visible[] = $normalize($row,
+                $row['type'] === 'replacement' ? 'replacement' : 'id_request',
+                $assignment);
+        }
+
+        // --- Repair / ICT Service Requests ---
+        $repairRows = $db->table('repair_requests rr')
+            ->select('rr.id, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
+                      ta.assigned_to_user_id, u.username as assigned_to_username')
+            ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+            ->where('rr.deleted_at', null)
+            ->where(function ($q) {
+                $q->where('ta.id', null)
+                  ->orWhere('rr.risk_level', 'low');
+            })
+            ->orderBy('rr.created_at', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($repairRows as $row) {
+            $assignment = $row['assigned_to_user_id'] ? [
+                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                'assigned_to_username' => $row['assigned_to_username'],
+            ] : null;
+            $visible[] = $normalize($row, 'repair_request', $assignment);
+        }
+
+        // --- Password reset tickets ---
+        $resetRows = $db->table('reset_requests rr')
+            ->select('rr.id, rr.ref_no, rr.requester_name, rr.student_no, rr.channel, rr.status, rr.risk_level, rr.created_at,
+                      ta.assigned_to_user_id, u.username as assigned_to_username')
+            ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+            ->where('rr.deleted_at', null)
+            ->where(function ($q) {
+                $q->where('ta.id', null)
+                  ->orWhere('rr.risk_level', 'low');
+            })
+            ->orderBy('rr.created_at', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($resetRows as $row) {
+            $assignment = $row['assigned_to_user_id'] ? [
+                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                'assigned_to_username' => $row['assigned_to_username'],
+            ] : null;
+            $visible[] = $normalize($row, 'reset', $assignment);
+        }
+
+        usort($visible, function (array $a, array $b): int {
+            $aTime = strtotime((string) ($a['created_at'] ?? ''));
+            $bTime = strtotime((string) ($b['created_at'] ?? ''));
+            return $bTime <=> $aTime;
+        });
+
+        return $visible;
+    }
+
+    /**
+     * Allow a staff member to take (claim) an unassigned request.
+     */
+    public function takeTask(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+
+        $rules = [
+            'request_id' => 'required|integer',
+            'request_type' => 'required|in_list[id_request,replacement,repair_request,reset]',
+        ];
+
+        if (! $this->validateData($data, $rules)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Validation failed: ' . implode(', ', $this->validator->getErrors()),
+            ])->setStatusCode(400);
+        }
+
+        $user = auth()->user();
+        $userId = (int) $user->id;
+        $requestId = (int) $data['request_id'];
+        $requestType = $data['request_type'];
+
+        // Triads use the supervision queue instead of taking tasks here.
+        if ($user->inGroup('triads')) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Use the Request Supervision queue to assign requests.',
+            ])->setStatusCode(403);
+        }
+
+        // Verify the request exists and has no active staff-stage assignment.
+        $existing = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
+        if ($existing !== null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'This request has already been assigned to a staff member.',
+            ])->setStatusCode(409);
+        }
+
+        $request = null;
+        if ($requestType === 'id_request' || $requestType === 'replacement') {
+            $idModel = new \App\Models\IdRequestModel();
+            $request = $idModel->find($requestId);
+        } elseif ($requestType === 'repair_request') {
+            $request = $this->repairModel->find($requestId);
+        } elseif ($requestType === 'reset') {
+            $resetModel = new \App\Models\ResetRequestModel();
+            $request = $resetModel->find($requestId);
+        }
+
+        if ($request === null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Request not found.',
+            ])->setStatusCode(404);
+        }
+
+        $db = db_connect();
+        $db->transStart();
+
+        $assignmentId = $this->assignmentModel->insert([
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'assignment_stage' => 'staff',
+            'assigned_to_user_id' => $userId,
+            'assigned_by_user_id' => $userId,
+            'assignment_notes' => 'Self-assigned from unassigned queue.',
+            'assigned_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        if ($assignmentId === false) {
+            $db->transRollback();
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to take request: ' . implode(', ', $this->assignmentModel->errors()),
+            ])->setStatusCode(500);
+        }
+
+        // For repair requests, mark as received so work can begin.
+        if ($requestType === 'repair_request') {
+            $this->repairModel->update($requestId, [
+                'status' => 'received',
+                'received_by_staff_id' => $userId,
+                'received_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        $this->historyModel->recordAssignment($requestId, $userId, $userId, 'Self-assigned from unassigned queue.', $requestType);
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to take request.',
+            ])->setStatusCode(500);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Request taken successfully. It is now assigned to you.',
+            'assignment_id' => (int) $assignmentId,
         ]);
     }
 

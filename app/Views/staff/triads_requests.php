@@ -25,24 +25,29 @@ $serviceRequests = $serviceRequests ?? [];
         <?= view('components/table_toolbar', ['tableId' => 'triads-ids-table', 'title' => 'ID requests', 'count' => count($idRequests), 'searchPlaceholder' => 'Search ID requests']) ?>
         <div class="table-wrap">
             <table id="triads-ids-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($idRequests as $item): ?>
-                    <tr>
+                    <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['campus']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
+                            <span class="risk-chip risk-<?= esc($item['risk_level'] ?? 'unset') ?>">
+                                <?= $item['risk_level'] === 'high' ? 'High Risk' : ($item['risk_level'] === 'low' ? 'Low Risk' : 'Not set') ?>
+                            </span>
+                        </td>
+                        <td>
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['released', 'rejected', 'cancelled'], true)): ?>
-                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'id_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'id_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="6">No ID requests found.</td></tr><?php endif ?>
+                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="7">No ID requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -54,24 +59,29 @@ $serviceRequests = $serviceRequests ?? [];
         <?= view('components/table_toolbar', ['tableId' => 'triads-replacements-table', 'title' => 'Lost-ID replacements', 'count' => count($replacements), 'searchPlaceholder' => 'Search replacement requests']) ?>
         <div class="table-wrap">
             <table id="triads-replacements-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($replacements as $item): ?>
-                    <tr>
+                    <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><?= esc($item['reference_no']) ?></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['or_number'] ?: '-') ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
+                            <span class="risk-chip risk-<?= esc($item['risk_level'] ?? 'unset') ?>">
+                                <?= $item['risk_level'] === 'high' ? 'High Risk' : ($item['risk_level'] === 'low' ? 'Low Risk' : 'Not set') ?>
+                            </span>
+                        </td>
+                        <td>
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'cancelled', 'closed', 'rejected'], true)): ?>
-                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'replacement', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'replacement', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="6">No Lost-ID replacement requests found.</td></tr><?php endif ?>
+                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="7">No Lost-ID replacement requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -83,24 +93,29 @@ $serviceRequests = $serviceRequests ?? [];
         <?= view('components/table_toolbar', ['tableId' => 'triads-resets-table', 'title' => 'Password reset tickets', 'count' => count($resetRequests), 'searchPlaceholder' => 'Search reset tickets']) ?>
         <div class="table-wrap">
             <table id="triads-resets-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($resetRequests as $item): ?>
-                    <tr>
+                    <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><?= esc($item['ref_no']) ?></td>
                         <td><span class="row-main"><?= esc($item['requester_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['channel']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
+                            <span class="risk-chip risk-<?= esc($item['risk_level'] ?? 'unset') ?>">
+                                <?= $item['risk_level'] === 'high' ? 'High Risk' : ($item['risk_level'] === 'low' ? 'Low Risk' : 'Not set') ?>
+                            </span>
+                        </td>
+                        <td>
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['closed', 'rejected'], true)): ?>
-                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['ref_no'], 'requestType' => 'reset', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['ref_no'], 'requestType' => 'reset', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="6">No password reset tickets found.</td></tr><?php endif ?>
+                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="7">No password reset tickets found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -112,24 +127,29 @@ $serviceRequests = $serviceRequests ?? [];
         <?= view('components/table_toolbar', ['tableId' => 'triads-services-table', 'title' => 'ICT Service Requests', 'count' => count($serviceRequests), 'searchPlaceholder' => 'Search service requests']) ?>
         <div class="table-wrap">
             <table id="triads-services-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($serviceRequests as $item): ?>
-                    <tr>
+                    <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><?= esc($item['request_no']) ?></td>
                         <td><?= esc($item['client_name']) ?></td>
                         <td><?= esc($item['office']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
                         <td>
+                            <span class="risk-chip risk-<?= esc($item['risk_level'] ?? 'unset') ?>">
+                                <?= $item['risk_level'] === 'high' ? 'High Risk' : ($item['risk_level'] === 'low' ? 'Low Risk' : 'Not set') ?>
+                            </span>
+                        </td>
+                        <td>
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'rejected', 'cancelled'], true)): ?>
-                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'repair', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor']) ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'repair', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="6">No ICT service requests found.</td></tr><?php endif ?>
+                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="7">No ICT service requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -143,6 +163,10 @@ $serviceRequests = $serviceRequests ?? [];
 .triads-tab.is-active{border-bottom-color:var(--forest);color:var(--forest-dark)}
 .triads-tab span{display:inline-flex;min-width:20px;justify-content:center;padding:2px 6px;border-radius:999px;background:var(--mint);font-size:10px}
 .triads-panel[hidden]{display:none}
+.risk-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.03em;border:1px solid var(--line)}
+.risk-chip.high{background:#fecaca;color:#991b1b;border-color:#fca5a5}
+.risk-chip.low{background:#dcfce7;color:#15803d;border-color:#86efac}
+.risk-chip.unset{background:#e5e7eb;color:#6b7280;border-color:#cbd5e1}
 </style>
 <script>
 const triadsTabs = Array.from(document.querySelectorAll('[data-triads-tab]'));

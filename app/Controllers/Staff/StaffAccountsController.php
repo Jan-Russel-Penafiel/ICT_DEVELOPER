@@ -50,7 +50,7 @@ final class StaffAccountsController extends BaseController
             'email' => $creating ? ['rules'=>['required','max_length[254]','valid_email','is_unique[' . $tables['identities'] . '.secret]']] : 'required|max_length[254]|valid_email',
             'password' => $creating ? ['rules'=>['required', 'min_length[8]', Passwords::getMaxLengthRule()]] : 'permit_empty|min_length[8]|' . Passwords::getMaxLengthRule(),
             'password_confirm' => $creating ? 'required|matches[password]' : 'matches[password]',
-            'group' => 'required|in_list[' . $groups . ']', 'campus_id' => 'permit_empty|is_natural_no_zero', 'supervisor_user_id' => 'permit_empty|is_natural_no_zero', 'active' => $creating ? 'permit_empty' : 'required|in_list[0,1]',
+            'group' => 'required|max_length[100]', 'campus_id' => 'permit_empty|is_natural_no_zero', 'supervisor_user_id' => 'permit_empty|is_natural_no_zero', 'active' => $creating ? 'permit_empty' : 'required|in_list[0,1]',
         ];
     }
 }

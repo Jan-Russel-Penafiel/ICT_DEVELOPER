@@ -213,7 +213,7 @@
                             <h5 class="mb-3">Test All Notification Types</h5>
                             <p class="text-muted">Send test emails for all notification types (assignment, status update, task routed)</p>
                             
-                            <form method="post" action="<?= base_url('staff/email-diagnostics/test-all') ?>">
+                            <form method="post" action="<?= site_url('staff/email-diagnostics/test-all') ?>">
                                 <?= csrf_field() ?>
                                 
                                 <div class="row">
@@ -247,13 +247,13 @@
                     <div class="mt-4">
                         <h5 class="mb-3">Quick Links</h5>
                         <div class="d-flex gap-2">
-                            <a href="<?= base_url('staff/email-test') ?>" class="btn btn-outline-primary">
+                            <a href="<?= site_url('staff/email-test') ?>" class="btn btn-outline-primary">
                                 <i class="bi bi-envelope"></i> Simple Email Test
                             </a>
-                            <a href="<?= base_url('staff/notifications') ?>" class="btn btn-outline-secondary">
+                            <a href="<?= site_url('staff/notifications') ?>" class="btn btn-outline-secondary">
                                 <i class="bi bi-bell"></i> View Notifications
                             </a>
-                            <a href="<?= base_url('staff/dashboard') ?>" class="btn btn-outline-secondary">
+                            <a href="<?= site_url('staff/dashboard') ?>" class="btn btn-outline-secondary">
                                 <i class="bi bi-house"></i> Dashboard
                             </a>
                         </div>

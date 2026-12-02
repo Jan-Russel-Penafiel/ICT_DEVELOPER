@@ -102,7 +102,7 @@
                             Enter an email address to send a test notification. This will verify that your email configuration is working correctly.
                         </p>
 
-                        <form method="post" action="<?= base_url('staff/email-test/send') ?>">
+                        <form method="post" action="<?= site_url('staff/email-test/send') ?>">
                             <?= csrf_field() ?>
                             
                             <div class="mb-3">

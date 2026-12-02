@@ -80,7 +80,8 @@ final class TaskManagerService
         int $assignedByUserId,
         ?string $notes = null,
         string $requestType = 'repair_request',
-        string $assignmentStage = 'staff'
+        string $assignmentStage = 'staff',
+        ?string $riskLevel = null
     ): array {
         $db = \Config\Database::connect();
         
@@ -123,6 +124,7 @@ final class TaskManagerService
                 'request_id' => $requestId,
                 'request_type' => $requestType,
                 'assignment_stage' => $assignmentStage,
+                'risk_level' => $riskLevel,
                 'assigned_to_user_id' => $assignedToUserId,
                 'assigned_by_user_id' => $assignedByUserId,
                 'assignment_notes' => $notes,
@@ -213,7 +215,8 @@ final class TaskManagerService
         int $reassignedByUserId,
         ?string $notes = null,
         string $requestType = 'repair_request',
-        string $assignmentStage = 'staff'
+        string $assignmentStage = 'staff',
+        ?string $riskLevel = null
     ): array {
         $db = \Config\Database::connect();
         
@@ -237,7 +240,8 @@ final class TaskManagerService
                     $reassignedByUserId,
                     $notes,
                     $requestType,
-                    $assignmentStage
+                    $assignmentStage,
+                    $riskLevel
                 );
             }
 
@@ -269,6 +273,7 @@ final class TaskManagerService
                 'request_id' => $requestId,
                 'request_type' => $requestType,
                 'assignment_stage' => $assignmentStage,
+                'risk_level' => $riskLevel,
                 'assigned_to_user_id' => $newStaffUserId,
                 'assigned_by_user_id' => $reassignedByUserId,
                 'assignment_notes' => $notes,

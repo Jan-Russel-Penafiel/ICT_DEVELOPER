@@ -1,20 +1,32 @@
 <?php
 /**
  * Assign Button Component
- * Shows an "Assign" or "Reassign" button for chairpersons to assign tasks to staff
+ * Shows an "Assign" / "Mark Risk" button for Triads (ICT In-charge) to
+ * mark a request's risk level and, when High Risk, assign a Supervisor.
  * 
  * Parameters:
  * - $requestId: The request ID
  * - $requestNo: The request number/reference
  * - $requestType: Type of request (id, repair, reset, account)
  * - $isAssigned: (optional) Boolean indicating if already assigned
+ * - $assignmentLabel: (optional) Label shown on the button (e.g. 'Supervisor')
+ * - $riskLevel: (optional) Current risk level ('high', 'low', null)
  */
 
 $requestId = $requestId ?? 0;
 $requestNo = $requestNo ?? '';
 $requestType = $requestType ?? 'task';
 $isAssigned = $isAssigned ?? false;
-$assignmentLabel = $assignmentLabel ?? 'Task';
+$assignmentLabel = $assignmentLabel ?? 'Supervisor';
+$riskLevel = $riskLevel ?? null;
+
+// Only Triads (ICT In-charge) use this component for risk-based supervisor assignment.
+$user = auth()->user();
+$isTriads = $user && $user->inGroup('triads');
+
+if (! $isTriads) {
+    return;
+}
 
 $taskManager = new \App\Services\TaskManagerService();
 $taskTypeMap = [
@@ -28,27 +40,22 @@ $taskTypeMap = [
 $normalizedRequestType = $taskTypeMap[$requestType] ?? $requestType;
 $statusChanged = $isAssigned && $taskManager->hasStatusChanged((int) $requestId, $normalizedRequestType);
 
-// Check if user can assign
-$user = auth()->user();
-$canAssign = $user && ($user->inGroup('triads') || $user->inGroup('mit_chairperson') || $user->inGroup('mis_chairperson') || $user->inGroup('superstaff') || $user->inGroup('ict_director'));
-
-if (!$canAssign) {
-    return;
-}
-
 if ($statusChanged) {
     return;
 }
 
-$buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
+// Determine button text based on current risk level
+$isLowRisk = $riskLevel === 'low';
+$buttonText = $isLowRisk ? 'Mark Risk' : (($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel);
+$buttonClass = $isLowRisk ? 'outline' : '';
 ?>
-
 <button type="button" 
-    class="button small <?= $isAssigned ? 'outline' : '' ?> task-assign-btn" 
+    class="button small <?= $buttonClass ?> task-assign-btn" 
     data-request-id="<?= esc($requestId) ?>" 
     data-request-no="<?= esc($requestNo) ?>"
     data-request-type="<?= esc($requestType) ?>"
     data-assignment-label="<?= esc($assignmentLabel) ?>"
+    data-risk-level="<?= esc($riskLevel ?? '') ?>"
     data-is-reassign="<?= $isAssigned ? 'true' : 'false' ?>">
     <?= $buttonText ?>
 </button>
@@ -56,39 +63,65 @@ $buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
 <?php if (!isset($GLOBALS['assign_modal_loaded'])): 
     $GLOBALS['assign_modal_loaded'] = true; 
 ?>
-<!-- Assignment Modal (loaded once) -->
+<!-- Assignment / Mark Risk Modal (loaded once) -->
 <dialog id="task-assign-modal" class="modal">
     <header class="modal-header">
-        <h2 id="assign-modal-title">Assign Task</h2>
+        <h2 id="assign-modal-title">Mark Risk / Assign Supervisor</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
     </header>
     <div class="modal-body">
         <form id="task-assign-form" class="grid">
             <input type="hidden" id="task-assign-request-id" name="request_id">
             <input type="hidden" id="task-assign-request-type" name="request_type">
+            <input type="hidden" id="task-assign-action" name="action">
+            <input type="hidden" id="task-assign-risk-level" name="risk_level">
             
-            <label class="full">Assign To <span id="task-assign-recipient-label">Staff Member *</span>
-                <select id="task-assign-staff" name="assigned_to_user_id" required data-select2 data-placeholder="Select staff member...">
-                    <option value="">Loading staff...</option>
+            <!-- Risk Level (always required) -->
+            <label class="full">Risk Level *
+                <select id="task-assign-risk" name="risk_level" required>
+                    <option value="">Select risk level...</option>
+                    <option value="high">High Risk</option>
+                    <option value="low">Low Risk</option>
                 </select>
-                <small class="error" id="task-assign-staff-error" style="display:none;"></small>
+                <small class="muted">High Risk requests must be assigned to a Superuser / MIT-MIS Chairperson.</small>
             </label>
             
-            <label class="full">Assignment Notes (Optional)
-                <textarea id="task-assign-notes" name="assignment_notes" rows="4" maxlength="1000" placeholder="Provide context or special instructions..."></textarea>
-                <small class="muted"><span id="task-assign-note-count">0</span>/1000 characters</small>
-                <small class="error" id="task-assign-notes-error" style="display:none;"></small>
-            </label>
+            <!-- Assign To (only shown for High Risk) -->
+            <div id="task-assign-assign-to-group">
+                <label class="full">Assign To <span id="task-assign-recipient-label">Supervisor *</span>
+                    <select id="task-assign-staff" name="assigned_to_user_id" data-select2 data-placeholder="Select supervisor...">
+                        <option value="">Loading supervisors...</option>
+                    </select>
+                    <small class="error" id="task-assign-staff-error" style="display:none;"></small>
+                </label>
+            </div>
+            
+            <!-- Assignment Notes (only shown for High Risk) -->
+            <div id="task-assign-notes-group">
+                <label class="full">Assignment Notes (Optional)
+                    <textarea id="task-assign-notes" name="assignment_notes" rows="4" maxlength="1000" placeholder="Provide context or special instructions..."></textarea>
+                    <small class="muted"><span id="task-assign-note-count">0</span>/1000 characters</small>
+                    <small class="error" id="task-assign-notes-error" style="display:none;"></small>
+                </label>
+            </div>
 
             <small class="error full" id="task-assign-form-error" style="display:none;color:var(--danger);"></small>
             
             <div class="modal-footer full">
                 <button type="button" class="button secondary" data-modal-close>Cancel</button>
-                <button id="task-assign-submit" type="submit" class="button">Assign Staff</button>
+                <button id="task-assign-submit" type="submit" class="button">Assign Supervisor</button>
             </div>
         </form>
     </div>
 </dialog>
+
+<style>
+/* Hide groups via JS toggling */
+#task-assign-assign-to-group.hidden,
+#task-assign-notes-group.hidden {
+    display: none !important;
+}
+</style>
 
 <script>
 (function() {
@@ -98,31 +131,44 @@ $buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
     const modal = document.getElementById('task-assign-modal');
     const form = document.getElementById('task-assign-form');
     const staffSelect = document.getElementById('task-assign-staff');
+    const riskSelect = document.getElementById('task-assign-risk');
+    const riskLevelInput = document.getElementById('task-assign-risk-level');
+    const actionInput = document.getElementById('task-assign-action');
+    const notesGroup = document.getElementById('task-assign-notes-group');
+    const assignToGroup = document.getElementById('task-assign-assign-to-group');
     const notesTextarea = document.getElementById('task-assign-notes');
     const noteCount = document.getElementById('task-assign-note-count');
     const formError = document.getElementById('task-assign-form-error');
     const recipientLabel = document.getElementById('task-assign-recipient-label');
     const submitButton = document.getElementById('task-assign-submit');
+    const modalTitle = document.getElementById('assign-modal-title');
 
     if (modal && modal.parentElement !== document.body) {
         document.body.appendChild(modal);
     }
 
-    // Load staff members
+    let activeBtn = null;
+
+    // Load staff members (filtered by risk level when High Risk)
     function loadStaff() {
         const staffError = document.getElementById('task-assign-staff-error');
         staffError.style.display = 'none';
         staffError.textContent = '';
 
-        return fetch('<?= base_url('staff/task-assignment/staff/available') ?>')
+        const riskLevel = riskSelect ? riskSelect.value : '';
+        const url = new URL('<?= site_url('staff/task-assignment/staff/available') ?>', window.location.origin);
+        if (riskLevel) {
+            url.searchParams.set('risk_level', riskLevel);
+        }
+
+        return fetch(url)
             .then(res => res.json())
             .then(data => {
                 if (data.success && Array.isArray(data.staff) && data.staff.length > 0) {
-                    staffSelect.innerHTML = '<option value="">Select staff member...</option>';
+                    staffSelect.innerHTML = '<option value="">Select supervisor...</option>';
                     data.staff.forEach(staff => {
                         const option = document.createElement('option');
                         option.value = staff.user_id;
-                        // Use display_name if available, otherwise fallback to username
                         option.textContent = staff.display_name || staff.username;
                         staffSelect.appendChild(option);
                     });
@@ -140,27 +186,77 @@ $buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
             });
     }
 
+    // Toggle UI based on selected risk level
+    function toggleRiskUI() {
+        const risk = riskSelect ? riskSelect.value : '';
+        const isHigh = risk === 'high';
+        const isLow = risk === 'low';
+
+        // Show/hide Assign To + Notes for High Risk only
+        if (assignToGroup) {
+            assignToGroup.classList.toggle('hidden', !isHigh);
+        }
+        if (notesGroup) {
+            notesGroup.classList.toggle('hidden', !isHigh);
+        }
+
+        // Make staff required only for High Risk
+        if (staffSelect) {
+            staffSelect.required = isHigh;
+        }
+        if (notesTextarea) {
+            notesTextarea.required = isHigh;
+        }
+
+        // Update button text
+        if (submitButton) {
+            submitButton.textContent = isHigh ? 'Assign Supervisor' : 'Mark Risk';
+        }
+        if (modalTitle) {
+            modalTitle.textContent = isHigh ? 'Assign Supervisor — High Risk' : 'Mark Risk — Low Risk';
+        }
+
+        // Reload staff list when risk changes (High adds Superusers)
+        if (isHigh) {
+            loadStaff();
+        } else {
+            staffSelect.innerHTML = '<option value="">Not required for Low Risk</option>';
+        }
+    }
+
     // Open modal on button click
     document.addEventListener('click', function(e) {
         const target = e.target instanceof Element ? e.target : null;
-        const btn = target?.closest('.task-assign-btn');
+        const btn = target ? target.closest('.task-assign-btn') : null;
         if (!btn || !modal) return;
+        activeBtn = btn;
 
         document.getElementById('task-assign-request-id').value = btn.dataset.requestId;
         document.getElementById('task-assign-request-type').value = btn.dataset.requestType;
-        const assignmentLabel = btn.dataset.assignmentLabel || 'Task';
-        const actionVerb = btn.dataset.isReassign === 'true' ? 'Reassign' : 'Assign';
-        document.getElementById('assign-modal-title').textContent = `${actionVerb} ${assignmentLabel} - ${btn.dataset.requestNo}`;
-        recipientLabel.textContent = assignmentLabel === 'Supervisor'
-            ? 'MIT or MIS Chairperson *'
-            : 'Staff Member *';
-        submitButton.textContent = `${actionVerb} ${assignmentLabel}`;
+        if (riskLevelInput) {
+            riskLevelInput.value = btn.dataset.riskLevel || '';
+        }
+        if (riskSelect) {
+            riskSelect.value = btn.dataset.riskLevel || '';
+        }
+
+        toggleRiskUI();
+
+        const assignmentLabel = btn.dataset.assignmentLabel || 'Supervisor';
+        const isReassign = btn.dataset.isReassign === 'true';
+        const actionVerb = isReassign ? 'Reassign' : 'Assign';
+        recipientLabel.textContent = assignmentLabel === 'Supervisor' ? 'Supervisor *' : 'Staff Member *';
         formError.style.display = 'none';
         formError.textContent = '';
 
         if (!modal.open) modal.showModal();
-        loadStaff();
+        if (riskSelect.value === 'high') loadStaff();
     });
+
+    // Re-evaluate UI when risk level changes
+    if (riskSelect) {
+        riskSelect.addEventListener('change', toggleRiskUI);
+    }
 
     // Character count
     if (notesTextarea) {
@@ -181,13 +277,35 @@ $buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
             e.preventDefault();
             if (form.dataset.submitting === 'true') return;
 
+            const risk = riskSelect ? riskSelect.value : '';
+            if (!risk) {
+                formError.textContent = 'Please select a risk level.';
+                formError.style.display = 'block';
+                return;
+            }
+
+            // For Low Risk, staff assignment is not required
+            if (risk === 'low' && staffSelect) {
+                staffSelect.value = '';
+            }
+            if (risk !== 'high' && staffSelect && staffSelect.required === false && !staffSelect.value) {
+                // skip staff validation for low risk
+            } else if (risk === 'high' && !staffSelect.value) {
+                formError.textContent = 'Please select a supervisor for High Risk requests.';
+                formError.style.display = 'block';
+                return;
+            }
+
             form.dataset.submitting = 'true';
             const formSubmitButton = form.querySelector('button[type="submit"]');
             formSubmitButton.disabled = true;
             const formData = new FormData(this);
             const data = Object.fromEntries(formData);
 
-            // Map request types to expected backend format
+            // Set action based on risk
+            data.action = risk === 'high' ? 'assign_supervisor' : 'mark_risk';
+
+            // Map request types
             const typeMap = {
                 'id': 'id_request',
                 'repair': 'repair_request',
@@ -195,19 +313,23 @@ $buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
                 'reset': 'reset',
                 'account': 'repair_request',
                 'task': 'repair_request',
-                'id_request': 'id_request',  // already correct
-                'repair_request': 'repair_request'  // already correct
+                'id_request': 'id_request',
+                'repair_request': 'repair_request'
             };
-
             if (data.request_type && typeMap[data.request_type]) {
                 data.request_type = typeMap[data.request_type];
             } else if (!data.request_type) {
-                data.request_type = 'repair_request'; // default
+                data.request_type = 'repair_request';
             }
 
-            console.log('Submitting assignment data:', data);
+            // Remove assigned_to_user_id for low risk (not needed)
+            if (risk === 'low') {
+                delete data.assigned_to_user_id;
+            }
 
-            fetch('<?= base_url('staff/task-assignment/assign') ?>', {
+            console.log('Submitting risk/assignment data:', data);
+
+            fetch('<?= site_url('staff/task-assignment/assign') ?>', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -219,37 +341,26 @@ $buttonText = ($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel;
             .then(async res => {
                 const responseText = await res.text();
                 let result;
-
                 try {
                     result = JSON.parse(responseText);
-                } catch {
-                    throw new Error(`Server returned an invalid response (HTTP ${res.status}).`);
+                } catch (err) {
+                    throw new Error('Server returned an invalid response (HTTP ' + res.status + ').');
                 }
-
                 if (!res.ok || !result.success) {
-                    console.error('Server responded with error:', {
-                        status: res.status,
-                        message: result.message
-                    });
-                    throw new Error(result.message || `Server error (HTTP ${res.status}).`);
+                    throw new Error(result.message || 'Server error (HTTP ' + res.status + ').');
                 }
-
                 return result;
             })
             .then(result => {
                 modal.close();
-                const assignmentLabel = btn.dataset.assignmentLabel || 'Task';
-                const successTitle = result.unchanged
-                    ? (assignmentLabel === 'Supervisor' ? 'Supervisor Already Set' : 'Already Assigned')
-                    : (assignmentLabel === 'Supervisor' ? 'Supervisor Route Saved!' : 'Task Assigned!');
                 return ictSuccess(
-                    successTitle,
-                    result.message || 'Task assigned successfully!'
+                    result.action === 'mark_risk' ? 'Risk Marked!' : 'Supervisor Assigned!',
+                    result.message || 'Operation completed successfully!'
                 ).then(() => location.reload());
             })
             .catch(err => {
                 console.error('Assignment error:', err);
-                formError.textContent = 'Could not assign task: ' + err.message;
+                formError.textContent = 'Could not complete action: ' + err.message;
                 formError.style.display = 'block';
             })
             .finally(() => {

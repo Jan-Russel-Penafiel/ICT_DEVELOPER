@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\IdRequestModel;
 use App\Models\CampusModel;
 use App\Models\RegistrationLinkModel;
+use App\Models\NotificationModel;
 use App\Models\RepairRequestModel;
 use App\Models\ResetRequestModel;
 use App\Models\StatusLogModel;
@@ -24,6 +25,7 @@ final class PublicPortalService
         private readonly RepairRequestModel $repairs = new RepairRequestModel(),
         private readonly ResetRequestModel $resets = new ResetRequestModel(),
         private readonly StatusLogModel $statusLogs = new StatusLogModel(),
+        private readonly NotificationModel $notifications = new NotificationModel(),
     ) {}
 
     public function institutionalAccountRequestPage(): array
@@ -54,6 +56,10 @@ final class PublicPortalService
             'status' => 'submitted',
         ], true);
         $this->statusLogs->record('id_request', (int) $requestId, 'submitted');
+        $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'replacement', [
+            'request_no' => $reference,
+            'requester_name' => trim(($student['first_name'] ?? '') . ' ' . ($student['last_name'] ?? '')) ?: 'Student',
+        ]);
 
         return $reference;
     }
@@ -77,6 +83,10 @@ final class PublicPortalService
         $requestId = $this->idRequests->insert(['student_id'=>$studentId,'registration_link_id'=>$link['id'],'reference_no'=>$reference,'type'=>'new','status'=>'submitted'], true);
         $this->statusLogs->record('id_request', (int) $requestId, 'submitted'); $db->transComplete();
         if (! $db->transStatus()) throw new RuntimeException('Your registration could not be submitted. Please try again.');
+        $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'id_request', [
+            'request_no' => $reference,
+            'requester_name' => trim((string) $data['first_name'] . ' ' . (string) ($data['middle_name'] ?? '') . ' ' . (string) $data['last_name']),
+        ]);
         return $reference;
     }
 
@@ -93,6 +103,10 @@ final class PublicPortalService
         $studentNo = trim((string) $data['student_no']); $student = $this->students->findByStudentNumber($studentNo); $reference = 'RST-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
         $requestId = $this->resets->insert(['ref_no'=>$reference,'student_id'=>$student['id'] ?? null,'student_no'=>$studentNo,'requester_name'=>trim((string) $data['requester_name']),'contact'=>trim((string) $data['contact']),'channel'=>'online','status'=>'requested'], true);
         $this->statusLogs->record('reset_request', (int) $requestId, 'requested');
+        $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'reset', [
+            'request_no' => $reference,
+            'requester_name' => trim((string) $data['requester_name']),
+        ]);
         return $reference;
     }
 
@@ -120,6 +134,11 @@ final class PublicPortalService
 
         $requestId = $this->repairs->insert($requestData, true);
         $this->statusLogs->record('repair_request', (int) $requestId, 'submitted');
+        $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'repair_request', [
+            'request_no' => $reference,
+            'client_name' => $requestData['client_name'],
+            'office' => $requestData['office'],
+        ]);
         return $reference;
     }
 

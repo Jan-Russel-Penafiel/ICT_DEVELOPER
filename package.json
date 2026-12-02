@@ -1,0 +1,10 @@
+{
+  "name": "ict-developer-assets",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Locally served frontend assets for the ICT portal",
+  "dependencies": {
+    "jquery": "3.6.0",
+    "select2": "4.1.0-rc.0"
+  }
+}

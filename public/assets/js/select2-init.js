@@ -11,12 +11,18 @@
     let initTimeout = null;
 
     // Wait for jQuery to be available
-    function waitForJQuery(callback) {
+    function waitForJQuery(callback, attempts = 0) {
         if (typeof jQuery !== 'undefined' && typeof jQuery.fn.select2 !== 'undefined') {
             callback();
-        } else {
-            setTimeout(function() { waitForJQuery(callback); }, 50);
+            return;
         }
+
+        if (attempts >= 80) {
+            console.warn('Select2 is unavailable; native select controls will remain enabled.');
+            return;
+        }
+
+        setTimeout(function() { waitForJQuery(callback, attempts + 1); }, 50);
     }
 
     // Default Select2 configuration

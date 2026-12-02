@@ -160,7 +160,7 @@ final class StaffManagementController extends BaseController
             'username' => 'required|min_length[3]|max_length[50]|is_unique[' . $tables['users'] . '.username]',
             'email' => 'required|valid_email|is_unique[' . $tables['identities'] . '.secret]',
             'password' => 'required|min_length[8]',
-            'role' => 'required|in_list[ict,registrar,cashier]',
+            'role' => 'required|max_length[100]',
             'department' => 'required|in_list[MIT,MIS]',
         ];
 

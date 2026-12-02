@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= esc($title ?? 'SKSU-IOMS Service Portal') ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+    <link rel="stylesheet" href="<?= base_url('assets/lib/select2/css/select2.min.css') ?>">
     <style>
         :root{--ink:#15231e;--muted:#607069;--line:#dfe7e2;--surface:#fff;--canvas:#f5f7f5;--forest:#087b43;--forest-dark:#056237;--mint:#eaf5ef;--danger:#b42318;--page-container-width:min(1320px,calc(100% - 32px))}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}.site-header{background:transparent;border-bottom:1px solid transparent;color:var(--forest-dark);box-shadow:none}.nav-shell{width:var(--page-container-width);min-height:49px;margin:auto;display:flex;align-items:center;gap:14px}.brand{display:inline-flex;align-items:center;gap:8px;color:var(--forest-dark);text-decoration:none;white-space:nowrap}.brand img{width:32px;height:32px;object-fit:contain}.brand-copy{display:grid;line-height:1.05}.brand-copy strong{font-size:12px;letter-spacing:.04em}.brand-copy small{margin-top:3px;color:#458467;font-size:8px;letter-spacing:.08em}.site-nav{display:flex;align-items:center;gap:2px;min-width:0}.site-nav a{color:var(--forest-dark);text-decoration:none;padding:7px 9px;border-radius:5px;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap}.site-nav a:hover,.site-nav a:focus-visible{background:rgba(8,123,67,.1);outline:0}.site-nav .nav-action{background:var(--forest);border:1px solid var(--forest);color:#fff}.site-nav .nav-action:hover{background:var(--forest-dark);border-color:var(--forest-dark)}.account-menu{position:relative;margin-left:auto}.account-menu summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:4px 9px 4px 5px;border:1px solid rgba(8,123,67,.35);border-radius:6px;color:var(--forest-dark);cursor:pointer;list-style:none}.account-menu summary::-webkit-details-marker{display:none}.profile-avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--forest);color:#fff;font-size:11px;font-weight:850}.profile-name{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:750}.profile-caret{font-size:11px}.account-menu-panel{position:absolute;z-index:20;right:0;top:calc(100% + 7px);width:205px;padding:10px;border:1px solid #dbe8e0;border-radius:7px;background:#fff;color:var(--ink);box-shadow:0 12px 28px rgba(14,40,26,.18)}.account-menu-panel p{margin:0 0 8px;padding:0 4px;font-size:12px}.account-menu-panel .account-caption{display:block;color:var(--muted);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.06em}.account-menu-panel a{display:block;padding:8px;border-radius:5px;color:var(--ink);font-size:12px;text-decoration:none}.account-menu-panel a:hover{background:var(--mint);color:var(--forest-dark)}.wrap{width:var(--page-container-width);margin:26px auto 48px}.panel{margin-bottom:20px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(15,35,26,.04)}h1,h2{margin:0 0 9px;line-height:1.2;letter-spacing:-.025em}h1{font-size:27px}h2{font-size:18px}p{margin:0 0 14px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.full{grid-column:1/-1}label{display:grid;gap:6px;font-size:13px;font-weight:700}input,select,textarea{width:100%;min-height:40px;padding:9px 10px;border:1px solid #b9c7bf;border-radius:5px;background:#fff;color:var(--ink);font:inherit}textarea{min-height:auto;resize:vertical}input:focus,select:focus,textarea:focus{outline:3px solid #b9e4d1;border-color:var(--forest)}.button{display:inline-flex;justify-content:center;align-items:center;min-height:36px;padding:8px 13px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:1.1;text-decoration:none;cursor:pointer}.button:hover{background:var(--forest-dark);border-color:var(--forest-dark)}.button.secondary{background:#fff;color:var(--forest)}a{color:var(--forest);font-weight:650}.table-wrap{overflow-x:auto;padding:0}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{background:#f1f6f3;color:#466055;font-size:11px;letter-spacing:.06em;text-transform:uppercase}tr:last-child td{border-bottom:0}.chip{display:inline-flex;padding:3px 8px;border-radius:999px;background:var(--mint);color:var(--forest-dark);font-size:11px;font-weight:800;text-transform:capitalize}.notice{margin-bottom:16px;padding:12px 14px;border:1px solid #acd7bf;border-left:4px solid var(--forest);border-radius:5px;background:var(--mint)}.notice.error{border-color:#f3c2be;border-left-color:var(--danger);background:#fff2f1;color:#7a271a}.modal{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 40px);padding:0;border:0;border-radius:10px;color:var(--ink);box-shadow:0 24px 70px rgba(5,32,19,.32)}.modal-wide{width:min(1100px,calc(100% - 28px))}.modal::backdrop{background:rgba(8,27,17,.52);backdrop-filter:blur(2px)}.modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px 0}.modal-header h2{font-size:18px;margin:0}.modal-close{width:30px;min-height:30px;padding:0;border:0;border-radius:50%;background:#eff5f1;color:#355145;font-size:20px;line-height:1;cursor:pointer}.modal-body{padding:18px 22px 22px}.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin:20px 0 0}.homepage-track{display:flex;align-items:end;gap:10px;max-width:580px;margin-top:18px}.homepage-track label{flex:1}@media(max-width:900px){.nav-shell{min-height:50px;padding:8px 0;flex-wrap:wrap}.site-nav{overflow-x:auto;order:2;flex:1}.account-menu{order:1}.wrap{margin-top:20px}}@media(max-width:520px){.grid{grid-template-columns:1fr}.panel{padding:18px}.brand-copy small{display:none}.site-nav a{padding:6px 7px;font-size:11px}.modal-header,.modal-body{padding-left:18px;padding-right:18px}.profile-name{display:none}.homepage-track{align-items:stretch;flex-direction:column}}
 
@@ -362,7 +362,7 @@ if ($validationErrors) {
                         <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict')): ?>
+                    <?php if (staff_can('admin', 'ict') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
                         <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
                     <?php endif ?>
                     
@@ -371,7 +371,7 @@ if ($validationErrors) {
                     <?php endif ?>
                 <?php endif ?>
                 
-                <?php if (auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff') && !staff_can('admin')): ?>
+                <?php if (!auth()->user()->inGroup('triads') && auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff') && !staff_can('admin')): ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
                 <?php endif ?>
                 
@@ -415,7 +415,6 @@ if ($validationErrors) {
 <meta name="csrf-token" content="<?= csrf_token() ?>">
 <meta name="csrf-header" content="<?= csrf_header() ?>">
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
 <script src="<?= base_url('assets/js/ui-components.js') ?>"></script>
 <script>
 // Automatically include CSRF token in fetch requests
@@ -465,7 +464,7 @@ async function showFeedbackAlerts() {
     }
 }
 
-showFeedbackAlerts();
+window.addEventListener('load', showFeedbackAlerts, { once: true });
 
 const navToggle = document.querySelector('.nav-toggle');
 const siteNavigation = document.querySelector('#site-navigation');
@@ -524,7 +523,7 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
     
     // Update notification count
     function updateNotificationCount() {
-        fetch('<?= base_url('staff/notifications/unread-count') ?>', {
+        fetch('<?= site_url('staff/notifications/unread-count') ?>', {
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
             }
@@ -606,11 +605,11 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
 
 </script>
 <!-- jQuery (required for Select2) -->
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="<?= base_url('assets/lib/jquery/jquery.min.js') ?>"></script>
 <!-- SweetAlert2 -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <!-- Select2 -->
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="<?= base_url('assets/lib/select2/js/select2.min.js') ?>"></script>
 <!-- Custom Scripts -->
 <script src="<?= base_url('assets/js/sweetalert-wrapper.js') ?>"></script>
 <script src="<?= base_url('assets/js/select2-init.js') ?>"></script>

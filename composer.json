@@ -16,7 +16,6 @@
         "codeigniter4/framework": "^4.7",
         "codeigniter4/shield": "^1.2",
         "endroid/qr-code": "^6.0",
-        "google/apiclient": "^2.20",
         "phpoffice/phpspreadsheet": "^5.0",
         "phpmailer/phpmailer": "^7.2"
     },
