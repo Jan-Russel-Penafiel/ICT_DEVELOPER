@@ -195,6 +195,46 @@
         box-shadow:0 12px 26px rgba(5,150,105,.25);
     }
 
+    .login-divider{
+        display:flex;
+        align-items:center;
+        gap:12px;
+        margin:20px 0;
+        color:#8aa698;
+        font-size:12px;
+    }
+    .login-divider::before,.login-divider::after{
+        content:"";
+        flex:1;
+        height:1px;
+        background:#e2eee7;
+    }
+    .google-signin{
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap:10px;
+        min-height:48px;
+        border:1px solid #d1e7da;
+        border-radius:12px;
+        color:#26352d;
+        background:#fff;
+        font-size:14px;
+        font-weight:700;
+        text-decoration:none;
+        transition:background .18s ease,border-color .18s ease,box-shadow .18s ease;
+    }
+    .google-signin:hover{
+        background:#f9fefb;
+        border-color:#a7f3d0;
+        box-shadow:0 4px 12px rgba(6,78,59,.08);
+    }
+    .google-signin:focus-visible{
+        outline:3px solid #86efac;
+        outline-offset:3px;
+    }
+    .google-signin svg{width:20px;height:20px;flex:none}
+
     /* Loading state */
     .submit-btn .btn-text{display:inline}
     .submit-btn .btn-loader{display:none}
@@ -356,7 +396,16 @@
             </button>
         </form>
 
-      
+        <div class="login-divider" aria-hidden="true">or</div>
+        <a class="google-signin" href="<?= esc(site_url('auth/google')) ?>">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.62 5.91c4.45-4.1 7.15-10.14 7.15-17.56z"/>
+                <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.56 2.56 10.78l7.97-6.19z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.62-5.91c-2.13 1.43-4.87 2.28-8.28 2.28-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+            Continue with Google
+        </a>
     </div>
 </section>
 

@@ -44,16 +44,28 @@ final class MyTaskController extends BaseController
         }
 
         $userId = (int) $user->id;
+        $canViewSupervisorTasks = $user->inGroup('mit_chairperson', 'mis_chairperson');
 
         // Get filter from query params
         $requestTypeFilter = $this->request->getGet('type') ?? 'all';
+        $pageView = $this->request->getGet('view') === 'visible' ? 'visible' : 'tasks';
+        $visibleRequestTypeFilter = $this->request->getGet('visible_type') ?? 'all';
+        $visibleRequestTypes = ['all', 'repair_request', 'id_request', 'replacement', 'reset'];
+        if (! \in_array($visibleRequestTypeFilter, $visibleRequestTypes, true)) {
+            $visibleRequestTypeFilter = 'all';
+        }
         $dateFilter = $this->request->getGet('date_filter') ?? 'all'; // all, weekly, monthly
 
         // Get all task assignments for this staff member
         $builder = $this->assignmentModel
             ->select('task_assignments.*')
             ->where('task_assignments.assigned_to_user_id', $userId)
-            ->where('task_assignments.assignment_stage', 'staff');
+            ->groupStart()
+                ->where('task_assignments.assignment_stage', 'staff');
+        if ($canViewSupervisorTasks) {
+            $builder->orWhere('task_assignments.assignment_stage', 'supervisor');
+        }
+        $builder->groupEnd();
 
         // Apply request type filter
         if ($requestTypeFilter === 'completed') {
@@ -132,6 +144,26 @@ final class MyTaskController extends BaseController
                     
                     $tasks[] = $taskData;
                 }
+            } elseif ($assignment['request_type'] === 'reset') {
+                $resetRequest = (new \App\Models\ResetRequestModel())
+                    ->select('reset_requests.*, assigned_by.username as assigned_by_username')
+                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                    ->find($assignment['request_id']);
+
+                if ($resetRequest) {
+                    $taskData['request_no'] = $resetRequest['ref_no'];
+                    $taskData['client_name'] = $resetRequest['requester_name'];
+                    $taskData['contact_number'] = $resetRequest['student_no'];
+                    $taskData['office'] = $resetRequest['channel'];
+                    $taskData['status'] = $resetRequest['status'];
+                    $taskData['assigned_by_username'] = $resetRequest['assigned_by_username'];
+
+                    if (in_array(strtolower($resetRequest['status']), ['closed', 'rejected'], true)) {
+                        $completedTasks[] = $taskData;
+                    }
+
+                    $tasks[] = $taskData;
+                }
             }
         }
 
@@ -147,6 +179,7 @@ final class MyTaskController extends BaseController
             'repair_request' => 0,
             'id_request' => 0,
             'replacement' => 0,
+            'reset' => 0,
         ];
         
         foreach ($tasks as $task) {
@@ -176,16 +209,22 @@ final class MyTaskController extends BaseController
         }
 
         // All staff-visible requests: unassigned (any risk) + low-risk (assigned or not).
-        $visibleRequests = $requestTypeFilter === 'all'
-            ? $this->getVisibleRequests()
-            : [];
+        $visibleRequests = $pageView === 'visible' ? $this->getVisibleRequests() : [];
+        if ($visibleRequestTypeFilter !== 'all') {
+            $visibleRequests = array_values(array_filter(
+                $visibleRequests,
+                static fn (array $request): bool => $request['request_type'] === $visibleRequestTypeFilter
+            ));
+        }
 
         return view('staff/my_task', [
             'title' => 'My Tasks',
+            'pageView' => $pageView,
             'tasks' => $tasks,
             'typeCounts' => $typeCounts,
             'completedCount' => count($completedTasks),
             'requestTypeFilter' => $requestTypeFilter,
+            'visibleRequestTypeFilter' => $visibleRequestTypeFilter,
             'dateFilter' => $dateFilter,
             'availableStaff' => $availableStaff,
             'unassignedRequests' => $visibleRequests,
@@ -201,9 +240,15 @@ final class MyTaskController extends BaseController
     {
         $db = db_connect();
         $visible = [];
+        $typeLabels = [
+            'repair_request' => 'ICT Service Request',
+            'id_request' => 'ID Request',
+            'replacement' => 'ID Replacement',
+            'reset' => 'Password Reset',
+        ];
 
         // Helper to normalize a row
-        $normalize = function (array $row, string $requestType, ?array $assignment = null): array {
+        $normalize = function (array $row, string $requestType, ?array $assignment = null) use ($typeLabels): array {
             $assignedTo = null;
             if ($assignment) {
                 $assignedTo = $assignment['assigned_to_username'] ?? null;
@@ -219,7 +264,7 @@ final class MyTaskController extends BaseController
                 'office' => $row['campus'] ?? $row['office'] ?? $row['channel'] ?? '',
                 'status' => $row['status'],
                 'risk_level' => $row['risk_level'] ?? null,
-                'type_label' => $row['type_label'] ?? 'Request',
+                'type_label' => $row['type_label'] ?? $typeLabels[$requestType] ?? 'Request',
                 'created_at' => $row['created_at'],
                 'assigned_to_username' => $assignedTo,
                 'is_assigned' => $assignment !== null,
@@ -237,11 +282,14 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('ir.deleted_at', null)
-            ->where(function ($q) use ($db) {
-                // Visible if: unassigned OR low risk
-                $q->where('ta.id', null)
-                  ->orWhere('ir.risk_level', 'low');
-            })
+            ->groupStart()
+                ->where('ta.id', null)
+                ->orWhere('ir.risk_level', 'low')
+            ->groupEnd()
+            ->groupStart()
+                ->where('ir.risk_level', null)
+                ->orWhere('ir.risk_level !=', 'high')
+            ->groupEnd()
             ->orderBy('ir.created_at', 'DESC')
             ->get()
             ->getResultArray();
@@ -263,10 +311,14 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('rr.deleted_at', null)
-            ->where(function ($q) {
-                $q->where('ta.id', null)
-                  ->orWhere('rr.risk_level', 'low');
-            })
+            ->groupStart()
+                ->where('ta.id', null)
+                ->orWhere('rr.risk_level', 'low')
+            ->groupEnd()
+            ->groupStart()
+                ->where('rr.risk_level', null)
+                ->orWhere('rr.risk_level !=', 'high')
+            ->groupEnd()
             ->orderBy('rr.created_at', 'DESC')
             ->get()
             ->getResultArray();
@@ -286,10 +338,14 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('rr.deleted_at', null)
-            ->where(function ($q) {
-                $q->where('ta.id', null)
-                  ->orWhere('rr.risk_level', 'low');
-            })
+            ->groupStart()
+                ->where('ta.id', null)
+                ->orWhere('rr.risk_level', 'low')
+            ->groupEnd()
+            ->groupStart()
+                ->where('rr.risk_level', null)
+                ->orWhere('rr.risk_level !=', 'high')
+            ->groupEnd()
             ->orderBy('rr.created_at', 'DESC')
             ->get()
             ->getResultArray();

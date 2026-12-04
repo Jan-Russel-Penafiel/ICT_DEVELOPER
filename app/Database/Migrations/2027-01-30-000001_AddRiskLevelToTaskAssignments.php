@@ -15,18 +15,22 @@ class AddRiskLevelToTaskAssignments extends Migration
 {
     public function up(): void
     {
-        $this->forge->addColumn('task_assignments', [
-            'risk_level' => [
-                'type'       => 'ENUM',
-                'constraint' => ['high', 'low'],
-                'null'       => true,
-                'after'      => 'assignment_stage',
-            ],
-        ]);
+        if (! $this->db->fieldExists('risk_level', 'task_assignments')) {
+            $this->forge->addColumn('task_assignments', [
+                'risk_level' => [
+                    'type'       => 'ENUM',
+                    'constraint' => ['high', 'low'],
+                    'null'       => true,
+                    'after'      => 'assignment_stage',
+                ],
+            ]);
+        }
     }
 
     public function down(): void
     {
-        $this->forge->dropColumn('task_assignments', 'risk_level');
+        if ($this->db->fieldExists('risk_level', 'task_assignments')) {
+            $this->forge->dropColumn('task_assignments', 'risk_level');
+        }
     }
 }

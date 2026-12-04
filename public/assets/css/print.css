@@ -1,0 +1,60 @@
+@page {
+    size: letter portrait;
+    margin: .58in .62in .62in;
+}
+
+.print-letterhead {
+    display: none;
+}
+
+@media print {
+    .print-letterhead {
+        display: flex !important;
+        align-items: center;
+        gap: 14px;
+        margin: 0 0 22px;
+        padding: 0 0 10px;
+        border-bottom: 4px solid #087b43;
+        position: relative;
+        color: #17241d;
+        font-family: Arial, sans-serif;
+    }
+
+    .print-letterhead::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: -7px;
+        width: 42%;
+        border-bottom: 2px solid #e6c94a;
+    }
+
+    .print-letterhead img {
+        width: 62px;
+        height: 62px;
+        object-fit: contain;
+        flex: 0 0 62px;
+    }
+
+    .print-letterhead-copy {
+        display: grid;
+        gap: 2px;
+        line-height: 1.2;
+    }
+
+    .print-letterhead-copy small {
+        font-size: 9px;
+    }
+
+    .print-letterhead-copy strong {
+        color: #087b43;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 16px;
+        letter-spacing: .02em;
+        text-transform: uppercase;
+    }
+
+    .print-letterhead-copy span {
+        font-size: 9px;
+    }
+}

@@ -10,6 +10,9 @@ $routes->get('id', 'Home::id');
 // cached/overridden login view. The Auth config keeps it hidden by default.
 service('auth')->routes($routes, ['except' => ['register']]);
 
+$routes->get('auth/google', 'GoogleAuth::redirectToGoogle');
+$routes->get('auth/google/callback', 'GoogleAuth::callback');
+
 $routes->get('register/(:segment)', 'PublicPortal::register/$1');
 $routes->post('register/(:segment)', 'PublicPortal::storeRegistration/$1');
 $routes->get('track', 'PublicPortal::track');
@@ -25,12 +28,12 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     $routes->get('', 'Staff\DashboardController::index');
     $routes->get('triads/requests', 'Staff\TriadsRequestsController::index', ['filter' => 'group:triads']);
     $routes->get('links', 'Staff\IdController::links', ['filter' => 'group:admin,mit_chairperson,mis_chairperson,superstaff,ict_director']);
-    $routes->post('links', 'Staff\IdController::createLink', ['filter' => 'group:admin']);
+    $routes->post('links', 'Staff\IdController::createLink', ['filter' => 'group:admin,superstaff']);
     $routes->post('links/(:num)/edit', 'Staff\IdController::updateLink/$1', ['filter' => 'group:admin']);
     $routes->post('links/(:num)/delete', 'Staff\IdController::deleteLink/$1', ['filter' => 'group:admin']);
     $routes->get('links/(:num)/qr', 'Staff\IdController::qr/$1', ['filter' => 'group:admin,registrar']);
     $routes->get('ids', 'Staff\IdController::index', ['filter' => 'group:admin,ict,registrar,mit_chairperson,mis_chairperson,superstaff,ict_director']);
-    $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:admin,ict,registrar']);
+    $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:admin,ict,registrar,mit_chairperson,mis_chairperson']);
     $routes->post('ids/(:num)/task-status', 'Staff\IdController::updateTaskStatus/$1', ['filter' => 'group:ict']);
     $routes->post('ids/(:num)/edit', 'Staff\IdController::updateRequest/$1', ['filter' => 'group:admin,ict']);
     $routes->post('ids/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:admin']);
@@ -58,7 +61,7 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     $routes->post('users/(:num)/edit', 'Staff\StaffAccountsController::update/$1', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson,superstaff']);
     $routes->post('users/(:num)/delete', 'Staff\StaffAccountsController::delete/$1', ['filter' => 'group:admin,ict_director,mit_chairperson,mis_chairperson,superstaff']);
     $routes->get('resets', 'Staff\AccountsController::resets', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);
-    $routes->post('resets/(:num)/status', 'Staff\AccountsController::changeReset/$1', ['filter' => 'group:admin,ict']);
+    $routes->post('resets/(:num)/status', 'Staff\AccountsController::changeReset/$1', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson']);
     $routes->post('resets/(:num)/edit', 'Staff\AccountsController::updateReset/$1', ['filter' => 'group:admin,ict']);
     $routes->post('resets/(:num)/delete', 'Staff\AccountsController::deleteReset/$1', ['filter' => 'group:admin']);
     $routes->get('repairs', 'Staff\RepairsController::index', ['filter' => 'group:admin,ict,mit_chairperson,mis_chairperson,superstaff,ict_director']);

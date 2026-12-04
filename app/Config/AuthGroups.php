@@ -112,6 +112,7 @@ class AuthGroups extends ShieldAuthGroups
         ],
         'superstaff' => [
             // Combined MIT and MIS chairperson permissions
+            'links.view', 'links.create',
             'repairs.manage', 'repairs.view', 'repairs.update', 'repairs.delete',
             'tasks.assign', 'tasks.view', 'tasks.manage', 'tasks.route',
             'staff.manage', 'staff.view', 'staff.create', 'staff.update', 'staff.delete',

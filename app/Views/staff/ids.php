@@ -32,27 +32,42 @@ $campuses = $campuses ?? [];
                     <th>Student</th>
                     <th>Campus</th>
                     <th>Status</th>
+                    <th>Risk Level</th>
                     <th>Assigned To</th>
                     <th>Action</th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($requests as $item): ?>
+                <?php foreach ($requests as $item):
+                    $hasStaffAssignee = !empty($item['assigned_to_username']);
+                    $hasSupervisorAssignee = !empty($item['supervisor_username']);
+                    $isAssignedHighRiskSupervisor = staff_can('mit_chairperson', 'mis_chairperson')
+                        && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
+                        && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
+                    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedHighRiskSupervisor;
+                ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['campus']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <?php $riskLevel = $item['risk_level'] ?? null; ?>
+                        <td><span class="risk-chip risk-<?= esc($riskLevel ?? 'unset') ?>"><?= $riskLevel === null ? 'Not set' : ucfirst($riskLevel) . ' Risk' ?></span></td>
                         <td>
-                            <?php if (!empty($item['assigned_to_username'])): ?>
+                            <?php if ($hasStaffAssignee): ?>
                                 <strong>Assigned:</strong> <?= esc($item['assigned_to_username']) ?>
-                                <br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small>
-                            <?php else: ?>
+                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                            <?php endif; ?>
+                            <?php if ($hasSupervisorAssignee): ?>
+                                <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc($item['supervisor_username']) ?>
+                                <br><small class="muted"><?= esc($item['supervisor_role']) ?> · Assigned by Triads (ICT In-charge): <?= esc($item['supervisor_assigned_by_username'] ?? 'Unknown') ?><?php if (!empty($item['supervisor_assigned_at'])): ?> · <?= date('M d, Y', strtotime($item['supervisor_assigned_at'])) ?><?php endif; ?></small>
+                            <?php endif; ?>
+                            <?php if (!$hasStaffAssignee && !$hasSupervisorAssignee): ?>
                                 <span class="muted">Unassigned</span>
                             <?php endif; ?>
                         </td>
                         <td>
-                            <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button>
+                            <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
                                 
                                 <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
                                     <?php 
@@ -79,13 +94,20 @@ $campuses = $campuses ?? [];
                     </tr>
                 <?php endforeach ?>
                 <?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="6">No ID requests found.</td>
+                        <td colspan="7">No ID requests found.</td>
                     </tr><?php endif ?>
             </tbody>
         </table>
     </div>
 </section>
 <?php foreach ($requests as $item): ?>
+    <?php
+    $isAssignedHighRiskSupervisor = staff_can('mit_chairperson', 'mis_chairperson')
+        && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
+        && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
+    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedHighRiskSupervisor;
+    ?>
+    <?php if ($canChangeStatus): ?>
     <dialog id="id-status-<?= esc((string) $item['id']) ?>" class="modal modal-wide">
         <header class="modal-header">
             <div>
@@ -99,6 +121,7 @@ $campuses = $campuses ?? [];
             </form>
         </div>
     </dialog>
+    <?php endif; ?>
 <?php endforeach ?>
 <?php foreach ($requests as $item): ?>
     <?php if (staff_can('admin', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">

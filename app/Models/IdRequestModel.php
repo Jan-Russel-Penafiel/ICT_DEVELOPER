@@ -69,14 +69,15 @@ final class IdRequestModel extends BaseIctModel
                 ? '"id_request"'
                 : 'CASE WHEN id_requests.type = "replacement" THEN "replacement" ELSE "id_request" END');
 
-        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, supervisor_assignment.risk_level as supervisor_risk_level')
+        $query = $this->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.middle_name, students.campus_id, students.program_strand, students.year_level, students.section, students.contact_no, students.email, campuses.name campus, registration_links.release_date, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, supervisor_assignment.assigned_at as supervisor_assigned_at, supervisor_assigner.username as supervisor_assigned_by_username, CASE WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mit_chairperson") THEN "MIT Chairperson" WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mis_chairperson") THEN "MIS Chairperson" ELSE "Supervisor" END as supervisor_role, supervisor_assignment.risk_level as supervisor_risk_level')
             ->join('students', 'students.id = id_requests.student_id')
             ->join('campuses', 'campuses.id = students.campus_id')
             ->join('registration_links', 'registration_links.id = id_requests.registration_link_id', 'left')
             ->join('task_assignments ta', new RawSql('ta.request_id = id_requests.id AND ta.request_type = ' . $assignmentType . ' AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
             ->join('task_assignments supervisor_assignment', new RawSql('supervisor_assignment.request_id = id_requests.id AND supervisor_assignment.request_type = ' . $assignmentType . ' AND supervisor_assignment.assignment_stage = "supervisor" AND supervisor_assignment.deleted_at IS NULL'), 'left')
-            ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left');
+            ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left')
+            ->join('users as supervisor_assigner', 'supervisor_assigner.id = supervisor_assignment.assigned_by_user_id', 'left');
 
         if ($campusId !== null) {
             $query->where('students.campus_id', $campusId);

@@ -298,24 +298,7 @@ $totalCount = $totalCount ?? 0;
 
 /* Print Styles */
 @media print {
-    body * {
-        visibility: hidden;
-    }
-    
-    #printable-section,
-    #printable-section * {
-        visibility: visible;
-    }
-    
-    #printable-section {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-    }
-    
     .table-toolbar,
-    .page-heading,
     .account-tabs,
     .panel.filter-bar,
     .row-actions,

@@ -32,9 +32,9 @@ final class StaffAccountsController extends BaseController
 
     public function delete(int $id)
     {
-        if ($id === (int) auth()->id()) return redirect()->back()->with('error', 'You cannot archive your own signed-in account.');
-        try { $this->accounts->archive($id); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
-        return redirect()->to('staff/users')->with('success', 'Staff account archived.');
+        if ($id === (int) auth()->id()) return redirect()->back()->with('error', 'You cannot delete your own signed-in account.');
+        try { $this->accounts->deletePermanently($id); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
+        return redirect()->to('staff/users')->with('success', 'Staff account and related data permanently deleted.');
     }
 
     private function accountData(): array

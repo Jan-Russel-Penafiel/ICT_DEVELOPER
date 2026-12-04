@@ -63,8 +63,12 @@ final class RepairRequestService
 
         $user = auth()->user();
         if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
-            $assignment = (new \App\Models\TaskAssignmentModel())->getCurrentAssignment($id, 'repair_request');
-            if ($assignment === null || (int) $assignment['assigned_to_user_id'] !== $staffId) {
+            $assignmentModel = new \App\Models\TaskAssignmentModel();
+            $staffAssignment = $assignmentModel->getCurrentAssignment($id, 'repair_request', 'staff');
+            if (
+                ($staffAssignment === null || (int) $staffAssignment['assigned_to_user_id'] !== $staffId)
+                && ! $this->isAssignedHighRiskSupervisor($id, $staffId)
+            ) {
                 throw new RuntimeException('This request must be assigned to you by Triads before you can receive it.');
             }
         }
@@ -102,13 +106,17 @@ final class RepairRequestService
 
         // Verify that the staff member is assigned to this request
         $assignmentModel = new \App\Models\TaskAssignmentModel();
-        $assignment = $assignmentModel->getCurrentAssignment($id);
+        $assignment = $assignmentModel->getCurrentAssignment($id, 'repair_request', 'staff');
+        $isSupervisorAssignment = $this->isAssignedHighRiskSupervisor($id, $staffId);
         
-        if ($assignment === null) {
+        if ($assignment === null && ! $isSupervisorAssignment) {
             throw new RuntimeException('This request must be assigned to a staff member before diagnosis.');
         }
 
-        if ((int)$assignment['assigned_to_user_id'] !== $staffId) {
+        if (
+            ($assignment !== null && (int) $assignment['assigned_to_user_id'] !== $staffId)
+            && ! $isSupervisorAssignment
+        ) {
             throw new RuntimeException('Only the assigned staff member can perform diagnosis on this request.');
         }
 
@@ -148,13 +156,17 @@ final class RepairRequestService
 
         // Verify that the staff member is assigned to this request
         $assignmentModel = new \App\Models\TaskAssignmentModel();
-        $assignment = $assignmentModel->getCurrentAssignment($id);
+        $assignment = $assignmentModel->getCurrentAssignment($id, 'repair_request', 'staff');
+        $isSupervisorAssignment = $this->isAssignedHighRiskSupervisor($id, $staffId);
         
-        if ($assignment === null) {
+        if ($assignment === null && ! $isSupervisorAssignment) {
             throw new RuntimeException('This request must be assigned to a staff member before assessment.');
         }
 
-        if ((int)$assignment['assigned_to_user_id'] !== $staffId) {
+        if (
+            ($assignment !== null && (int) $assignment['assigned_to_user_id'] !== $staffId)
+            && ! $isSupervisorAssignment
+        ) {
             throw new RuntimeException('Only the assigned staff member can perform assessment on this request.');
         }
 
@@ -192,14 +204,18 @@ final class RepairRequestService
 
         // Verify that the current user is the assigned staff member
         $assignmentModel = new \App\Models\TaskAssignmentModel();
-        $assignment = $assignmentModel->getCurrentAssignment($id);
+        $assignment = $assignmentModel->getCurrentAssignment($id, 'repair_request', 'staff');
+        $currentUserId = (int) auth()->id();
+        $isSupervisorAssignment = $this->isAssignedHighRiskSupervisor($id, $currentUserId);
         
-        if ($assignment === null) {
+        if ($assignment === null && ! $isSupervisorAssignment) {
             throw new RuntimeException('This request must be assigned to a staff member.');
         }
 
-        $currentUserId = (int)auth()->id();
-        if ((int)$assignment['assigned_to_user_id'] !== $currentUserId) {
+        if (
+            ($assignment !== null && (int) $assignment['assigned_to_user_id'] !== $currentUserId)
+            && ! $isSupervisorAssignment
+        ) {
             throw new RuntimeException('Only the assigned staff member can complete this request.');
         }
 
@@ -241,5 +257,20 @@ final class RepairRequestService
             'repair_request', 
             []
         );
+    }
+
+    private function isAssignedHighRiskSupervisor(int $requestId, int $userId): bool
+    {
+        $user = auth()->user();
+        if ($user === null || ! $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+            return false;
+        }
+
+        $assignment = (new \App\Models\TaskAssignmentModel())
+            ->getCurrentAssignment($requestId, 'repair_request', 'supervisor');
+
+        return $assignment !== null
+            && (int) $assignment['assigned_to_user_id'] === $userId
+            && strtolower((string) ($assignment['risk_level'] ?? '')) === 'high';
     }
 }

@@ -1,15 +1,19 @@
 <!doctype html>
 <?php $receipt = $receipt ?? []; ?>
 <title>Official Receipt <?= esc($receipt['or_number'] ?? '') ?></title>
+<link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
 <style>
     body {
         color: #0f172a;
         font: 14px system-ui;
-        margin: 35px;
+        margin: 35px auto;
+        max-width: 760px;
     }
 
     header {
         border-bottom: 4px solid #047857;
+        padding-bottom: 12px;
+        text-align: center;
     }
 
     table {
@@ -24,11 +28,18 @@
     }
 
     @media print {
+        body {
+            max-width: none;
+            margin: 0;
+            font: 10pt Arial, sans-serif;
+        }
+
         button {
             display: none;
         }
     }
 </style>
+<?= view('components/print_letterhead') ?>
 <header>
     <h1>Official Receipt</h1>
     <p>Receipt number: <strong><?= esc($receipt['or_number']) ?></strong></p>

@@ -5,15 +5,28 @@ $tasks = $tasks ?? [];
 $typeCounts = $typeCounts ?? [];
 $completedCount = $completedCount ?? 0;
 $requestTypeFilter = $requestTypeFilter ?? 'all';
+$pageView = $pageView ?? 'tasks';
+$visibleRequestTypeFilter = $visibleRequestTypeFilter ?? 'all';
 $dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
 ?>
 <header class="page-heading">
     <div>
-        <h1>My Tasks</h1>
-        <p class="muted">Manage your assigned tasks and route them to fellow staff members.</p>
+        <h1>
+            <a class="task-page-toggle"
+               href="<?= site_url($pageView === 'visible' ? 'staff/my-task' : 'staff/my-task?view=visible') ?>"
+               aria-label="<?= $pageView === 'visible' ? 'Switch to My Tasks' : 'Switch to Visible Requests' ?>">
+                <?= $pageView === 'visible' ? 'Visible Requests' : 'My Tasks' ?>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                    <path d="M7 7h11l-2.5-2.5M17 17H6l2.5 2.5M18 7l-2.5 2.5M6 17l2.5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </a>
+        </h1>
+        <p class="muted"><?= $pageView === 'visible'
+            ? 'Browse and take requests visible to staff members.'
+            : 'Manage your assigned tasks and route them to fellow staff members.' ?></p>
     </div>
-    <?php if ($requestTypeFilter === 'completed'): ?>
+    <?php if ($pageView === 'tasks' && $requestTypeFilter === 'completed'): ?>
     <div class="filter-print-controls">
         <label for="completed-filter" class="filter-label">
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -56,6 +69,7 @@ $availableStaff = $availableStaff ?? [];
     <?php endif; ?>
 </header>
 
+<?php if ($pageView === 'tasks'): ?>
 <!-- Request Type Filter Tabs -->
 <nav class="account-tabs" aria-label="Task type views">
     <a href="<?= site_url('staff/my-task') ?>" 
@@ -73,6 +87,10 @@ $availableStaff = $availableStaff ?? [];
     <a href="<?= site_url('staff/my-task?type=replacement') ?>" 
        class="account-tab <?= $requestTypeFilter === 'replacement' ? 'is-active' : '' ?>">
         Lost-ID Replacements
+    </a>
+    <a href="<?= site_url('staff/my-task?type=reset') ?>"
+       class="account-tab <?= $requestTypeFilter === 'reset' ? 'is-active' : '' ?>">
+        Password Resets
     </a>
     <a href="<?= site_url('staff/my-task?type=completed') ?>" 
        class="account-tab <?= $requestTypeFilter === 'completed' ? 'is-active' : '' ?>">
@@ -98,7 +116,7 @@ $availableStaff = $availableStaff ?? [];
         'title' => $requestTypeFilter && $requestTypeFilter !== 'all' 
             ? ($requestTypeFilter === 'repair_request' ? 'ICT Service Requests' 
                 : ($requestTypeFilter === 'id_request' ? 'ID Queue' 
-                    : 'Lost-ID Replacements'))
+                    : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacements' : 'Password Resets')))
             : 'All tasks', 
         'count' => count($tasks), 
         'searchPlaceholder' => 'Search tasks'
@@ -128,6 +146,7 @@ $availableStaff = $availableStaff ?? [];
             <tbody>
             <?php foreach ($tasks as $task): 
                 $taskAssignedDate = date('Y-m-d', strtotime($task['assigned_at']));
+                $taskDetail = '';
                 // Determine task type display
                 $taskTypeLabel = 'Unknown';
                 if ($task['request_type'] === 'repair_request') {
@@ -145,6 +164,9 @@ $availableStaff = $availableStaff ?? [];
                 } elseif ($task['request_type'] === 'replacement') {
                     $taskTypeLabel = 'ID Replacement';
                     $taskDetail = 'Lost ID: ' . ($task['or_number'] ?? 'N/A');
+                } elseif ($task['request_type'] === 'reset') {
+                    $taskTypeLabel = 'Password Reset';
+                    $taskDetail = 'Channel: ' . ($task['office'] ?? 'N/A');
                 }
             ?>
                 <tr data-date="<?= esc($taskAssignedDate) ?>">
@@ -168,12 +190,13 @@ $availableStaff = $availableStaff ?? [];
                     <td>
                         <?= date('M d, Y', strtotime($task['assigned_at'])) ?>
                         <?php if (!empty($task['assigned_by_username'])): ?>
-                            <span class="row-detail">By: <?= esc($task['assigned_by_username']) ?></span>
+                            <span class="row-detail">By: <?= esc($task['assigned_by_username']) ?><?= $task['assignment_stage'] === 'supervisor' ? ' (Triads - ICT In-charge)' : '' ?></span>
                         <?php endif; ?>
                     </td>
                     <td>
                         <div class="row-actions">
-                            <button type="button" 
+                            <?php if ($task['assignment_stage'] === 'staff' && $task['request_type'] !== 'reset'): ?>
+                            <button type="button"
                                     class="button small outline view-details-btn" 
                                     data-task-id="<?= $task['id'] ?>"
                                     data-modal-open="task-details-<?= $task['id'] ?>">
@@ -193,6 +216,14 @@ $availableStaff = $availableStaff ?? [];
                                     data-modal-open="routing-history-<?= $task['request_id'] ?>-<?= $task['request_type'] ?>">
                                 History
                             </button>
+                            <?php else: ?>
+                                <span class="muted small"><?= $task['assignment_stage'] === 'supervisor' ? 'Supervisor assignment' : 'Password reset assignment' ?></span>
+                                <button type="button"
+                                        class="button small outline"
+                                        data-modal-open="routing-history-<?= $task['request_id'] ?>-<?= $task['request_type'] ?>">
+                                    History
+                                </button>
+                            <?php endif; ?>
                         </div>
                     </td>
                 </tr>
@@ -203,8 +234,9 @@ $availableStaff = $availableStaff ?? [];
                         <?php if ($requestTypeFilter === 'completed'): ?>
                             No completed tasks found.
                         <?php elseif ($requestTypeFilter && $requestTypeFilter !== 'all'): ?>
-                            No <?= $requestTypeFilter === 'repair_request' ? 'ICT Service Requests' 
-                                : ($requestTypeFilter === 'id_request' ? 'ID Queue tasks' : 'Lost-ID Replacement tasks') ?> assigned to you.
+                            No <?= $requestTypeFilter === 'repair_request' ? 'ICT Service Requests'
+                                : ($requestTypeFilter === 'id_request' ? 'ID Queue tasks'
+                                    : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacement tasks' : 'Password Reset tasks')) ?> assigned to you.
                         <?php else: ?>
                             No tasks assigned to you yet.
                         <?php endif; ?>
@@ -215,6 +247,35 @@ $availableStaff = $availableStaff ?? [];
         </table>
     </div>
 </section>
+
+<?php else: ?>
+<nav class="account-tabs" aria-label="Visible request type views">
+    <a href="<?= site_url('staff/my-task?view=visible') ?>"
+       class="account-tab <?= $visibleRequestTypeFilter === 'all' ? 'is-active' : '' ?>"
+       <?= $visibleRequestTypeFilter === 'all' ? 'aria-current="page"' : '' ?>>
+        All Requests
+    </a>
+    <a href="<?= site_url('staff/my-task?view=visible&visible_type=repair_request') ?>"
+       class="account-tab <?= $visibleRequestTypeFilter === 'repair_request' ? 'is-active' : '' ?>"
+       <?= $visibleRequestTypeFilter === 'repair_request' ? 'aria-current="page"' : '' ?>>
+        ICT Service Requests
+    </a>
+    <a href="<?= site_url('staff/my-task?view=visible&visible_type=id_request') ?>"
+       class="account-tab <?= $visibleRequestTypeFilter === 'id_request' ? 'is-active' : '' ?>"
+       <?= $visibleRequestTypeFilter === 'id_request' ? 'aria-current="page"' : '' ?>>
+        ID Queue
+    </a>
+    <a href="<?= site_url('staff/my-task?view=visible&visible_type=replacement') ?>"
+       class="account-tab <?= $visibleRequestTypeFilter === 'replacement' ? 'is-active' : '' ?>"
+       <?= $visibleRequestTypeFilter === 'replacement' ? 'aria-current="page"' : '' ?>>
+        Lost-ID Replacements
+    </a>
+    <a href="<?= site_url('staff/my-task?view=visible&visible_type=reset') ?>"
+       class="account-tab <?= $visibleRequestTypeFilter === 'reset' ? 'is-active' : '' ?>"
+       <?= $visibleRequestTypeFilter === 'reset' ? 'aria-current="page"' : '' ?>>
+        Password Resets
+    </a>
+</nav>
 
 <!-- Staff-Visible Requests (Unassigned + Low Risk) -->
 <section class="table-workspace">
@@ -291,12 +352,13 @@ $availableStaff = $availableStaff ?? [];
                 </tr>
             <?php endforeach; ?>
             <?php if (empty($unassignedRequests)): ?>
-                <tr class="empty-row"><td colspan="8">No visible requests available.</td></tr>
+                <tr class="empty-row"><td colspan="8">No visible requests available in this category.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>
     </div>
 </section>
+<?php endif; ?>
 
 <style>
 /* Staff-Visible Requests - Take button emphasis */
@@ -318,6 +380,7 @@ $availableStaff = $availableStaff ?? [];
 
 <!-- Route Task Modals -->
 <?php foreach ($tasks as $task): ?>
+<?php if ($task['assignment_stage'] === 'staff' && $task['request_type'] !== 'reset'): ?>
 <dialog id="route-task-<?= $task['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Route Task — <?= esc($task['request_no']) ?></h2>
@@ -377,6 +440,7 @@ $availableStaff = $availableStaff ?? [];
         </form>
     </div>
 </dialog>
+<?php endif; ?>
 
 <!-- Routing History Modal -->
 <dialog id="routing-history-<?= $task['request_id'] ?>-<?= $task['request_type'] ?>" class="modal modal-large">
@@ -394,6 +458,7 @@ $availableStaff = $availableStaff ?? [];
     </div>
 </dialog>
 
+<?php if ($task['assignment_stage'] === 'staff' && $task['request_type'] !== 'reset'): ?>
 <!-- Task Details Modal -->
 <dialog id="task-details-<?= $task['id'] ?>" class="modal modal-large">
     <header class="modal-header">
@@ -409,6 +474,7 @@ $availableStaff = $availableStaff ?? [];
         </div>
     </div>
 </dialog>
+<?php endif; ?>
 <?php endforeach; ?>
 
 <style>
@@ -524,6 +590,11 @@ $availableStaff = $availableStaff ?? [];
         padding: 8px !important;
         font-size: 11px !important;
     }
+
+    #my-tasks-table th:last-child,
+    #my-tasks-table td:last-child {
+        display: none !important;
+    }
     
     .data-table th {
         background-color: #f3f4f6 !important;
@@ -573,6 +644,37 @@ $availableStaff = $availableStaff ?? [];
     gap: 4px;
     margin: 0 0 18px;
     border-bottom: 1px solid var(--line);
+}
+
+.task-page-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.task-page-toggle svg {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+    color: var(--forest);
+    opacity: .7;
+}
+
+.task-page-toggle:hover {
+    color: var(--forest);
+}
+
+.task-page-toggle:focus-visible {
+    color: var(--forest);
+    outline: 3px solid #b9e4d1;
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+
+.task-page-toggle:hover svg {
+    opacity: 1;
 }
 
 .account-tab {
@@ -972,11 +1074,6 @@ $availableStaff = $availableStaff ?? [];
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Get CSRF token from meta tag
-    const csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrfToken = csrfTokenMeta ? csrfTokenMeta.content : '';
-    const csrfHeaderName = 'X-CSRF-TOKEN'; // From Security config
-    
     // Completed Tasks Filter Functionality
     const completedFilter = document.getElementById('completed-filter');
     const weekPickerContainer = document.getElementById('week-picker-container');
@@ -1191,8 +1288,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const response = await fetch('<?= site_url('staff/my-task/route') ?>', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(requestData)
                 });
@@ -1260,8 +1356,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const response = await fetch('<?= site_url('staff/my-task/take') ?>', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
                         request_id: parseInt(requestId),

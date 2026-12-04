@@ -3,12 +3,15 @@
 <?php
 $links = $links ?? [];
 $campuses = $campuses ?? [];
+$canManageLinks = staff_can('admin');
+$canCreateLinks = can('links.create');
+$canViewQr = staff_can('admin', 'registrar');
 ?>
 <header class="page-heading">
     <div>
         <h1>ID registration links</h1>
-        <p class="muted">Manage campus registration windows.</p>
-    </div><button type="button" class="button" data-modal-open="create-link">Create registration link</button>
+        <p class="muted"><?= $canManageLinks ? 'Manage campus registration windows.' : ($canCreateLinks ? 'View and create campus registration windows.' : 'View campus registration windows.') ?></p>
+    </div><?php if ($canCreateLinks): ?><button type="button" class="button" data-modal-open="create-link">Create registration link</button><?php endif ?>
 </header>
 <?php $years = array_unique(array_column($links, 'school_year')); sort($years); ?>
 <?= view('components/filter_bar', [
@@ -21,7 +24,7 @@ $campuses = $campuses ?? [];
         ['label' => 'School year', 'column' => 1, 'options' => array_merge([['value' => '', 'label' => 'All school years']], array_map(static fn ($year) => ['value' => $year, 'label' => $year], $years))],
     ],
 ]) ?>
-<dialog id="create-link" class="modal modal-wide" data-open-on-error>
+<?php if ($canCreateLinks): ?><dialog id="create-link" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Create registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
     </header>
@@ -30,7 +33,7 @@ $campuses = $campuses ?? [];
             <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Create</button></div>
         </form>
     </div>
-</dialog>
+</dialog><?php endif ?>
 <section class="table-workspace">
     <?= view('components/table_toolbar', ['tableId' => 'registration-links-table', 'title' => 'Registration windows', 'count' => count($links), 'searchPlaceholder' => 'Search campus or school year']) ?>
     <div class="table-wrap">
@@ -41,7 +44,7 @@ $campuses = $campuses ?? [];
                     <th>School year</th>
                     <th>Window</th>
                     <th>Release date</th>
-                    <th>Actions</th>
+                    <?php if ($canManageLinks || $canViewQr): ?><th>Actions</th><?php endif ?>
                 </tr>
             </thead>
             <tbody><?php foreach ($links as $link): ?><tr>
@@ -49,18 +52,18 @@ $campuses = $campuses ?? [];
                         <td><?= esc($link['school_year']) ?></td>
                         <td><?= esc(format_manila_datetime($link['opens_at'])) ?><span class="row-detail">Closes <?= esc(format_manila_datetime($link['closes_at'])) ?></span></td>
                         <td><?= esc(format_manila_date($link['release_date'])) ?><span class="row-detail"><?= (! empty($link['is_active']) && time() <= strtotime((string) $link['closes_at'])) ? 'Active' : 'Inactive' ?></span></td>
-                        <td>
-                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="link-edit-<?= $link['id'] ?>">Edit</button><a class="button small outline" href="<?= site_url('staff/links/' . $link['id'] . '/qr') ?>" target="_blank" rel="noopener">QR</a>
-                                <form method="post" action="<?= site_url('staff/links/' . $link['id'] . '/delete') ?>" data-confirm="Archive this registration link? It will no longer be accessible."><?= csrf_field() ?><button class="button small danger">Delete</button></form>
+                        <?php if ($canManageLinks || $canViewQr): ?><td>
+                            <div class="row-actions"><?php if ($canManageLinks): ?><button type="button" class="button small outline" data-modal-open="link-edit-<?= $link['id'] ?>">Edit</button><?php endif ?><?php if ($canViewQr): ?><a class="button small outline" href="<?= site_url('staff/links/' . $link['id'] . '/qr') ?>" target="_blank" rel="noopener">QR</a><?php endif ?>
+                                <?php if ($canManageLinks): ?><form method="post" action="<?= site_url('staff/links/' . $link['id'] . '/delete') ?>" data-confirm="Archive this registration link? It will no longer be accessible."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?>
                             </div>
-                        </td>
+                        </td><?php endif ?>
                     </tr><?php endforeach ?><?php if ($links === []): ?><tr class="empty-row">
-                        <td colspan="5">No registration links found.</td>
+                        <td colspan="<?= $canManageLinks || $canViewQr ? 5 : 4 ?>">No registration links found.</td>
                     </tr><?php endif ?></tbody>
         </table>
     </div>
 </section>
-<?php foreach ($links as $link): ?><dialog id="link-edit-<?= $link['id'] ?>" class="modal modal-wide">
+<?php if ($canManageLinks): foreach ($links as $link): ?><dialog id="link-edit-<?= $link['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
         </header>
@@ -72,7 +75,7 @@ $campuses = $campuses ?? [];
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Save changes</button></div>
             </form>
         </div>
-    </dialog><?php endforeach ?>
+    </dialog><?php endforeach; endif ?>
 <script>
 document.querySelectorAll('input[name="school_year"]').forEach((input) => {
     input.addEventListener('input', () => {

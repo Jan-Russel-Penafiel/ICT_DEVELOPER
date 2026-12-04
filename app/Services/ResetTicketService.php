@@ -30,6 +30,20 @@ final class ResetTicketService
     {
         $current = $this->requests->find($id);
         if (! $current) throw PageNotFoundException::forPageNotFound();
+        $user = auth()->user();
+        if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+            $assignment = (new \App\Models\TaskAssignmentModel())
+                ->getCurrentAssignment($id, 'reset', 'supervisor');
+
+            if (
+                $assignment === null
+                || (int) $assignment['assigned_to_user_id'] !== $userId
+                || strtolower((string) ($assignment['risk_level'] ?? '')) !== 'high'
+            ) {
+                throw new RuntimeException('Only the chairperson assigned this High Risk request by Triads can update its status.');
+            }
+        }
+
         $flow = ['requested'=>['verified','rejected'],'verified'=>['reset','rejected'],'reset'=>['closed']];
         if (! in_array($status, $flow[$current['status']] ?? [], true)) throw new RuntimeException('That status change is not allowed.');
         

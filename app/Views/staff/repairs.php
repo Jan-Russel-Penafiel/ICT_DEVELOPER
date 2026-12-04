@@ -43,6 +43,7 @@ $offices = $offices ?? [];
                     <th>Client</th>
                     <th>Office</th>
                     <th>Status</th>
+                    <th>Risk Level</th>
                     <th>Priority</th>
                     <th>Assigned To</th>
                     <th>Actions</th>
@@ -56,6 +57,15 @@ $offices = $offices ?? [];
                 if (!empty($item['service_type_software'])) $serviceTypes[] = 'Software';
                 if (!empty($item['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
                 if (!empty($item['service_type_others'])) $serviceTypes[] = 'Others';
+                $riskLevel = $item['risk_level'] ?? null;
+                $hasStaffAssignee = !empty($item['assigned_to_username']);
+                $hasSupervisorAssignee = !empty($item['supervisor_username']);
+                $isChairperson = staff_can('mit_chairperson', 'mis_chairperson');
+                $isAssignedStaffMember = (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+                $isAssignedHighRiskSupervisor = $isChairperson
+                    && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
+                    && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
+                $canUpdateWorkflow = $isAssignedStaffMember || $isAssignedHighRiskSupervisor;
             ?>
                 <tr data-request-id="<?= esc($item['id']) ?>">
                     <td>
@@ -70,12 +80,18 @@ $offices = $offices ?? [];
                     </td>
                     <td><?= esc($item['office']) ?></td>
                     <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                    <td><span class="risk-chip risk-<?= esc($riskLevel ?? 'unset') ?>"><?= $riskLevel === null ? 'Not set' : ucfirst($riskLevel) . ' Risk' ?></span></td>
                     <td><?= !empty($item['is_priority']) ? '<span style="color: #dc2626; font-weight: 600;">YES</span>' : '<span class="muted">No</span>' ?></td>
                     <td>
-                        <?php if (!empty($item['assigned_to_username'])): ?>
+                        <?php if ($hasStaffAssignee): ?>
                             <strong>Assigned:</strong> <?= esc($item['assigned_to_username']) ?>
-                            <br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small>
-                        <?php else: ?>
+                            <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                        <?php endif; ?>
+                        <?php if ($hasSupervisorAssignee): ?>
+                            <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc($item['supervisor_username']) ?>
+                            <br><small class="muted"><?= esc($item['supervisor_role']) ?> · Assigned by Triads (ICT In-charge): <?= esc($item['supervisor_assigned_by_username'] ?? 'Unknown') ?><?php if (!empty($item['supervisor_assigned_at'])): ?> · <?= date('M d, Y', strtotime($item['supervisor_assigned_at'])) ?><?php endif; ?></small>
+                        <?php endif; ?>
+                        <?php if (!$hasStaffAssignee && !$hasSupervisorAssignee): ?>
                             <span class="muted">Unassigned</span>
                         <?php endif; ?>
                     </td>
@@ -83,7 +99,7 @@ $offices = $offices ?? [];
                         <div class="row-actions">
                             <button type="button" class="button small outline" data-modal-open="repair-view-<?= $item['id'] ?>">View</button>
                             
-                            <?php if ($item['status'] === 'submitted' && (! auth()->user()->inGroup('mit_chairperson', 'mis_chairperson') || (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id())): ?>
+                            <?php if ($item['status'] === 'submitted' && (! $isChairperson || $canUpdateWorkflow)): ?>
                                 <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/receive') ?>" style="display: inline;">
                                     <?= csrf_field() ?>
                                     <button class="button small">Receive</button>
@@ -105,15 +121,15 @@ $offices = $offices ?? [];
                                 ]) ?>
                             <?php endif; ?>
                             
-                            <?php if (!empty($item['assigned_to_username']) && in_array(strtolower($item['status']), ['received', 'diagnosed', 'assigned'], true)): ?>
+                            <?php if ($canUpdateWorkflow && in_array(strtolower($item['status']), ['received', 'diagnosed', 'assigned'], true)): ?>
                                 <button type="button" class="button small" data-modal-open="repair-diagnosis-<?= $item['id'] ?>">Diagnosis</button>
                             <?php endif; ?>
                             
-                            <?php if (in_array($item['status'], ['diagnosed', 'assessed'], true) && !empty($item['assigned_to_username'])): ?>
+                            <?php if ($canUpdateWorkflow && in_array($item['status'], ['diagnosed', 'assessed'], true)): ?>
                                 <button type="button" class="button small" data-modal-open="repair-assessment-<?= $item['id'] ?>">Assessment</button>
                             <?php endif; ?>
                             
-                            <?php if ($item['status'] === 'assessed' && !empty($item['assigned_to_username'])): ?>
+                            <?php if ($canUpdateWorkflow && $item['status'] === 'assessed'): ?>
                                 <button type="button" class="button small" data-modal-open="repair-conforme-<?= $item['id'] ?>">Conforme</button>
                             <?php endif; ?>
                             
@@ -132,7 +148,7 @@ $offices = $offices ?? [];
             <?php endforeach; ?>
             <?php if ($requests === []): ?>
                 <tr class="empty-row">
-                    <td colspan="6">No service requests found.</td>
+                    <td colspan="8">No service requests found.</td>
                 </tr>
             <?php endif; ?>
             </tbody>

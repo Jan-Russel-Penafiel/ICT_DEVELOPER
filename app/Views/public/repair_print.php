@@ -11,6 +11,7 @@ if (!empty($request['service_type_others'])) {
 }
 ?>
 <title>Service Request <?= esc($request['request_no'] ?? '') ?></title>
+<link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
 <style>
     body {
         font: 14px system-ui;
@@ -132,6 +133,12 @@ if (!empty($request['service_type_others'])) {
     }
 
     @media print {
+        body {
+            max-width: none;
+            margin: 0;
+            font: 10pt Arial, sans-serif;
+        }
+
         button {
             display: none;
         }
@@ -141,8 +148,16 @@ if (!empty($request['service_type_others'])) {
         text-align: center;
         margin-top: 30px;
     }
+
+    @media print {
+        .form-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+    }
 </style>
 
+<?= view('components/print_letterhead') ?>
 <header>
     <h1>Office of the ICT Division — Service Request Form</h1>
     <p class="ref-number"><strong>Reference No: <?= esc($request['request_no']) ?></strong></p>

@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= esc($title ?? 'SKSU-IOMS Service Portal') ?></title>
+    <link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <link rel="stylesheet" href="<?= base_url('assets/lib/select2/css/select2.min.css') ?>">
     <style>
@@ -288,8 +289,104 @@
             z-index: 1050;
         }
     </style>
+    <style>
+        @media print {
+            html,
+            body {
+                background: #fff !important;
+                color: #111 !important;
+                font-family: Arial, sans-serif !important;
+                font-size: 10pt !important;
+                overflow: visible !important;
+            }
+
+            body {
+                margin: 0 !important;
+            }
+
+            .site-header,
+            .mobile-nav-backdrop,
+            .notification-bell,
+            .account-menu,
+            .nav-toggle,
+            .mobile-nav-close,
+            .filter-bar,
+            .table-toolbar,
+            .row-actions,
+            .button,
+            .modal,
+            .notice,
+            footer {
+                display: none !important;
+            }
+
+            .wrap,
+            .landing-main {
+                width: 100% !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .table-workspace {
+                overflow: visible !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+
+            .table-wrap {
+                overflow: visible !important;
+            }
+
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                font-family: Arial, sans-serif !important;
+                font-size: 9pt !important;
+            }
+
+            th,
+            td {
+                border: 1px solid #777 !important;
+                padding: 6px 7px !important;
+                color: #111 !important;
+            }
+
+            th {
+                background: #edf2ee !important;
+                font-weight: 700 !important;
+                letter-spacing: normal !important;
+                text-transform: none !important;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            .page-heading {
+                margin: 0 0 14px !important;
+                justify-content: center !important;
+                text-align: center !important;
+            }
+
+            .page-heading h1 {
+                color: #111 !important;
+                font-size: 15pt !important;
+            }
+
+            .page-heading .muted,
+            .page-heading .row-actions {
+                display: none !important;
+            }
+        }
+    </style>
 </head>
 <?php
+$suppressFeedbackAlerts = service('uri')->getPath() === 'login';
 $serverAlerts = [];
 if ($success = session('success')) {
     $serverAlerts[] = ['icon' => 'success', 'title' => 'Success', 'text' => (string) $success];
@@ -334,6 +431,13 @@ if ($validationErrors) {
             <?php if (auth()->loggedIn()): ?>
                 <?php if (auth()->user()->inGroup('triads')): ?>
                     <a href="<?= site_url('staff/triads/requests') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Request Supervision</span></a>
+                <?php elseif (auth()->user()->inGroup('superstaff')): ?>
+                    <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
+                    <?php if (can('links.view')): ?>
+                        <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
+                    <?php endif ?>
+                    <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
+                    <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>Activity Logs</span></a>
                 <?php elseif (auth()->user()->inGroup('ict_director')): ?>
                     <!-- ICT Director Navigation - Only Overview, Accomplished Reports, Tasks Monitoring, and Staff Accounts -->
                     <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
@@ -371,7 +475,7 @@ if ($validationErrors) {
                     <?php endif ?>
                 <?php endif ?>
                 
-                <?php if (!auth()->user()->inGroup('triads') && auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff') && !staff_can('admin')): ?>
+                <?php if (!auth()->user()->inGroup('triads', 'superstaff') && auth()->user()->inGroup('mit_chairperson', 'mis_chairperson') && !staff_can('admin')): ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
                 <?php endif ?>
                 
@@ -379,7 +483,7 @@ if ($validationErrors) {
                     <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff users</span></a>
                 <?php endif ?>
                 
-                <?php if (auth()->user()->inGroup('superadmin', 'admin', 'ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                <?php if (auth()->user()->inGroup('superadmin', 'admin', 'ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
                     <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>All Activity Logs</span></a>
                 <?php endif ?>
             <?php else: ?>
@@ -410,18 +514,19 @@ if ($validationErrors) {
     <button class="mobile-nav-backdrop" type="button" aria-label="Close navigation menu"></button>
 </header>
 <main class="<?= ! empty($isLandingPage) ? 'landing-main' : 'wrap' ?>">
+    <?= view('components/print_letterhead') ?>
     <?= $this->renderSection('content') ?>
 </main>
-<meta name="csrf-token" content="<?= csrf_token() ?>">
+<meta name="csrf-hash" content="<?= csrf_hash() ?>">
 <meta name="csrf-header" content="<?= csrf_header() ?>">
 
 <script src="<?= base_url('assets/js/ui-components.js') ?>"></script>
 <script>
 // Automatically include CSRF token in fetch requests
-const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+const csrfHash = document.querySelector('meta[name="csrf-hash"]')?.content;
 const csrfHeader = document.querySelector('meta[name="csrf-header"]')?.content;
 
-if (csrfToken && csrfHeader) {
+if (csrfHash && csrfHeader) {
     const originalFetch = window.fetch;
     window.fetch = function(url, options = {}) {
         // Only add CSRF token for same-origin POST/PUT/DELETE/PATCH requests
@@ -433,7 +538,7 @@ if (csrfToken && csrfHeader) {
                     options.headers = options.headers || {};
                     const headers = options.headers instanceof Headers ? options.headers : new Headers(options.headers);
                     if (!headers.has(csrfHeader)) {
-                        headers.set(csrfHeader, csrfToken);
+                        headers.set(csrfHeader, csrfHash);
                     }
                     options.headers = headers;
                 }
@@ -446,7 +551,8 @@ if (csrfToken && csrfHeader) {
 }
 
 const serverAlerts = <?= json_encode($serverAlerts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-const feedbackAlerts = [
+const suppressFeedbackAlerts = <?= json_encode($suppressFeedbackAlerts) ?>;
+const feedbackAlerts = suppressFeedbackAlerts ? [] : [
     ...serverAlerts,
     ...[...document.querySelectorAll('[data-swal-alert]')].map((alert) => ({
         icon: alert.dataset.swalIcon || 'info',

@@ -51,13 +51,21 @@ final class RepairRequestModel extends BaseIctModel
                             ta.assigned_at,
                             supervisor_assignment.assigned_to_user_id as supervisor_user_id,
                             supervisor_user.username as supervisor_username,
+                            supervisor_assignment.assigned_at as supervisor_assigned_at,
+                            supervisor_assigner.username as supervisor_assigned_by_username,
+                            CASE
+                                WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mit_chairperson") THEN "MIT Chairperson"
+                                WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mis_chairperson") THEN "MIS Chairperson"
+                                ELSE "Supervisor"
+                            END as supervisor_role,
                             supervisor_assignment.risk_level as supervisor_risk_level')
             ->join('users as received_staff', 'received_staff.id = repair_requests.received_by_staff_id', 'left')
             ->join('users as assessed_staff', 'assessed_staff.id = repair_requests.assessed_by_staff_id', 'left')
             ->join('task_assignments ta', 'ta.request_id = repair_requests.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL', 'left')
             ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
             ->join('task_assignments supervisor_assignment', 'supervisor_assignment.request_id = repair_requests.id AND supervisor_assignment.request_type = "repair_request" AND supervisor_assignment.assignment_stage = "supervisor" AND supervisor_assignment.deleted_at IS NULL', 'left')
-            ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left');
+            ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left')
+            ->join('users as supervisor_assigner', 'supervisor_assigner.id = supervisor_assignment.assigned_by_user_id', 'left');
         
         // Filter by assigned user if provided
         if ($filterByAssignedUserId !== null) {

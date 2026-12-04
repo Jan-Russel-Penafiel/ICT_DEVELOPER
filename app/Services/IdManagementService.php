@@ -104,6 +104,21 @@ final class IdManagementService
     public function changeStatus(int $id, string $toStatus, string $receivedBy, ?int $campusId, bool $registrarOnly, ?int $userId): void
     {
         $request = $this->findRequest($id, $campusId, null, $registrarOnly);
+        $user = auth()->user();
+        if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+            $requestType = $request['type'] === 'replacement' ? 'replacement' : 'id_request';
+            $supervisorAssignment = (new \App\Models\TaskAssignmentModel())
+                ->getCurrentAssignment($id, $requestType, 'supervisor');
+
+            if (
+                $supervisorAssignment === null
+                || (int) $supervisorAssignment['assigned_to_user_id'] !== $userId
+                || strtolower((string) ($supervisorAssignment['risk_level'] ?? '')) !== 'high'
+            ) {
+                throw new RuntimeException('Only the chairperson assigned this High Risk request by Triads can update its status.');
+            }
+        }
+
         $flow = [
             'submitted' => ['verified', 'needs_correction', 'rejected'],
             'needs_correction' => ['verified', 'rejected'],

@@ -14,6 +14,7 @@ class Session extends BaseConfig
      * --------------------------------------------------------------------------
      *
      * The session storage driver to use:
+     * - `file` (shorthand for `CodeIgniter\Session\Handlers\FileHandler`)
      * - `CodeIgniter\Session\Handlers\ArrayHandler` (for testing)
      * - `CodeIgniter\Session\Handlers\FileHandler`
      * - `CodeIgniter\Session\Handlers\DatabaseHandler`
@@ -23,6 +24,15 @@ class Session extends BaseConfig
      * @var class-string<BaseHandler>
      */
     public string $driver = FileHandler::class;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if ($this->driver === 'file') {
+            $this->driver = FileHandler::class;
+        }
+    }
 
     /**
      * --------------------------------------------------------------------------

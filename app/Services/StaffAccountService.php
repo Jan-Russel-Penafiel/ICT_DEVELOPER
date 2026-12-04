@@ -117,19 +117,47 @@ final class StaffAccountService
         }
     }
 
-    public function archive(int $id): void
+    public function deletePermanently(int $id): void
     {
         $user = $this->findUser($id);
         $db = db_connect();
         $db->transBegin();
         try {
-            $this->profiles->replaceCampusAssignment($id, null);
-            $this->userModel()->delete($user->id);
-            $db->transCommit();
+            $db->table('task_assignments')
+                ->groupStart()
+                    ->where('assigned_to_user_id', $id)
+                    ->orWhere('assigned_by_user_id', $id)
+                ->groupEnd()
+                ->delete();
+            $db->table('assignment_history')
+                ->groupStart()
+                    ->where('from_user_id', $id)
+                    ->orWhere('to_user_id', $id)
+                ->groupEnd()
+                ->delete();
+            $db->table('notifications')->where('user_id', $id)->delete();
+            $db->table('status_logs')->where('user_id', $id)->delete();
+
+            $db->table('staff_profiles')->where('supervisor_user_id', $id)->update(['supervisor_user_id' => null]);
+            $db->table('staff_profiles')->where('user_id', $id)->delete();
+
+            $db->table('repair_requests')->where('received_by_staff_id', $id)->update(['received_by_staff_id' => null]);
+            $db->table('repair_requests')->where('assessed_by_staff_id', $id)->update(['assessed_by_staff_id' => null]);
+            $db->table('reset_requests')->where('verified_by', $id)->update(['verified_by' => null]);
+            $db->table('registration_links')->where('created_by', $id)->update(['created_by' => null]);
+            $db->table('account_batches')->where('created_by', $id)->update(['created_by' => null]);
+
+            if ($this->userModel()->delete($user->id, true) === false || $db->transStatus() === false) {
+                throw new RuntimeException('The staff account deletion transaction failed.');
+            }
+
+            if ($db->transCommit() === false) {
+                throw new RuntimeException('The staff account deletion could not be committed.');
+            }
         } catch (Throwable $exception) {
             $db->transRollback();
-            log_message('error', 'Staff account archive failed: {message}', ['message' => $exception->getMessage()]);
-            throw new RuntimeException('The staff account could not be archived.');
+            log_message('error', 'Staff account deletion failed: {message}', ['message' => $exception->getMessage()]);
+            throw new RuntimeException('The staff account and its related data could not be permanently deleted.');
         }
     }
 

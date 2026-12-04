@@ -29,25 +29,40 @@ $requests = $requests ?? [];
                     <th>Requester</th>
                     <th>Channel</th>
                     <th>Status</th>
+                    <th>Risk Level</th>
                     <th>Assigned To</th>
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody><?php foreach ($requests as $item): ?><tr data-request-id="<?= esc($item['id']) ?>">
+            <tbody><?php foreach ($requests as $item):
+                $hasStaffAssignee = !empty($item['assigned_to_username']);
+                $hasSupervisorAssignee = !empty($item['supervisor_username']);
+                $isAssignedHighRiskSupervisor = staff_can('mit_chairperson', 'mis_chairperson')
+                    && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
+                    && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
+                $canChangeStatus = staff_can('admin', 'ict') || $isAssignedHighRiskSupervisor;
+            ?><tr data-request-id="<?= esc($item['id']) ?>">
                         <td><?= esc($item['ref_no']) ?></td>
                         <td><?= esc($item['requester_name']) ?><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['channel']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <?php $riskLevel = $item['risk_level'] ?? null; ?>
+                        <td><span class="risk-chip risk-<?= esc($riskLevel ?? 'unset') ?>"><?= $riskLevel === null ? 'Not set' : ucfirst($riskLevel) . ' Risk' ?></span></td>
                         <td>
-                            <?php if (!empty($item['assigned_to_username'])): ?>
-                                <strong><?= esc($item['assigned_to_username']) ?></strong>
-                                <br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small>
-                            <?php else: ?>
+                            <?php if ($hasStaffAssignee): ?>
+                                <strong>Assigned: <?= esc($item['assigned_to_username']) ?></strong>
+                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                            <?php endif; ?>
+                            <?php if ($hasSupervisorAssignee): ?>
+                                <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?> <?= esc($item['supervisor_username']) ?></strong>
+                                <br><small class="muted"><?= esc($item['supervisor_role']) ?> · Assigned by Triads (ICT In-charge): <?= esc($item['supervisor_assigned_by_username'] ?? 'Unknown') ?><?php if (!empty($item['supervisor_assigned_at'])): ?> · <?= date('M d, Y', strtotime($item['supervisor_assigned_at'])) ?><?php endif; ?></small>
+                            <?php endif; ?>
+                            <?php if (!$hasStaffAssignee && !$hasSupervisorAssignee): ?>
                                 <span class="muted">Unassigned</span>
                             <?php endif; ?>
                         </td>
                         <td>
-                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button>
+                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button><?php endif ?>
                                 
                                 <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
                                     <?php 
@@ -68,12 +83,19 @@ $requests = $requests ?? [];
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="6">No password reset requests found.</td>
+                        <td colspan="7">No password reset requests found.</td>
                     </tr><?php endif ?></tbody>
         </table>
     </div>
 </section>
-<?php foreach ($requests as $item): ?><dialog id="reset-edit-<?= $item['id'] ?>" class="modal modal-wide">
+<?php foreach ($requests as $item): ?>
+    <?php
+    $isAssignedHighRiskSupervisor = staff_can('mit_chairperson', 'mis_chairperson')
+        && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
+        && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
+    $canChangeStatus = staff_can('admin', 'ict') || $isAssignedHighRiskSupervisor;
+    ?>
+    <dialog id="reset-edit-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close>×</button>
         </header>
@@ -83,6 +105,7 @@ $requests = $requests ?? [];
             </form>
         </div>
     </dialog>
+    <?php if ($canChangeStatus): ?>
     <dialog id="reset-status-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Update reset status</h2><button type="button" class="modal-close" data-modal-close>×</button>
@@ -97,5 +120,7 @@ $requests = $requests ?? [];
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update status</button></div>
             </form>
         </div>
-    </dialog><?php endforeach ?>
+    </dialog>
+    <?php endif; ?>
+<?php endforeach ?>
 <?= $this->endSection() ?>

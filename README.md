@@ -11,6 +11,12 @@ CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-acco
    `php spark shield:user create -n admin -e admin@your-school.edu -g admin`
 5. Sign in as an administrator and use **Staff workspace -> Staff accounts** to create additional users in the `admin`, `ict`, `registrar`, or `cashier` group. Registrar and Cashier accounts require a campus assignment.
 
+## Google sign-in
+
+Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`, then add that exact URI under the OAuth client's authorized redirect URIs in Google Cloud Console. For the default local configuration, use `http://localhost/ict/public/index.php/auth/google/callback`. In production, set it to the deployed HTTPS URL for `site_url('auth/google/callback')`, including any configured subdirectory or index path. Run `php spark migrate --all` to add the unique, nullable `users.google_id` column.
+
+Google sign-in accepts only verified `@sksu.edu.ph` accounts that match an existing, active staff account; it does not create user accounts or grant roles. On first sign-in, the Google account is linked to the existing staff account by email.
+
 On shared hosting, upload the tracked `writable/cache/index.html` so the cache directory is present, and ensure PHP can write to both `writable/cache` and `writable/session` in the hosting file manager. Session-backed CSRF requires the session directory to be writable. Set `app.baseURL` to the canonical HTTPS URL where `public/` is served (include `/public/` if it remains in the URL). Keep `app.indexPage` as `index.php` when the host requires it; application route links use `site_url()` to honor this setting. Do not make writable directories world-writable (`777`).
 
 Select2 and SweetAlert are progressive enhancements: native selects and browser alert/confirmation dialogs remain available if their external CDN scripts cannot load.

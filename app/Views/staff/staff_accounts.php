@@ -61,7 +61,7 @@ $supervisors = $supervisors ?? [];
                         <td><?= esc($user['supervisor_name'] ?: 'None') ?></td>
                         <td><span class="chip"><?= $user['active'] ? 'Active' : 'Inactive' ?></span></td>
                         <td>
-                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="user-edit-<?= $user['id'] ?>">Edit</button><?php if ((int)$user['id'] !== (int)auth()->id()): ?><form method="post" action="<?= site_url('staff/users/' . $user['id'] . '/delete') ?>" data-confirm="Archive this staff account? The user will no longer be able to sign in."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="user-edit-<?= $user['id'] ?>">Edit</button><?php if ((int)$user['id'] !== (int)auth()->id()): ?><form method="post" action="<?= site_url('staff/users/' . $user['id'] . '/delete') ?>" data-confirm="Permanently delete this staff account, its assignments, notifications, and related user data? Existing service requests will be kept. This cannot be undone."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($users === []): ?><tr class="empty-row">
                         <td colspan="7">No staff accounts found.</td>
