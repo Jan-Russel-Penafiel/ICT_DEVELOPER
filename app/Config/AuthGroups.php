@@ -15,10 +15,14 @@ class AuthGroups extends ShieldAuthGroups
         'admin' => ['title' => 'Administrator', 'description' => 'System configuration and all queues.'],
         'ict' => ['title' => 'ICT Staff', 'description' => 'ID production, accounts, resets and repairs.'],
         'ict_director' => ['title' => 'ICT Director', 'description' => 'Oversees all departments and task assignments.'],
-        'triads' => ['title' => 'Triads (ICT In-charge)', 'description' => 'Supervises incoming ICT requests and assigns them to MIT or MIS chairpersons.'],
-        'superstaff' => ['title' => 'Super Staff', 'description' => 'Combined MIT and MIS chairperson permissions for departmental oversight.'],
-        'mit_chairperson' => ['title' => 'MIT Chairperson', 'description' => 'Manages MIT department staff and assignments.'],
-        'mis_chairperson' => ['title' => 'MIS Chairperson', 'description' => 'Manages MIS department staff and assignments.'],
+        'chief_mis' => ['title' => 'Chief - Management Information System', 'description' => 'Manages the Management Information System department.'],
+        'chief_ict' => ['title' => 'Chief - Information Communication Technology', 'description' => 'Manages the Information Communication Technology department.'],
+        'it_officer' => ['title' => 'IT Officer', 'description' => 'Coordinates ICT requests and staff assignments.'],
+        'information_system_analyst' => ['title' => 'Information System Analyst', 'description' => 'Handles assigned departmental tasks.'],
+        'technical_staff_ict' => ['title' => 'Technical Staff - Information Communication Technology', 'description' => 'Handles assigned ICT technical tasks.'],
+        'id_staff' => ['title' => 'ID Staff', 'description' => 'Handles campus ID requests and release work.'],
+        'triads' => ['title' => 'Triads (ICT In-charge)', 'description' => 'Supervises incoming ICT requests and assigns them to the department chiefs.'],
+        'superstaff' => ['title' => 'Super Staff', 'description' => 'Combined Chief - Information Communication Technology and Chief - Management Information System permissions.'],
         'staff' => ['title' => 'Staff Member', 'description' => 'Department staff who can receive and route tasks.'],
         'registrar' => ['title' => 'Registrar', 'description' => 'Campus ID release work.'],
         'cashier' => ['title' => 'Cashier', 'description' => 'Campus replacement payments.'],
@@ -111,7 +115,7 @@ class AuthGroups extends ShieldAuthGroups
             'notifications.view',
         ],
         'superstaff' => [
-            // Combined MIT and MIS chairperson permissions
+            // Combined Chief - ICT and Chief - MIS permissions
             'links.view', 'links.create',
             'repairs.manage', 'repairs.view', 'repairs.update', 'repairs.delete',
             'tasks.assign', 'tasks.view', 'tasks.manage', 'tasks.route',
@@ -119,19 +123,43 @@ class AuthGroups extends ShieldAuthGroups
             'audit.view', 'reports.view', 'reports.export',
             'notifications.view', 'notifications.manage',
         ],
-        'mit_chairperson' => [
+        'chief_mis' => [
             'repairs.manage', 'repairs.view', 'repairs.update',
             'tasks.assign', 'tasks.view', 'tasks.manage',
             'staff.manage', 'staff.view', 'staff.create', 'staff.update',
             'audit.view', 'reports.view', 'reports.export',
             'notifications.view',
         ],
-        'mis_chairperson' => [
+        'chief_ict' => [
             'repairs.manage', 'repairs.view', 'repairs.update',
             'tasks.assign', 'tasks.view', 'tasks.manage',
             'staff.manage', 'staff.view', 'staff.create', 'staff.update',
             'audit.view', 'reports.view', 'reports.export',
             'notifications.view',
+        ],
+        'it_officer' => [
+            'ids.manage', 'ids.view', 'ids.update',
+            'accounts.manage', 'accounts.view', 'accounts.update',
+            'resets.manage', 'resets.view', 'resets.update',
+            'repairs.manage', 'repairs.view', 'repairs.update',
+            'tasks.assign', 'tasks.view', 'tasks.manage', 'tasks.route',
+            'staff.view',
+            'audit.view', 'reports.view', 'reports.export',
+            'notifications.view',
+        ],
+        'information_system_analyst' => [
+            'repairs.view', 'repairs.update',
+            'tasks.view', 'tasks.route',
+            'notifications.view',
+        ],
+        'technical_staff_ict' => [
+            'repairs.view', 'repairs.update',
+            'tasks.view', 'tasks.route',
+            'notifications.view',
+        ],
+        'id_staff' => [
+            'ids.manage', 'ids.view', 'ids.update',
+            'links.view',
         ],
         'staff' => [
             'repairs.view', 'repairs.update',

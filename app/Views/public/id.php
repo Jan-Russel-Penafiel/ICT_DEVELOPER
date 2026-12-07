@@ -16,6 +16,7 @@ $activeRequest = $activeRequest ?? '';
 $requestChoices = [
     'id' => 'Campus ID registration',
     'repair' => 'ICT Service Request',
+    'institutional-email' => 'Institutional email repair',
     'reset' => 'Password reset request',
     'replacement' => 'Lost-ID replacement request',
     'track' => 'Request tracking',
@@ -121,6 +122,42 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
                     </label>
                 </div>
                 
+                <div class="full form-actions">
+                    <button class="button" type="submit">Submit request</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="send-request-panel" data-request-panel="institutional-email" <?= $selectedRequest === 'institutional-email' ? '' : 'hidden' ?>>
+            <h2>Institutional email repair</h2>
+            <p class="muted">Report an error or problem with an existing institutional email account.</p>
+            <form method="post" action="<?= site_url('institutional-email-request') ?>" class="grid inline-request-form">
+                <?= csrf_field() ?>
+                <input type="hidden" name="form_type" value="institutional-email">
+                <label>Office / Unit
+                    <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
+                </label>
+                <label>Client Name
+                    <input name="client_name" value="<?= esc(old('client_name')) ?>" autocomplete="name" required>
+                </label>
+                <label>Contact Number
+                    <input name="contact_number" value="<?= esc(old('contact_number')) ?>" autocomplete="tel" required>
+                </label>
+                <label class="full">Institutional email address
+                    <input name="institutional_email" type="text" inputmode="email" autocapitalize="none" maxlength="190" value="<?= esc(old('institutional_email')) ?>" required>
+                </label>
+                <label class="full">Describe the error or problem
+                    <textarea name="service_description" rows="5" maxlength="2000" required><?= esc(old('service_description')) ?></textarea>
+                </label>
+                <div class="full" style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 14px;">
+                        <input type="checkbox" name="is_priority" value="1" <?= old('is_priority') ? 'checked' : '' ?> style="width: auto; margin: 0;">
+                        Mark as PRIORITY
+                    </label>
+                    <label style="margin: 0;">Preferred Schedule <span class="field-optional">Optional</span>
+                        <input name="schedule" value="<?= esc(old('schedule')) ?>" placeholder="e.g., Monday morning">
+                    </label>
+                </div>
                 <div class="full form-actions">
                     <button class="button" type="submit">Submit request</button>
                 </div>

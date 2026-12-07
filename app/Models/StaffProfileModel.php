@@ -64,7 +64,8 @@ final class StaffProfileModel extends BaseIctModel
      */
     public function getStaffByDepartment(string $department): array
     {
-        $result = $this->select('staff_profiles.*, users.username, users.id as user_id, auth_groups_users.group as role')
+        $result = $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id, auth_groups_users.group as role")
+            ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
             ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
             ->where('staff_profiles.department', $department)
@@ -84,10 +85,12 @@ final class StaffProfileModel extends BaseIctModel
      */
     public function getStaffBySupervisor(int $supervisorUserId): array
     {
-        return $this->select('staff_profiles.*, users.username, users.id as user_id, auth_groups_users.group as role')
+        return $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
+            ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
             ->where('staff_profiles.supervisor_user_id', $supervisorUserId)
+            ->where('users.active', 1)
+            ->where('users.deleted_at', null)
             ->findAll();
     }
 

@@ -5,11 +5,12 @@ $idRequests = $idRequests ?? [];
 $replacements = $replacements ?? [];
 $resetRequests = $resetRequests ?? [];
 $serviceRequests = $serviceRequests ?? [];
+$institutionalEmailRequests = $institutionalEmailRequests ?? [];
 ?>
 <header class="page-heading">
     <div>
         <h1>Request supervision</h1>
-        <p class="muted">Review incoming requests and assign each one to an MIT or MIS Chairperson.</p>
+        <p class="muted">Review incoming requests and assign each one to the Chief - Information Communication Technology or Chief - Management Information System.</p>
     </div>
 </header>
 
@@ -18,6 +19,7 @@ $serviceRequests = $serviceRequests ?? [];
     <button class="triads-tab" id="triads-tab-replacements" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-replacements" data-triads-tab="triads-panel-replacements">Lost-ID replacements <span><?= count($replacements) ?></span></button>
     <button class="triads-tab" id="triads-tab-resets" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-resets" data-triads-tab="triads-panel-resets">Password reset tickets <span><?= count($resetRequests) ?></span></button>
     <button class="triads-tab" id="triads-tab-services" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-services" data-triads-tab="triads-panel-services">ICT Service Requests <span><?= count($serviceRequests) ?></span></button>
+    <button class="triads-tab" id="triads-tab-email" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-email" data-triads-tab="triads-panel-email">Institutional Email Repairs <span><?= count($institutionalEmailRequests) ?></span></button>
 </nav>
 
 <section id="triads-panel-ids" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-ids">
@@ -39,8 +41,8 @@ $serviceRequests = $serviceRequests ?? [];
                             </span>
                         </td>
                         <td>
-                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
-                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['released', 'rejected', 'cancelled'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'id_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
@@ -73,8 +75,8 @@ $serviceRequests = $serviceRequests ?? [];
                             </span>
                         </td>
                         <td>
-                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
-                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'cancelled', 'closed', 'rejected'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'replacement', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
@@ -107,8 +109,8 @@ $serviceRequests = $serviceRequests ?? [];
                             </span>
                         </td>
                         <td>
-                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
-                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['closed', 'rejected'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['ref_no'], 'requestType' => 'reset', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
@@ -131,7 +133,10 @@ $serviceRequests = $serviceRequests ?? [];
                 <tbody>
                 <?php foreach ($serviceRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
-                        <td><?= esc($item['request_no']) ?></td>
+                        <td>
+                            <?= esc($item['request_no']) ?>
+                            <span class="row-detail">ICT service request</span>
+                        </td>
                         <td><?= esc($item['client_name']) ?></td>
                         <td><?= esc($item['office']) ?></td>
                         <td><span class="chip"><?= esc($item['status']) ?></span></td>
@@ -141,8 +146,8 @@ $serviceRequests = $serviceRequests ?? [];
                             </span>
                         </td>
                         <td>
-                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc($item['supervisor_username']) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
-                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc($item['assigned_to_username']) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'rejected', 'cancelled'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'repair', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
@@ -150,6 +155,41 @@ $serviceRequests = $serviceRequests ?? [];
                     </tr>
                 <?php endforeach ?>
                 <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="7">No ICT service requests found.</td></tr><?php endif ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<section id="triads-panel-email" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-email" hidden>
+    <section class="table-workspace">
+        <?= view('components/table_toolbar', ['tableId' => 'triads-email-table', 'title' => 'Institutional Email Repairs', 'count' => count($institutionalEmailRequests), 'searchPlaceholder' => 'Search email repair requests']) ?>
+        <div class="table-wrap">
+            <table id="triads-email-table" class="data-table">
+                <thead><tr><th>Reference</th><th>Requester</th><th>Institutional email</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <tbody>
+                <?php foreach ($institutionalEmailRequests as $item): ?>
+                    <tr data-request-id="<?= esc($item['id']) ?>">
+                        <td><?= esc($item['request_no']) ?></td>
+                        <td><span class="row-main"><?= esc($item['client_name']) ?></span><span class="row-detail"><?= esc($item['contact_number']) ?></span></td>
+                        <td><?= esc($item['institutional_email'] ?? '-') ?></td>
+                        <td><?= esc($item['office']) ?></td>
+                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <td>
+                            <span class="risk-chip risk-<?= esc($item['risk_level'] ?? 'unset') ?>">
+                                <?= $item['risk_level'] === 'high' ? 'High Risk' : ($item['risk_level'] === 'low' ? 'Low Risk' : 'Not set') ?>
+                            </span>
+                        </td>
+                        <td>
+                            <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
+                            <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
+                        </td>
+                        <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'rejected', 'cancelled'], true)): ?>
+                            <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'institutional_email_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
+                        <?php endif ?></td>
+                    </tr>
+                <?php endforeach ?>
+                <?php if ($institutionalEmailRequests === []): ?><tr class="empty-row"><td colspan="8">No institutional email repair requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>

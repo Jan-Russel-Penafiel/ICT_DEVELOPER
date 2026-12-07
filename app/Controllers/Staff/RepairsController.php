@@ -144,7 +144,7 @@ final class RepairsController extends BaseController
         }
         
         try {
-            $this->repairs->rejectRequest($id, $reason);
+            $this->repairs->rejectRequest($id, $reason, (int) auth()->id());
         } catch (RuntimeException $exception) {
             return redirect()->back()->with('error', $exception->getMessage());
         }

@@ -10,7 +10,7 @@ use CodeIgniter\Database\Migration;
  * Add SuperStaff Role Support
  * 
  * Adds the superstaff group to the auth_groups table if using database-stored groups.
- * This role combines MIT and MIS chairperson permissions for enhanced departmental oversight.
+ * This role combines the Chief - Information Communication Technology and Chief - Management Information System permissions.
  * 
  * Note: If using config-based groups (default), this migration is informational only.
  */
@@ -33,7 +33,7 @@ class AddSuperstaffRole extends Migration
             $builder->insert([
                 'group'       => 'superstaff',
                 'title'       => 'Super Staff',
-                'description' => 'Combined MIT and MIS chairperson permissions for departmental oversight.',
+                'description' => 'Combined Chief - Information Communication Technology and Chief - Management Information System permissions.',
             ]);
             
             log_message('info', 'SuperStaff group added to auth_groups table');

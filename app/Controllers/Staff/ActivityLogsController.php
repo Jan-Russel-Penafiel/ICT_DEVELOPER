@@ -6,7 +6,6 @@ namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
 use App\Services\ActivityLogService;
-use App\Models\UserModel;
 
 final class ActivityLogsController extends BaseController
 {
@@ -41,29 +40,13 @@ final class ActivityLogsController extends BaseController
 
         // Determine access level
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'mit_chairperson', 'mis_chairperson', 'superstaff');
+        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff');
 
         // Get logs based on user role
         if ($isAdminLevel) {
-            // Admins, Directors, and Chairpersons see all logs from target groups
-            $targetGroups = [
-                'superadmin',
-                'admin',
-                'ict_director',
-                'mit_chairperson',
-                'mis_chairperson',
-                'superstaff',
-                'ict',
-                'registrar',
-                'cashier'
-            ];
-            
-            if (empty($filters)) {
-                $data = $this->activityLogService->getByUserGroups($targetGroups, $page, $perPage);
-            } else {
-                // Apply filters but still limit to target groups
-                $data = $this->activityLogService->getFiltered($filters, $page, $perPage);
-            }
+            // Admin-level users can view logs from every account, including accounts
+            // that do not currently belong to a configured group.
+            $data = $this->activityLogService->getFiltered($filters, $page, $perPage);
         } else {
             // Regular staff see only their own logs
             $filters['user_id'] = (string) auth()->id();
@@ -112,6 +95,12 @@ final class ActivityLogsController extends BaseController
 
         // Remove empty filters
         $filters = array_filter($filters, fn($value) => $value !== '');
+
+        $user = auth()->user();
+        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff');
+        if (!$isAdminLevel) {
+            $filters['user_id'] = (string) $user->id;
+        }
 
         $csv = $this->activityLogService->exportCsv($filters);
         

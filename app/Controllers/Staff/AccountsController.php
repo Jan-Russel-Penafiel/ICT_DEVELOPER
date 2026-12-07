@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Models\InstitutionalEmailRequestModel;
 use App\Services\AccountManagementService;
+use App\Services\InstitutionalEmailRequestService;
+use App\Services\PublicPortalService;
 use App\Services\ResetTicketService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use RuntimeException;
@@ -14,11 +17,112 @@ final class AccountsController extends BaseController
 {
     public function __construct(
         private readonly AccountManagementService $accountService = new AccountManagementService(),
+        private readonly InstitutionalEmailRequestService $institutionalEmailService = new InstitutionalEmailRequestService(),
+        private readonly PublicPortalService $publicPortal = new PublicPortalService(),
         private readonly ResetTicketService $resetService = new ResetTicketService(),
+        private readonly InstitutionalEmailRequestModel $institutionalEmailRequests = new InstitutionalEmailRequestModel(),
     ) {
     }
 
-    public function index(): string { return view('staff/accounts', $this->accountService->indexData()); }
+    public function index(): string
+    {
+        return view('staff/accounts', [
+            'requests' => $this->institutionalEmailRequests->newestFirst((int) auth()->id()),
+        ]);
+    }
+
+    public function createInstitutionalEmailRequest()
+    {
+        $data = $this->request->getPost();
+        $rules = [
+            'office' => 'required|max_length[160]',
+            'client_name' => 'required|max_length[160]',
+            'contact_number' => 'required|max_length[30]',
+            'institutional_email' => 'required|valid_email|max_length[190]',
+            'service_description' => 'required|max_length[2000]',
+            'is_priority' => 'permit_empty|in_list[0,1]',
+            'schedule' => 'permit_empty|max_length[255]',
+        ];
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-create');
+        }
+
+        try {
+            $reference = $this->publicPortal->createInstitutionalEmailRequest($data);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'institutional-email-create');
+        }
+
+        return redirect()->to('staff/accounts')->with('success', "Institutional email request {$reference} created.");
+    }
+
+    public function updateInstitutionalEmailRequest(int $id)
+    {
+        $data = $this->request->getPost();
+        $rules = [
+            'office' => 'required|max_length[160]',
+            'client_name' => 'required|max_length[160]',
+            'contact_number' => 'required|max_length[30]',
+            'institutional_email' => 'required|valid_email|max_length[190]',
+            'service_description' => 'required|max_length[2000]',
+            'is_priority' => 'permit_empty|in_list[0,1]',
+            'schedule' => 'permit_empty|max_length[255]',
+        ];
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-edit-' . $id);
+        }
+
+        try {
+            $this->institutionalEmailService->update($id, $data);
+        } catch (PageNotFoundException $exception) {
+            return redirect()->to('staff/accounts')->with('error', 'Institutional email request not found.');
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'institutional-email-edit-' . $id);
+        }
+
+        return redirect()->to('staff/accounts')->with('success', 'Institutional email request updated.');
+    }
+
+    public function deleteInstitutionalEmailRequest(int $id)
+    {
+        try {
+            $this->institutionalEmailService->archive($id);
+        } catch (PageNotFoundException $exception) {
+            return redirect()->to('staff/accounts')->with('error', 'Institutional email request not found.');
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()->to('staff/accounts')->with('success', 'Institutional email request archived.');
+    }
+
+    public function changeInstitutionalEmailStatus(int $id)
+    {
+        $data = $this->request->getPost();
+        if (! $this->validateData($data, ['status' => 'required|in_list[received,completed,rejected]'])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-status-' . $id);
+        }
+        if ($data['status'] === 'rejected' && ! $this->validateData($data, ['reason' => 'required|max_length[2000]'])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-status-' . $id);
+        }
+
+        try {
+            $this->institutionalEmailService->transition(
+                $id,
+                (string) $data['status'],
+                (int) auth()->id(),
+                isset($data['reason']) ? (string) $data['reason'] : null
+            );
+        } catch (PageNotFoundException $exception) {
+            return redirect()->to('staff/accounts')->with('error', 'Institutional email request not found.');
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        } catch (\DomainException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()->to('staff/accounts')->with('success', 'Institutional email request status updated.');
+    }
 
     public function createIndividual()
     {

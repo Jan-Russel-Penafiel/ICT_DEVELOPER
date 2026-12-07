@@ -8,6 +8,7 @@ use App\Controllers\BaseController;
 use App\Services\IdManagementService;
 use App\Services\RepairRequestService;
 use App\Services\ResetTicketService;
+use App\Models\InstitutionalEmailRequestModel;
 
 final class TriadsRequestsController extends BaseController
 {
@@ -29,6 +30,7 @@ final class TriadsRequestsController extends BaseController
             'replacements' => $this->ids->replacementsData(null)['requests'],
             'resetRequests' => $this->resets->all(),
             'serviceRequests' => $this->repairs->indexData()['requests'],
+            'institutionalEmailRequests' => (new InstitutionalEmailRequestModel())->newestFirst(),
         ]);
     }
 }

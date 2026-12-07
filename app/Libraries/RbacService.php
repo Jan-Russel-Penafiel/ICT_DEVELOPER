@@ -201,8 +201,8 @@ class RbacService
     {
         return $this->hasAnyRole($user, [
             'ict_director',
-            'mit_chairperson',
-            'mis_chairperson',
+            'chief_ict',
+            'chief_mis',
             'admin'
         ]);
     }
@@ -238,8 +238,8 @@ class RbacService
     {
         return $this->hasAnyRole($user, [
             'ict_director',
-            'mit_chairperson',
-            'mis_chairperson',
+            'chief_ict',
+            'chief_mis',
             'admin'
         ]);
     }
@@ -249,11 +249,11 @@ class RbacService
      */
     public function getUserDepartment(User $user): ?string
     {
-        if ($user->inGroup('mit_chairperson')) {
+        if ($user->inGroup('chief_ict')) {
             return 'MIT';
         }
         
-        if ($user->inGroup('mis_chairperson')) {
+        if ($user->inGroup('chief_mis')) {
             return 'MIS';
         }
 

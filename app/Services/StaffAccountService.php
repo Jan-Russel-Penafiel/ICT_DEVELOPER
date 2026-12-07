@@ -28,26 +28,28 @@ final class StaffAccountService
         $authConfig = config('Auth');
         $tables = $authConfig->tables;
         $users = db_connect()->table($tables['users'] . ' u')
-            ->select('u.id, u.username, u.active, i.secret AS email, GROUP_CONCAT(DISTINCT gu.group SEPARATOR ", ") AS groups, c.name AS campus, sp.campus_id, sp.supervisor_user_id, supervisor.username AS supervisor_name')
+            ->select('u.id, u.username, COALESCE(NULLIF(u.full_name, \'\'), u.username) AS full_name, u.active, i.secret AS email, GROUP_CONCAT(DISTINCT gu.group SEPARATOR ", ") AS groups, c.name AS campus, sp.campus_id, sp.supervisor_user_id, supervisor.username AS supervisor_username, COALESCE(NULLIF(supervisor.full_name, \'\'), supervisor.username) AS supervisor_full_name')
+            ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM {$tables['groups_users']} agu WHERE agu.user_id = supervisor.id) AS supervisor_roles", false)
             ->join($tables['identities'] . ' i', "i.user_id = u.id AND i.type = 'email_password'", 'left')
             ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'left')
             ->join('staff_profiles sp', 'sp.user_id = u.id', 'left')
             ->join('campuses c', 'c.id = sp.campus_id', 'left')
             ->join($tables['users'] . ' supervisor', 'supervisor.id = sp.supervisor_user_id', 'left')
             ->where('u.deleted_at', null)
-            ->groupBy(['u.id', 'u.username', 'u.active', 'i.secret', 'c.name', 'sp.campus_id', 'sp.supervisor_user_id', 'supervisor.username'])
-            ->orderBy('u.username')
+            ->groupBy(['u.id', 'u.username', 'u.full_name', 'u.active', 'i.secret', 'c.name', 'sp.campus_id', 'sp.supervisor_user_id', 'supervisor.username', 'supervisor.full_name'])
+            ->orderBy('full_name')
             ->get()
             ->getResultArray();
 
-        // Get supervisors (Triads/ICT In-charge and MIT/MIS chairpersons)
+        // Get supervisors (Triads/ICT In-charge and Chiefs - Information Communication Technology and Management Information System)
         $supervisors = db_connect()->table($tables['users'] . ' u')
-            ->select('u.id, u.username')
+            ->select('u.id, COALESCE(NULLIF(u.full_name, \'\'), u.username) AS full_name')
+            ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM {$tables['groups_users']} agu WHERE agu.user_id = u.id) AS roles", false)
             ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'inner')
-            ->whereIn('gu.group', ['triads', 'mit_chairperson', 'mis_chairperson'])
+            ->whereIn('gu.group', ['triads', 'chief_ict', 'chief_mis'])
             ->where('u.active', 1)
             ->where('u.deleted_at', null)
-            ->orderBy('u.username')
+            ->orderBy('full_name')
             ->get()
             ->getResultArray();
 
@@ -58,10 +60,11 @@ final class StaffAccountService
     {
         $campusId = $this->campusAssignment($data['group'], $data['campus_id']);
         $supervisorId = $this->supervisorAssignment($data['supervisor_user_id']);
-        $user = new User(['username' => $data['username'], 'email' => $data['email'], 'password' => $data['password'], 'active' => true]);
+        $user = new User(['username' => $this->usernameFromEmail($data['email']), 'email' => $data['email'], 'password' => $data['password'], 'active' => true]);
         $this->assertPassword($data['password'], $user);
 
         $db = db_connect();
+        $usersTable = config('Auth')->tables['users'];
         $db->transBegin();
         try {
             $users = $this->userModel();
@@ -69,6 +72,9 @@ final class StaffAccountService
             $createdUser = $users->findById($users->getInsertID());
             if ($createdUser === null) {
                 throw new RuntimeException('The new staff user could not be loaded.');
+            }
+            if ($db->table($usersTable)->where('id', $createdUser->id)->update(['full_name' => $data['full_name']]) === false) {
+                throw new RuntimeException('The staff member name could not be saved.');
             }
             $createdUser->addGroup($data['group']);
             $this->profiles->replaceCampusAndSupervisor((int) $createdUser->id, $campusId, $supervisorId);
@@ -92,14 +98,13 @@ final class StaffAccountService
                 throw new RuntimeException('Use a separate administrator account to change your own access.');
             }
         }
-        $this->assertUniqueCredentials($id, $data['username'], $data['email']);
+        $this->assertUniqueEmail($id, $data['email']);
         $campusId = $this->campusAssignment($data['group'], $data['campus_id']);
         $supervisorId = $this->supervisorAssignment($data['supervisor_user_id']);
         if ($data['password'] !== '') {
             $this->assertPassword($data['password'], $user);
             $user->password = $data['password'];
         }
-        $user->username = $data['username'];
         $user->email = $data['email'];
         $user->active = (bool) (int) $data['active'];
 
@@ -107,6 +112,9 @@ final class StaffAccountService
         $db->transBegin();
         try {
             $this->userModel()->save($user);
+            if ($db->table(config('Auth')->tables['users'])->where('id', $id)->update(['full_name' => $data['full_name']]) === false) {
+                throw new RuntimeException('The staff member name could not be saved.');
+            }
             $user->syncGroups($data['group']);
             $this->profiles->replaceCampusAndSupervisor($id, $campusId, $supervisorId);
             $db->transCommit();
@@ -182,14 +190,14 @@ final class StaffAccountService
             $tables = config('Auth')->tables;
             $validSupervisor = db_connect()->table($tables['users'] . ' u')
                 ->join($tables['groups_users'] . ' gu', 'gu.user_id = u.id', 'inner')
-                ->whereIn('gu.group', ['triads', 'mit_chairperson', 'mis_chairperson'])
+                ->whereIn('gu.group', ['triads', 'chief_ict', 'chief_mis'])
                 ->where('u.id', $supervisorId)
                 ->where('u.active', 1)
                 ->where('u.deleted_at', null)
                 ->countAllResults();
             
             if ($validSupervisor === 0) {
-                throw new RuntimeException('Choose a valid supervisor (Triads/ICT In-charge or MIT/MIS chairperson).');
+                throw new RuntimeException('Choose a valid supervisor (Triads/ICT In-charge or Chief - Information Communication Technology or Chief - Management Information System).');
             }
         }
 
@@ -204,15 +212,32 @@ final class StaffAccountService
         }
     }
 
-    private function assertUniqueCredentials(int $id, string $username, string $email): void
+    private function assertUniqueEmail(int $id, string $email): void
     {
         $tables = config('Auth')->tables;
         $db = db_connect();
-        $duplicateUsername = $db->table($tables['users'])->where('username', $username)->where('id !=', $id)->where('deleted_at', null)->countAllResults();
         $duplicateEmail = $db->table($tables['identities'])->where('type', 'email_password')->where('secret', $email)->where('user_id !=', $id)->countAllResults();
-        if ($duplicateUsername || $duplicateEmail) {
-            throw new RuntimeException('The username or email address is already in use.');
+        if ($duplicateEmail) {
+            throw new RuntimeException('The email address is already in use.');
         }
+    }
+
+    private function usernameFromEmail(string $email): string
+    {
+        $localPart = strstr($email, '@', true);
+        $base = strtolower((string) preg_replace('/[^a-z0-9.]+/i', '.', $localPart === false ? '' : $localPart));
+        $base = trim($base, '.') ?: 'staff';
+        $base = substr($base, 0, 30);
+        $username = $base;
+        $suffix = 1;
+        $table = config('Auth')->tables['users'];
+
+        while (db_connect()->table($table)->where('username', $username)->countAllResults() > 0) {
+            $suffixText = (string) $suffix++;
+            $username = substr($base, 0, 30 - strlen($suffixText)) . $suffixText;
+        }
+
+        return $username;
     }
 
     private function findUser(int $id): User

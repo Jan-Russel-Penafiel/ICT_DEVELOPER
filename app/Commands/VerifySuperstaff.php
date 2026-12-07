@@ -120,18 +120,18 @@ class VerifySuperstaff extends BaseCommand
         
         CLI::newLine();
         
-        // Compare with MIT/MIS chairperson
+        // Compare with Chief - Information Communication Technology or Chief - Management Information System
         CLI::write('Role Comparison:', 'yellow');
         
-        $mitPerms = $authGroups->matrix['mit_chairperson'] ?? [];
-        $misPerms = $authGroups->matrix['mis_chairperson'] ?? [];
+        $chiefIctPermissions = $authGroups->matrix['chief_ict'] ?? [];
+        $chiefMisPermissions = $authGroups->matrix['chief_mis'] ?? [];
         $superstaffPerms = $authGroups->matrix['superstaff'] ?? [];
         
-        CLI::write('  MIT Chairperson:  ' . count($mitPerms) . ' permissions');
-        CLI::write('  MIS Chairperson:  ' . count($misPerms) . ' permissions');
+        CLI::write('  Chief - Information Communication Technology:  ' . count($chiefIctPermissions) . ' permissions');
+        CLI::write('  Chief - Management Information System:  ' . count($chiefMisPermissions) . ' permissions');
         CLI::write('  SuperStaff:       ' . CLI::color(count($superstaffPerms) . ' permissions', 'green'));
         
-        $extraPerms = array_diff($superstaffPerms, $mitPerms, $misPerms);
+        $extraPerms = array_diff($superstaffPerms, $chiefIctPermissions, $chiefMisPermissions);
         if (! empty($extraPerms)) {
             CLI::write('  Extra permissions: ' . CLI::color(implode(', ', $extraPerms), 'cyan'));
         }

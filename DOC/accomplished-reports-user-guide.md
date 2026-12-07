@@ -5,22 +5,19 @@
 ### For ICT Directors
 1. Log in to the system with your ICT Director account
 2. Click on **"Accomplished Reports"** in the navigation menu
-3. The page will load showing all accomplished tasks for the current month
+3. The page will load showing all accomplished tasks
 
 ## Understanding the Interface
 
 ### Filter Controls (Top Section)
 The filter controls allow you to narrow down the tasks you want to view:
 
-**Month Dropdown:**
-- Select a specific month (January - December)
-- Or select "All Months" to view all tasks regardless of month
+**Completed Tasks Filter:**
+- **All Completed** shows tasks from all dates
+- **By Week** reveals a week picker to select a Monday-through-Sunday week
+- **By Month** reveals a month picker so you can select a month and year
 
-**Year Dropdown:**
-- Select a year from the available options (last 5 years)
-- Default is the current year
-
-*Note: When you change the month or year, the page automatically refreshes to show the filtered results.*
+Week and month filters use the task's assigned date and update the table immediately without reloading the page.
 
 ### Staff Tabs
 Below the filters, you'll see tabs for viewing tasks:
@@ -62,18 +59,23 @@ Below the table, you'll see summary cards showing:
 
 ## Common Use Cases
 
-### View All Tasks for Current Month
+### View All Completed Tasks
 1. Navigate to Accomplished Reports
-2. Default view shows all staff, current month
+2. Leave the filter set to **All Completed**
 
 ### View Specific Staff Member's Tasks
 1. Click on the staff member's tab
 2. Review their completed tasks
 
 ### View Tasks for a Specific Month and Year
-1. Select the month from the Month dropdown
-2. Select the year from the Year dropdown
-3. Page automatically refreshes with filtered data
+1. Select **By Month**
+2. Choose the desired month and year
+3. The table updates immediately
+
+### View Tasks for a Specific Week
+1. Select **By Week**
+2. Choose the desired week
+3. The table updates immediately
 
 ### Search for a Specific Request
 1. Use the search box above the table
@@ -81,7 +83,7 @@ Below the table, you'll see summary cards showing:
 3. Table filters instantly as you type
 
 ### Generate Monthly Report
-1. Select the desired month and year
+1. Select **By Month** and choose the desired month and year
 2. Keep "All Staff" tab selected
 3. Review the summary statistics at the bottom
 4. Use your browser's print function (Ctrl+P) to print or save as PDF
@@ -107,7 +109,7 @@ Below the table, you'll see summary cards showing:
 2. **Filter by Staff:** Review individual staff performance regularly
 3. **Use Search:** When looking for a specific task, use the search function
 4. **Export Data:** Use browser print to PDF for archiving monthly reports
-5. **Year-End Review:** Select "All Months" at end of year for annual summary
+5. **Year-End Review:** Select "All Completed" for an annual summary
 
 ## Task Type Color Codes
 
@@ -125,8 +127,8 @@ Status chips are also color-coded:
 ## Troubleshooting
 
 ### No tasks showing
-- Check if the selected month/year has any completed tasks
-- Try selecting "All Months" to see if there are tasks in other periods
+- Check whether the selected month has any accomplished tasks
+- Try selecting "All Completed" to see tasks from other periods
 - Verify that staff members have actually completed tasks
 
 ### Wrong staff members showing

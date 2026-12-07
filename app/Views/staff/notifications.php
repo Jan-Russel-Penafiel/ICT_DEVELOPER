@@ -13,11 +13,21 @@ $isTriadsUser = auth()->user()->inGroup('triads');
         <h1>Notifications</h1>
         <p class="muted">Stay updated on new requests, task assignments, and status changes.</p>
     </div>
-    <?php if (!empty($notifications)): ?>
-        <button type="button" class="button" id="mark-all-read">
-            Mark All as Read
-        </button>
-    <?php endif; ?>
+    <div class="notification-page-actions">
+        <div class="desktop-notification-controls">
+            <button type="button" class="button secondary" id="enable-desktop-notifications">
+                Enable Desktop Alerts
+            </button>
+            <span class="muted" id="desktop-notification-status" role="status" aria-live="polite">
+                Keep this app open in a browser tab to receive alerts.
+            </span>
+        </div>
+        <?php if (!empty($notifications)): ?>
+            <button type="button" class="button" id="mark-all-read">
+                Mark All as Read
+            </button>
+        <?php endif; ?>
+    </div>
 </header>
 
 <?php if (empty($notifications)): ?>
@@ -87,7 +97,7 @@ $isTriadsUser = auth()->user()->inGroup('triads');
                                     <?php endif; ?>
                                 </div>
                                 <div class="row-main" style="margin-bottom: 4px;">
-                                    <?= esc($notification['message']) ?>
+                                    <?= esc($notification['display_message'] ?? $notification['message']) ?>
                                 </div>
                                 <?php if (!empty($data)): ?>
                                     <div class="row-detail" style="margin-top: 6px;">
@@ -149,6 +159,31 @@ $isTriadsUser = auth()->user()->inGroup('triads');
 
 <style>
 /* Notification-specific styling */
+.notification-page-actions {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.desktop-notification-controls {
+    display: grid;
+    justify-items: end;
+    gap: 5px;
+}
+
+#desktop-notification-status {
+    max-width: 290px;
+    font-size: 11px;
+    text-align: right;
+}
+
+#enable-desktop-notifications:disabled {
+    cursor: not-allowed;
+    opacity: .7;
+}
+
 .notification-unread {
     background-color: #f8f9fa;
     border-left: 3px solid #0d6efd;
@@ -166,10 +201,88 @@ $isTriadsUser = auth()->user()->inGroup('triads');
 .notification-clickable:hover {
     background-color: #f3f4f6 !important;
 }
+
+@media (max-width: 850px) {
+    .notification-page-actions {
+        justify-content: flex-start;
+    }
+
+    .desktop-notification-controls {
+        justify-items: start;
+    }
+
+    #desktop-notification-status {
+        text-align: left;
+    }
+}
 </style>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const desktopNotificationButton = document.getElementById('enable-desktop-notifications');
+    const desktopNotificationStatus = document.getElementById('desktop-notification-status');
+
+    function updateDesktopNotificationControls() {
+        if (!('Notification' in window)) {
+            desktopNotificationButton.disabled = true;
+            desktopNotificationStatus.textContent = 'Desktop alerts are not supported by this browser.';
+            return;
+        }
+
+        if (Notification.permission === 'granted') {
+            desktopNotificationButton.disabled = true;
+            desktopNotificationButton.textContent = 'Desktop Alerts Enabled';
+            desktopNotificationStatus.textContent = 'New notifications will appear on your computer while this app is open.';
+        } else if (Notification.permission === 'denied') {
+            desktopNotificationButton.disabled = true;
+            desktopNotificationStatus.textContent = 'Desktop alerts are blocked. Change this site notification permission in your browser settings.';
+        } else {
+            desktopNotificationButton.disabled = false;
+            desktopNotificationStatus.textContent = 'Allow browser notifications to receive alerts while this app is open.';
+        }
+    }
+
+    async function requestDesktopNotificationPermission() {
+        desktopNotificationButton.disabled = true;
+        try {
+            await Notification.requestPermission();
+            updateDesktopNotificationControls();
+            if (Notification.permission === 'granted') {
+                window.dispatchEvent(new Event('ict:desktop-notifications-enabled'));
+            }
+        } catch (error) {
+            desktopNotificationButton.disabled = false;
+            desktopNotificationStatus.textContent = 'Use Enable Desktop Alerts to allow notifications in your browser.';
+            console.error('Failed to request desktop notification permission:', error);
+        }
+    }
+
+    updateDesktopNotificationControls();
+    if ('Notification' in window && Notification.permission === 'default') {
+        const autoPromptKey = 'ict-desktop-notification-prompted';
+        let alreadyPrompted = false;
+        try {
+            alreadyPrompted = sessionStorage.getItem(autoPromptKey) === '1';
+            if (!alreadyPrompted) {
+                sessionStorage.setItem(autoPromptKey, '1');
+            }
+        } catch (error) {
+            console.warn('Could not check desktop notification prompt history:', error);
+        }
+
+        if (!alreadyPrompted) {
+            requestDesktopNotificationPermission();
+        }
+    }
+
+    desktopNotificationButton.addEventListener('click', function() {
+        if ('Notification' in window && Notification.permission === 'default') {
+            requestDesktopNotificationPermission();
+        } else {
+            updateDesktopNotificationControls();
+        }
+    });
+
     // Mark single notification as read
     document.querySelectorAll('.mark-read-btn').forEach(btn => {
         btn.addEventListener('click', function(e) {

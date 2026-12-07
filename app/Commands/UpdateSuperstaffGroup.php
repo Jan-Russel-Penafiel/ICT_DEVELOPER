@@ -10,7 +10,7 @@ use CodeIgniter\CLI\CLI;
 /**
  * Update SuperStaff Account Group
  * 
- * Updates the existing SuperStaff account from dual groups (mit_chairperson, mis_chairperson)
+ * Updates the existing SuperStaff account from dual groups (chief_ict, chief_mis)
  * to the new unified superstaff group.
  */
 class UpdateSuperstaffGroup extends BaseCommand

@@ -62,26 +62,22 @@ final class RepairRequestService
         }
 
         $user = auth()->user();
-        if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
-            $assignmentModel = new \App\Models\TaskAssignmentModel();
-            $staffAssignment = $assignmentModel->getCurrentAssignment($id, 'repair_request', 'staff');
-            if (
-                ($staffAssignment === null || (int) $staffAssignment['assigned_to_user_id'] !== $staffId)
-                && ! $this->isAssignedHighRiskSupervisor($id, $staffId)
-            ) {
-                throw new RuntimeException('This request must be assigned to you by Triads before you can receive it.');
-            }
+        $staffAssignment = (new \App\Models\TaskAssignmentModel())
+            ->getCurrentAssignment($id, 'repair_request', 'staff');
+        $isAssignedStaff = $staffAssignment !== null
+            && (int) $staffAssignment['assigned_to_user_id'] === $staffId;
+        $isAssignedHighRiskSupervisor = $this->isAssignedHighRiskSupervisor($id, $staffId);
+        if (
+            ! ($user !== null && $user->inGroup('admin', 'ict'))
+            && ! $isAssignedStaff
+            && ! $isAssignedHighRiskSupervisor
+        ) {
+            throw new RuntimeException('This request must be assigned to you before you can receive it.');
         }
 
         if ($current['status'] !== 'submitted') {
             throw new RuntimeException('Request has already been received.');
         }
-
-        $this->requests->update($id, [
-            'status' => 'received',
-            'received_by_staff_id' => $staffId,
-            'received_at' => date('Y-m-d H:i:s')
-        ]);
 
         (new StatusTransitionService(db_connect()))->transition(
             'repair_requests', 
@@ -89,7 +85,10 @@ final class RepairRequestService
             'received', 
             ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
             'repair_request', 
-            []
+            [
+                'received_by_staff_id' => $staffId,
+                'received_at' => date('Y-m-d H:i:s'),
+            ]
         );
     }
 
@@ -129,8 +128,6 @@ final class RepairRequestService
             'status' => 'diagnosed'
         ];
 
-        $this->requests->update($id, $diagnosisData);
-
         if ($current['status'] !== 'diagnosed') {
             (new StatusTransitionService(db_connect()))->transition(
                 'repair_requests', 
@@ -138,8 +135,10 @@ final class RepairRequestService
                 'diagnosed', 
                 ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
                 'repair_request', 
-                []
+                array_diff_key($diagnosisData, ['status' => true])
             );
+        } else {
+            $this->requests->update($id, array_diff_key($diagnosisData, ['status' => true]));
         }
     }
 
@@ -177,8 +176,6 @@ final class RepairRequestService
             'status' => 'assessed'
         ];
 
-        $this->requests->update($id, $assessmentData);
-
         if ($current['status'] !== 'assessed') {
             (new StatusTransitionService(db_connect()))->transition(
                 'repair_requests', 
@@ -186,8 +183,10 @@ final class RepairRequestService
                 'assessed', 
                 ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
                 'repair_request', 
-                []
+                array_diff_key($assessmentData, ['status' => true])
             );
+        } else {
+            $this->requests->update($id, array_diff_key($assessmentData, ['status' => true]));
         }
     }
 
@@ -225,29 +224,36 @@ final class RepairRequestService
             'status' => 'completed'
         ];
 
-        $this->requests->update($id, $conformeData);
-
         (new StatusTransitionService(db_connect()))->transition(
             'repair_requests', 
             $id, 
             'completed', 
             ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
             'repair_request', 
-            []
+            array_diff_key($conformeData, ['status' => true])
         );
     }
 
-    public function rejectRequest(int $id, string $reason): void
+    public function rejectRequest(int $id, string $reason, int $staffId): void
     {
         $current = $this->requests->find($id);
         if (! $current) {
             throw PageNotFoundException::forPageNotFound();
         }
 
-        $this->requests->update($id, [
-            'status' => 'rejected',
-            'assessment' => $reason
-        ]);
+        $assignment = (new \App\Models\TaskAssignmentModel())
+            ->getCurrentAssignment($id, 'repair_request', 'staff');
+        $isAssignedStaff = $assignment !== null
+            && (int) $assignment['assigned_to_user_id'] === $staffId;
+        $user = auth()->user();
+        $isPrivileged = $user !== null && $user->inGroup('admin', 'ict');
+        if (
+            ! $isPrivileged
+            && ! $isAssignedStaff
+            && ! $this->isAssignedHighRiskSupervisor($id, $staffId)
+        ) {
+            throw new RuntimeException('Only the assigned staff member can reject this request.');
+        }
 
         (new StatusTransitionService(db_connect()))->transition(
             'repair_requests', 
@@ -255,14 +261,14 @@ final class RepairRequestService
             'rejected', 
             ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'], 
             'repair_request', 
-            []
+            ['assessment' => $reason]
         );
     }
 
     private function isAssignedHighRiskSupervisor(int $requestId, int $userId): bool
     {
         $user = auth()->user();
-        if ($user === null || ! $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+        if ($user === null || ! $user->inGroup('chief_ict', 'chief_mis')) {
             return false;
         }
 

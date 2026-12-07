@@ -9,6 +9,13 @@ $pageView = $pageView ?? 'tasks';
 $visibleRequestTypeFilter = $visibleRequestTypeFilter ?? 'all';
 $dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
+$taskRequestPages = [
+    'repair_request' => 'staff/repairs',
+    'institutional_email_request' => 'staff/accounts',
+    'id_request' => 'staff/ids',
+    'replacement' => 'staff/replacements',
+    'reset' => 'staff/resets',
+];
 ?>
 <header class="page-heading">
     <div>
@@ -24,7 +31,7 @@ $availableStaff = $availableStaff ?? [];
         </h1>
         <p class="muted"><?= $pageView === 'visible'
             ? 'Browse and take requests visible to staff members.'
-            : 'Manage your assigned tasks and route them to fellow staff members.' ?></p>
+            : 'Manage your assigned tasks and reroute them to other staff members.' ?></p>
     </div>
     <?php if ($pageView === 'tasks' && $requestTypeFilter === 'completed'): ?>
     <div class="filter-print-controls">
@@ -80,6 +87,10 @@ $availableStaff = $availableStaff ?? [];
        class="account-tab <?= $requestTypeFilter === 'repair_request' ? 'is-active' : '' ?>">
         ICT Service Requests
     </a>
+    <a href="<?= site_url('staff/my-task?type=institutional_email_request') ?>"
+       class="account-tab <?= $requestTypeFilter === 'institutional_email_request' ? 'is-active' : '' ?>">
+        Institutional Email Repairs
+    </a>
     <a href="<?= site_url('staff/my-task?type=id_request') ?>" 
        class="account-tab <?= $requestTypeFilter === 'id_request' ? 'is-active' : '' ?>">
         ID Queue
@@ -115,8 +126,9 @@ $availableStaff = $availableStaff ?? [];
         'tableId' => 'my-tasks-table', 
         'title' => $requestTypeFilter && $requestTypeFilter !== 'all' 
             ? ($requestTypeFilter === 'repair_request' ? 'ICT Service Requests' 
-                : ($requestTypeFilter === 'id_request' ? 'ID Queue' 
-                    : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacements' : 'Password Resets')))
+                : ($requestTypeFilter === 'institutional_email_request' ? 'Institutional Email Repairs'
+                    : ($requestTypeFilter === 'id_request' ? 'ID Queue'
+                        : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacements' : 'Password Resets'))))
             : 'All tasks', 
         'count' => count($tasks), 
         'searchPlaceholder' => 'Search tasks'
@@ -146,6 +158,10 @@ $availableStaff = $availableStaff ?? [];
             <tbody>
             <?php foreach ($tasks as $task): 
                 $taskAssignedDate = date('Y-m-d', strtotime($task['assigned_at']));
+                $requestUrl = site_url(
+                    ($taskRequestPages[$task['request_type']] ?? 'staff/my-task')
+                    . '?highlight=' . rawurlencode((string) $task['request_id'])
+                );
                 $taskDetail = '';
                 // Determine task type display
                 $taskTypeLabel = 'Unknown';
@@ -158,6 +174,9 @@ $availableStaff = $availableStaff ?? [];
                     if (!empty($task['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
                     if (!empty($task['service_type_others'])) $serviceTypes[] = 'Others';
                     $taskDetail = implode(', ', $serviceTypes);
+                } elseif ($task['request_type'] === 'institutional_email_request') {
+                    $taskTypeLabel = 'Institutional Email Repair';
+                    $taskDetail = $task['institutional_email'] ?? '';
                 } elseif ($task['request_type'] === 'id_request') {
                     $taskTypeLabel = 'ID Request';
                     $taskDetail = 'New ID: ' . ($task['id_type'] ?? 'N/A');
@@ -171,7 +190,7 @@ $availableStaff = $availableStaff ?? [];
             ?>
                 <tr data-date="<?= esc($taskAssignedDate) ?>">
                     <td>
-                        <span class="row-main"><?= esc($task['request_no']) ?></span>
+                        <a class="row-main" href="<?= esc($requestUrl) ?>"><?= esc($task['request_no']) ?></a>
                         <?php if (!empty($taskDetail)): ?>
                             <span class="row-detail"><?= esc($taskDetail) ?></span>
                         <?php endif; ?>
@@ -190,27 +209,29 @@ $availableStaff = $availableStaff ?? [];
                     <td>
                         <?= date('M d, Y', strtotime($task['assigned_at'])) ?>
                         <?php if (!empty($task['assigned_by_username'])): ?>
-                            <span class="row-detail">By: <?= esc($task['assigned_by_username']) ?><?= $task['assignment_stage'] === 'supervisor' ? ' (Triads - ICT In-charge)' : '' ?></span>
+                            <span class="row-detail">By: <?= esc(staff_account_label($task, 'assigned_by_')) ?><?= $task['assignment_stage'] === 'supervisor' ? ' (Triads - ICT In-charge)' : '' ?></span>
                         <?php endif; ?>
                     </td>
                     <td>
                         <div class="row-actions">
-                            <?php if ($task['assignment_stage'] === 'staff' && $task['request_type'] !== 'reset'): ?>
+                            <?php if ($task['assignment_stage'] === 'staff'): ?>
+                            <?php if ($task['request_type'] !== 'reset'): ?>
                             <button type="button"
                                     class="button small outline view-details-btn" 
                                     data-task-id="<?= $task['id'] ?>"
                                     data-modal-open="task-details-<?= $task['id'] ?>">
                                 View Details
                             </button>
-                            
-                            <?php if (strtolower(trim((string) $task['status'])) === 'assigned'): ?>
+                            <?php endif; ?>
+
+                            <?php if (! in_array(strtolower(trim((string) $task['status'])), ['completed', 'closed', 'rejected', 'released', 'cancelled'], true)): ?>
                                 <button type="button" 
                                         class="button small" 
                                         data-modal-open="route-task-<?= $task['id'] ?>">
-                                    Route Task
+                                    Reroute Task
                                 </button>
                             <?php endif; ?>
-                            
+
                             <button type="button" 
                                     class="button small outline" 
                                     data-modal-open="routing-history-<?= $task['request_id'] ?>-<?= $task['request_type'] ?>">
@@ -235,8 +256,9 @@ $availableStaff = $availableStaff ?? [];
                             No completed tasks found.
                         <?php elseif ($requestTypeFilter && $requestTypeFilter !== 'all'): ?>
                             No <?= $requestTypeFilter === 'repair_request' ? 'ICT Service Requests'
-                                : ($requestTypeFilter === 'id_request' ? 'ID Queue tasks'
-                                    : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacement tasks' : 'Password Reset tasks')) ?> assigned to you.
+                                : ($requestTypeFilter === 'institutional_email_request' ? 'Institutional Email Repair tasks'
+                                    : ($requestTypeFilter === 'id_request' ? 'ID Queue tasks'
+                                        : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacement tasks' : 'Password Reset tasks'))) ?> assigned to you.
                         <?php else: ?>
                             No tasks assigned to you yet.
                         <?php endif; ?>
@@ -259,6 +281,11 @@ $availableStaff = $availableStaff ?? [];
        class="account-tab <?= $visibleRequestTypeFilter === 'repair_request' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'repair_request' ? 'aria-current="page"' : '' ?>>
         ICT Service Requests
+    </a>
+    <a href="<?= site_url('staff/my-task?view=visible&visible_type=institutional_email_request') ?>"
+       class="account-tab <?= $visibleRequestTypeFilter === 'institutional_email_request' ? 'is-active' : '' ?>"
+       <?= $visibleRequestTypeFilter === 'institutional_email_request' ? 'aria-current="page"' : '' ?>>
+        Institutional Email Repairs
     </a>
     <a href="<?= site_url('staff/my-task?view=visible&visible_type=id_request') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'id_request' ? 'is-active' : '' ?>"
@@ -323,13 +350,16 @@ $availableStaff = $availableStaff ?? [];
                     <td>
                         <span class="row-main"><?= esc($request['client_name']) ?></span>
                         <span class="row-detail"><?= esc($request['contact_number']) ?></span>
+                        <?php if ($request['request_type'] === 'institutional_email_request' && ! empty($request['institutional_email'])): ?>
+                            <span class="row-detail"><?= esc($request['institutional_email']) ?></span>
+                        <?php endif; ?>
                     </td>
                     <td><?= esc($request['office']) ?></td>
                     <td><?= $riskBadge ?: '<span class="muted">Not set</span>' ?></td>
                     <td><span class="chip chip-<?= esc(strtolower($request['status'])) ?>"><?= esc(ucfirst($request['status'])) ?></span></td>
                     <td>
                         <?php if ($request['is_assigned'] && !empty($request['assigned_to_username'])): ?>
-                            <span class="muted small">Assigned to <?= esc($request['assigned_to_username']) ?></span>
+                            <span class="muted small">Assigned to <?= esc(staff_account_label($request)) ?></span>
                         <?php else: ?>
                             <span class="muted small">Unassigned</span>
                         <?php endif; ?>
@@ -380,10 +410,10 @@ $availableStaff = $availableStaff ?? [];
 
 <!-- Route Task Modals -->
 <?php foreach ($tasks as $task): ?>
-<?php if ($task['assignment_stage'] === 'staff' && $task['request_type'] !== 'reset'): ?>
+<?php if ($task['assignment_stage'] === 'staff' && ! in_array(strtolower(trim((string) $task['status'])), ['completed', 'closed', 'rejected', 'released', 'cancelled'], true)): ?>
 <dialog id="route-task-<?= $task['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
-        <h2>Route Task — <?= esc($task['request_no']) ?></h2>
+        <h2>Reroute Task — <?= esc($task['request_no']) ?></h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
@@ -398,8 +428,12 @@ $availableStaff = $availableStaff ?? [];
                         <span class="task-type-badge task-type-<?= esc($task['request_type']) ?>">
                             <?php if ($task['request_type'] === 'repair_request'): ?>
                                 ICT Service Request
+                            <?php elseif ($task['request_type'] === 'institutional_email_request'): ?>
+                                Institutional Email Repair
                             <?php elseif ($task['request_type'] === 'id_request'): ?>
                                 ID Request
+                            <?php elseif ($task['request_type'] === 'reset'): ?>
+                                Password Reset
                             <?php else: ?>
                                 ID Replacement
                             <?php endif; ?>
@@ -414,15 +448,19 @@ $availableStaff = $availableStaff ?? [];
                 </dl>
             </div>
             
-            <label class="full">Route to Staff Member
+            <label class="full">Fellow Staff Member Under Your Supervisor
                 <select name="route_to_user_id" required data-select2>
                     <option value="">-- Select staff member --</option>
                     <?php foreach ($availableStaff as $staff): ?>
                         <option value="<?= $staff['user_id'] ?>">
-                            <?= esc($staff['username']) ?> (<?= esc($staff['department']) ?>)
+                            <?= esc(staff_account_label($staff)) ?>
                         </option>
                     <?php endforeach; ?>
+                    <?php if ($availableStaff === []): ?>
+                        <option value="" disabled>No active staff available under your supervisor</option>
+                    <?php endif; ?>
                 </select>
+                <small class="muted">Only active staff assigned to your supervisor are listed.</small>
             </label>
             
             <label class="full">Routing Notes (Required)
@@ -435,7 +473,7 @@ $availableStaff = $availableStaff ?? [];
             
             <div class="modal-footer full">
                 <button type="button" class="button secondary" data-modal-close>Cancel</button>
-                <button type="submit" class="button">Route Task</button>
+                <button type="submit" class="button" <?= $availableStaff === [] ? 'disabled' : '' ?>>Reroute Task</button>
             </div>
         </form>
     </div>
@@ -588,7 +626,7 @@ $availableStaff = $availableStaff ?? [];
     .data-table td {
         border: 1px solid #ddd !important;
         padding: 8px !important;
-        font-size: 11px !important;
+        font-size: 8pt !important;
     }
 
     #my-tasks-table th:last-child,
@@ -610,12 +648,12 @@ $availableStaff = $availableStaff ?? [];
     }
     
     .print-header h1 {
-        font-size: 18px;
+        font-size: 12pt;
         margin: 0 0 5px 0;
     }
     
     .print-header p {
-        font-size: 12px;
+        font-size: 8pt;
         margin: 0;
         color: #666;
     }
@@ -727,6 +765,11 @@ $availableStaff = $availableStaff ?? [];
 .task-type-repair_request {
     background: #dbeafe;
     color: #1e40af;
+}
+
+.task-type-institutional_email_request {
+    background: #ccfbf1;
+    color: #115e59;
 }
 
 .task-type-id_request {
@@ -1073,6 +1116,14 @@ $availableStaff = $availableStaff ?? [];
 </style>
 
 <script>
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;',
+}[character]));
+
 document.addEventListener('DOMContentLoaded', function() {
     // Completed Tasks Filter Functionality
     const completedFilter = document.getElementById('completed-filter');
@@ -1274,7 +1325,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             submitButton.disabled = true;
-            submitButton.textContent = 'Routing...';
+            submitButton.textContent = 'Rerouting...';
             
             try {
                 const requestData = {
@@ -1298,7 +1349,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (result.success) {
                     window.ictNotify({
                         icon: 'success',
-                        title: 'Task Routed',
+                        title: 'Task Rerouted',
                         text: result.message,
                         toast: true,
                         position: 'top-end',
@@ -1324,7 +1375,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 
                 submitButton.disabled = false;
-                submitButton.textContent = 'Route Task';
+                submitButton.textContent = 'Reroute Task';
             }
         });
     });
@@ -1409,7 +1460,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const requestType = container.dataset.requestType;
             
             try {
-                const response = await fetch(`<?= site_url('staff/my-task/routing-history/') ?>${requestId}?request_type=${requestType}`);
+                const response = await fetch(`<?= site_url('staff/my-task/routing-history/') ?>${requestId}?request_type=${encodeURIComponent(requestType)}`);
                 const result = await response.json();
                 
                 if (result.success && result.history && result.history.length > 0) {
@@ -1426,10 +1477,10 @@ document.addEventListener('DOMContentLoaded', function() {
                                     <span class="history-item-date">${date.toLocaleString()}</span>
                                 </div>
                                 <div class="history-item-users">
-                                    <strong>From:</strong> ${item.from_username || 'Unknown'} 
-                                    <strong>→ To:</strong> ${item.to_username || 'Unknown'}
+                                    <strong>From:</strong> ${escapeHtml(item.from_display_name || 'Unknown')}
+                                    <strong>→ To:</strong> ${escapeHtml(item.to_display_name || 'Unknown')}
                                 </div>
-                                ${item.notes ? `<div class="history-item-notes">${item.notes}</div>` : ''}
+                                ${item.notes ? `<div class="history-item-notes">${escapeHtml(item.notes)}</div>` : ''}
                             </div>
                         `;
                     });
@@ -1471,11 +1522,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     html += '<h3>Request Information</h3>';
                     html += '<dl>';
                     html += `<dt>Reference No:</dt>`;
-                    html += `<dd>${request.request_no}</dd>`;
+                    html += `<dd>${escapeHtml(request.request_no)}</dd>`;
                     html += `<dt>Type:</dt>`;
-                    html += `<dd><span class="task-type-badge task-type-${task.request_type}">${request.type_label}</span></dd>`;
+                    html += `<dd><span class="task-type-badge task-type-${escapeHtml(task.request_type)}">${escapeHtml(request.type_label)}</span></dd>`;
                     html += `<dt>Status:</dt>`;
-                    html += `<dd><span class="chip chip-${request.status.toLowerCase()}">${request.status}</span></dd>`;
+                    html += `<dd><span class="chip chip-${escapeHtml(request.status.toLowerCase())}">${escapeHtml(request.status)}</span></dd>`;
                     html += `<dt>Date Created:</dt>`;
                     html += `<dd>${new Date(request.created_at).toLocaleString()}</dd>`;
                     if (request.is_priority) {
@@ -1490,22 +1541,22 @@ document.addEventListener('DOMContentLoaded', function() {
                     html += '<h3>Client Information</h3>';
                     html += '<dl>';
                     html += `<dt>Name:</dt>`;
-                    html += `<dd>${request.client_name}</dd>`;
+                    html += `<dd>${escapeHtml(request.client_name)}</dd>`;
                     html += `<dt>Contact:</dt>`;
-                    html += `<dd>${request.contact_number}</dd>`;
+                    html += `<dd>${escapeHtml(request.contact_number)}</dd>`;
                     html += `<dt>Email:</dt>`;
-                    html += `<dd>${request.email || 'N/A'}</dd>`;
+                    html += `<dd>${escapeHtml(request.email || 'N/A')}</dd>`;
                     html += `<dt>Office/Campus:</dt>`;
-                    html += `<dd>${request.office}</dd>`;
+                    html += `<dd>${escapeHtml(request.office)}</dd>`;
                     
                     // Add program/course and year level for ID requests
                     if (task.request_type === 'id_request' || task.request_type === 'replacement') {
                         html += `<dt>Program/Strand:</dt>`;
-                        html += `<dd>${request.program_strand || 'N/A'}</dd>`;
+                        html += `<dd>${escapeHtml(request.program_strand || 'N/A')}</dd>`;
                         html += `<dt>Year Level:</dt>`;
-                        html += `<dd>${request.year_level || 'N/A'}</dd>`;
+                        html += `<dd>${escapeHtml(request.year_level || 'N/A')}</dd>`;
                         html += `<dt>Section:</dt>`;
-                        html += `<dd>${request.section || 'N/A'}</dd>`;
+                        html += `<dd>${escapeHtml(request.section || 'N/A')}</dd>`;
                     }
                     
                     html += '</dl>';
@@ -1525,15 +1576,22 @@ document.addEventListener('DOMContentLoaded', function() {
                             if (request.service_types.others) html += '<li>Others</li>';
                             html += '</ul>';
                         }
-                        
+
                         html += '</div>';
                         
                         if (request.service_description) {
                             html += '<div class="detail-section full">';
                             html += '<h3>Service Description</h3>';
-                            html += `<p>${request.service_description}</p>`;
+                            html += `<p>${escapeHtml(request.service_description)}</p>`;
                             html += '</div>';
                         }
+                    }
+
+                    if (task.request_type === 'institutional_email_request') {
+                        html += '<div class="detail-section full">';
+                        html += '<h3>Issue Description</h3>';
+                        html += `<p>${escapeHtml(request.service_description || 'N/A')}</p>`;
+                        html += '</div>';
                     }
                     
                     // ID Type Section for ID requests - Full width
@@ -1543,10 +1601,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += '<dl>';
                         if (task.request_type === 'id_request') {
                             html += `<dt>ID Type:</dt>`;
-                            html += `<dd>${request.id_type || 'N/A'}</dd>`;
+                            html += `<dd>${escapeHtml(request.id_type || 'N/A')}</dd>`;
                         } else {
                             html += `<dt>OR Number:</dt>`;
-                            html += `<dd>${request.or_number || 'N/A'}</dd>`;
+                            html += `<dd>${escapeHtml(request.or_number || 'N/A')}</dd>`;
                         }
                         html += '</dl>';
                         html += '</div>';
@@ -1558,9 +1616,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += '<h3>Assignment Information</h3>';
                         html += '<dl>';
                         html += `<dt>Assigned By:</dt>`;
-                        html += `<dd>${request.assigned_by || 'Unknown'} on ${new Date(task.assigned_at).toLocaleString()}</dd>`;
+                        html += `<dd>${escapeHtml(request.assigned_by || 'Unknown')} on ${new Date(task.assigned_at).toLocaleString()}</dd>`;
                         html += `<dt>Assignment Notes:</dt>`;
-                        html += `<dd>${task.assignment_notes}</dd>`;
+                        html += `<dd>${escapeHtml(task.assignment_notes)}</dd>`;
                         html += '</dl>';
                         html += '</div>';
                     } else {
@@ -1568,7 +1626,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += '<h3>Assignment Information</h3>';
                         html += '<dl>';
                         html += `<dt>Assigned By:</dt>`;
-                        html += `<dd>${request.assigned_by || 'Unknown'} on ${new Date(task.assigned_at).toLocaleString()}</dd>`;
+                        html += `<dd>${escapeHtml(request.assigned_by || 'Unknown')} on ${new Date(task.assigned_at).toLocaleString()}</dd>`;
                         html += '</dl>';
                         html += '</div>';
                     }

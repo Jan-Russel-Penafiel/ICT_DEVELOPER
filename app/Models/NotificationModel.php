@@ -31,11 +31,13 @@ final class NotificationModel extends BaseIctModel
      */
     public function getUnreadForUser(int $userId, int $limit = 50): array
     {
-        return $this->where('user_id', $userId)
+        $notifications = $this->where('user_id', $userId)
             ->where('is_read', 0)
             ->orderBy('created_at', 'DESC')
             ->limit($limit)
             ->findAll();
+
+        return $this->addActorDisplayLabels($notifications);
     }
 
     /**
@@ -88,12 +90,28 @@ final class NotificationModel extends BaseIctModel
     {
         $isSupervisorRoute = $assignmentStage === 'supervisor';
         $requesterName = $data['client_name'] ?? $data['student_name'] ?? $data['requester_name'] ?? 'Client';
-        $message = sprintf(
-            $isSupervisorRoute ? 'New request routed to you for supervision: %s - %s (%s)' : 'New task assigned: %s - %s (%s)',
-            $data['request_no'] ?? 'Unknown',
-            $requesterName,
-            $data['office'] ?? $data['campus'] ?? 'Office'
-        );
+        if ($isSupervisorRoute) {
+            $message = sprintf(
+                'New request routed to you for supervision: %s - %s (%s)',
+                $data['request_no'] ?? 'Unknown',
+                $requesterName,
+                $data['office'] ?? $data['campus'] ?? 'Office'
+            );
+        } elseif ($requestType === 'institutional_email_request') {
+            $message = sprintf(
+                'New %s assigned: %s - %s',
+                $data['request_label'] ?? 'institutional email repair',
+                $data['request_no'] ?? 'Unknown',
+                $requesterName
+            );
+        } else {
+            $message = sprintf(
+                'New task assigned: %s - %s (%s)',
+                $data['request_no'] ?? 'Unknown',
+                $requesterName,
+                $data['office'] ?? $data['campus'] ?? 'Office'
+            );
+        }
 
         $data['assignment_stage'] = $assignmentStage;
         $notificationId = $this->insert([
@@ -184,8 +202,9 @@ final class NotificationModel extends BaseIctModel
             'replacement' => 'Lost-ID replacement request',
             'reset' => 'password reset request',
             'repair_request' => 'ICT service request',
+            'institutional_email_request' => 'institutional email repair request',
         ];
-        $requestLabel = $requestLabels[$requestType] ?? 'service request';
+        $requestLabel = $data['request_label'] ?? $requestLabels[$requestType] ?? 'service request';
         $requestNo = $data['request_no'] ?? 'Unknown';
         $requester = $data['requester_name'] ?? $data['student_name'] ?? $data['client_name'] ?? 'Requester';
         $message = sprintf('New %s submitted: %s - %s', $requestLabel, $requestNo, $requester);
@@ -224,9 +243,74 @@ final class NotificationModel extends BaseIctModel
      */
     public function getNotificationsForUser(int $userId, int $page = 1, int $perPage = 50): array
     {
-        return $this->where('user_id', $userId)
+        $notifications = $this->where('user_id', $userId)
             ->orderBy('created_at', 'DESC')
             ->paginate($perPage, 'default', $page);
+
+        return $this->addActorDisplayLabels($notifications);
+    }
+
+    /**
+     * Replace stored actor usernames with their current full name and role for display.
+     */
+    private function addActorDisplayLabels(array $notifications): array
+    {
+        $actorNames = [];
+        foreach ($notifications as $notification) {
+            $data = json_decode($notification['data'] ?? '{}', true);
+            if (! is_array($data)) {
+                continue;
+            }
+
+            foreach (['staff_name', 'from_user'] as $field) {
+                if (! empty($data[$field])) {
+                    $actorNames[] = (string) $data[$field];
+                }
+            }
+        }
+
+        $actorNames = array_values(array_unique($actorNames));
+        if ($actorNames === []) {
+            return $notifications;
+        }
+
+        $users = db_connect()->table('users')
+            ->select('users.username, users.full_name, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
+            ->whereIn('users.username', $actorNames)
+            ->groupBy('users.id')
+            ->get()
+            ->getResultArray();
+
+        $labels = [];
+        foreach ($users as $user) {
+            $labels[$user['username']] = staff_account_label($user);
+        }
+
+        foreach ($notifications as &$notification) {
+            $data = json_decode($notification['data'] ?? '{}', true);
+            if (! is_array($data)) {
+                continue;
+            }
+
+            $message = $notification['message'] ?? '';
+            foreach (['staff_name', 'from_user'] as $field) {
+                $actorName = (string) ($data[$field] ?? '');
+                if ($actorName === '' || ! isset($labels[$actorName])) {
+                    continue;
+                }
+
+                $suffix = ' by ' . $actorName;
+                if (substr($message, -strlen($suffix)) === $suffix) {
+                    $message = substr($message, 0, -strlen($suffix)) . ' by ' . $labels[$actorName];
+                }
+            }
+
+            $notification['display_message'] = $message;
+        }
+        unset($notification);
+
+        return $notifications;
     }
 
     /**
@@ -261,74 +345,17 @@ final class NotificationModel extends BaseIctModel
     private function sendEmailNotification(int $userId, string $type, array $data): void
     {
         try {
-            // Get user's email
-            $userModel = auth()->getProvider();
-            $user = $userModel->findById($userId);
-            
-            if ($user === null) {
-                log_message('warning', "Cannot send email notification: User {$userId} not found");
-                return;
-            }
+            $queueId = (new EmailNotificationQueueModel())->enqueue(
+                $userId,
+                $type,
+                array_merge($data, ['request_type' => $data['request_type'] ?? 'repair_request'])
+            );
 
-            $userEmail = $user->getEmail();
-            $userName = $user->username ?? 'User';
-
-            if (empty($userEmail)) {
-                log_message('warning', "Cannot send email notification: User {$userId} (username: {$userName}) has no email address");
-                return;
+            if ($queueId === false) {
+                log_message('error', "Failed to queue {$type} email notification for user {$userId}");
             }
-
-            // Check if centralized email is configured
-            $emailConfig = config('Email');
-            $recipientEmail = $userEmail;
-            $recipientName = $userName;
-            
-            // For assignment notifications, always send to the staff member's actual email
-            // This ensures staff get notified when Superusers/Chairpersons assign tasks to them
-            if ($type === 'assignment' && !empty($userEmail)) {
-                $recipientEmail = $userEmail;
-                $recipientName = $userName;
-                log_message('info', "Sending assignment email notification to staff user {$userId} ({$userName}) at {$userEmail}");
-            } elseif (!empty($emailConfig->centralizedNotificationEmail)) {
-                // For other notification types, use centralized email if configured
-                $recipientEmail = $emailConfig->centralizedNotificationEmail;
-                $recipientName = 'ICT System Administrator';
-                log_message('info', "Sending {$type} email notification for user {$userId} ({$userName}) to centralized email: {$recipientEmail}");
-            } else {
-                log_message('info', "Sending {$type} email notification to user {$userId} ({$userName}) at {$userEmail}");
-            }
-
-            // Send email using EmailService
-            $emailService = new \App\Services\EmailService();
-            
-            $emailSent = false;
-            switch ($type) {
-                case 'assignment':
-                    $emailSent = $emailService->sendAssignmentNotification($recipientEmail, $recipientName, $data);
-                    break;
-                
-                case 'status_update':
-                    $emailSent = $emailService->sendStatusUpdateNotification($recipientEmail, $recipientName, $data);
-                    break;
-                
-                case 'task_routed':
-                    $emailSent = $emailService->sendTaskRoutedNotification($recipientEmail, $recipientName, $data);
-                    break;
-                
-                default:
-                    log_message('warning', "Unknown notification type: {$type}");
-                    return;
-            }
-
-            if ($emailSent) {
-                log_message('info', "Email notification sent successfully to {$recipientEmail}");
-            } else {
-                log_message('warning', "Email notification failed to send to {$recipientEmail}");
-            }
-        } catch (\Exception $e) {
-            // Log error but don't break the notification creation
-            log_message('error', 'Failed to send email notification: ' . $e->getMessage());
-            log_message('error', 'Stack trace: ' . $e->getTraceAsString());
+        } catch (\Throwable $exception) {
+            log_message('error', 'Failed to queue email notification: ' . $exception->getMessage());
         }
     }
 }

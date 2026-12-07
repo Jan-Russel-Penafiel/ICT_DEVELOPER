@@ -21,10 +21,14 @@ The system sends emails for the following events:
 3. **Task Routing** (Staff → Staff)
    - When a staff member routes/passes a task to another staff member
 
+4. **Requester Status Update**
+   - When the status of a submitted request changes and a valid requester email is available
+
 ### Notification Recipients
 
 - **Staff Members**: Receive emails when assigned tasks or receive routed tasks
 - **Chairpersons (Superusers)**: Receive emails when staff update task status
+- **Requesters**: Receive email when their request status changes, if a valid email address is stored for the request
 
 ## Email Configuration
 
@@ -181,7 +185,13 @@ Status Changed:
 [View Task Details Button]
 ```
 
-### 3. Task Routed Email
+### 3. Requester Status Update Email
+
+After a request status change is committed, the system emails the requester when it can resolve a valid address: Campus ID and replacement requests use the student's stored email; password-reset requests use an email entered in the contact field or the linked student's email; institutional-email repair requests use the listed institutional email. ICT service requests currently do not store a requester email, so those updates are skipped.
+
+Missing/invalid addresses and SMTP delivery failures are logged and do not undo a status change.
+
+### 4. Task Routed Email
 
 **Sent to:** Staff member receiving the routed task
 

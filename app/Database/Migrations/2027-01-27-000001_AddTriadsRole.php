@@ -20,7 +20,7 @@ class AddTriadsRole extends Migration
             $table->insert([
                 'group' => 'triads',
                 'title' => 'Triads (ICT In-charge)',
-                'description' => 'Supervises incoming ICT requests and assigns them to MIT or MIS chairpersons.',
+                'description' => 'Supervises incoming ICT requests and assigns them to the department chiefs.',
             ]);
         }
     }

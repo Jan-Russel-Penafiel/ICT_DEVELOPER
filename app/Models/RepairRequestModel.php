@@ -45,17 +45,27 @@ final class RepairRequestModel extends BaseIctModel
     {
         $query = $this->select('repair_requests.*, 
                             received_staff.username as received_by_name,
+                            received_staff.username as received_by_username,
+                            COALESCE(NULLIF(received_staff.full_name, \'\'), received_staff.username) as received_by_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = received_staff.id) as received_by_roles,
                             assessed_staff.username as assessed_by_name,
+                            assessed_staff.username as assessed_by_username,
+                            COALESCE(NULLIF(assessed_staff.full_name, \'\'), assessed_staff.username) as assessed_by_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assessed_staff.id) as assessed_by_roles,
                             ta.assigned_to_user_id,
                             assigned_user.username as assigned_to_username,
+                            COALESCE(NULLIF(assigned_user.full_name, \'\'), assigned_user.username) as assigned_to_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_user.id) as assigned_to_roles,
                             ta.assigned_at,
                             supervisor_assignment.assigned_to_user_id as supervisor_user_id,
                             supervisor_user.username as supervisor_username,
+                            COALESCE(NULLIF(supervisor_user.full_name, \'\'), supervisor_user.username) as supervisor_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = supervisor_user.id) as supervisor_roles,
                             supervisor_assignment.assigned_at as supervisor_assigned_at,
                             supervisor_assigner.username as supervisor_assigned_by_username,
                             CASE
-                                WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mit_chairperson") THEN "MIT Chairperson"
-                                WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mis_chairperson") THEN "MIS Chairperson"
+                                WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "chief_ict") THEN "Chief - Information Communication Technology"
+                                WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "chief_mis") THEN "Chief - Management Information System"
                                 ELSE "Supervisor"
                             END as supervisor_role,
                             supervisor_assignment.risk_level as supervisor_risk_level')
@@ -77,7 +87,7 @@ final class RepairRequestModel extends BaseIctModel
             $departmentIds = $departmentStaffIds === [] ? [-1] : $departmentStaffIds;
             $query->groupStart()->whereIn('ta.assigned_to_user_id', $departmentIds);
             $user = auth()->user();
-            if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+            if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
                 $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
             } else {
                 $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $departmentIds);

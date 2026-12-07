@@ -27,11 +27,34 @@
         padding: 12px;
     }
 
+    .print-page-heading {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .print-page-heading header {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .print-button {
+        flex: 0 0 auto;
+    }
+
+    .print-button button {
+        padding: 7px 12px;
+    }
+
     @media print {
         body {
             max-width: none;
             margin: 0;
-            font: 10pt Arial, sans-serif;
+            font: 8pt Arial, sans-serif;
+        }
+
+        header h1 {
+            font-size: 12pt;
         }
 
         button {
@@ -40,10 +63,15 @@
     }
 </style>
 <?= view('components/print_letterhead') ?>
-<header>
-    <h1>Official Receipt</h1>
-    <p>Receipt number: <strong><?= esc($receipt['or_number']) ?></strong></p>
-</header>
+<div class="print-page-heading">
+    <header>
+        <h1>Official Receipt</h1>
+        <p>Receipt number: <strong><?= esc($receipt['or_number']) ?></strong></p>
+    </header>
+    <div class="print-button">
+        <button type="button" onclick="window.print()">Print Official Receipt</button>
+    </div>
+</div>
 <table>
     <tr>
         <td>Student number</td>
@@ -70,4 +98,3 @@
         <td><?= esc($receipt['reference_no']) ?></td>
     </tr>
 </table>
-<p><button type="button" onclick="window.print()">Print Official Receipt</button></p>

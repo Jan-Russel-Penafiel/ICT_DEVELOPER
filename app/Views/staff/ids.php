@@ -3,6 +3,13 @@
 <?php
 $requests = $requests ?? [];
 $campuses = $campuses ?? [];
+$idStatusTransitions = [
+    'submitted' => ['verified', 'needs_correction', 'rejected'],
+    'needs_correction' => ['verified', 'rejected'],
+    'verified' => ['printed'],
+    'paid' => ['printed'],
+    'printed' => ['released'],
+];
 ?>
 <header class="page-heading">
     <div>
@@ -41,10 +48,13 @@ $campuses = $campuses ?? [];
                 <?php foreach ($requests as $item):
                     $hasStaffAssignee = !empty($item['assigned_to_username']);
                     $hasSupervisorAssignee = !empty($item['supervisor_username']);
-                    $isAssignedHighRiskSupervisor = staff_can('mit_chairperson', 'mis_chairperson')
+                    $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
+                    $isAssignedStaff = ! $isChairperson && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+                    $isAssignedHighRiskSupervisor = $isChairperson
                         && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
                         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-                    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedHighRiskSupervisor;
+                    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+                    $nextStatuses = $idStatusTransitions[strtolower((string) $item['status'])] ?? [];
                 ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
                         <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
@@ -55,12 +65,11 @@ $campuses = $campuses ?? [];
                         <td><span class="risk-chip risk-<?= esc($riskLevel ?? 'unset') ?>"><?= $riskLevel === null ? 'Not set' : ucfirst($riskLevel) . ' Risk' ?></span></td>
                         <td>
                             <?php if ($hasStaffAssignee): ?>
-                                <strong>Assigned:</strong> <?= esc($item['assigned_to_username']) ?>
+                                <strong>Assigned:</strong> <?= esc(staff_account_label($item)) ?>
                                 <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
                             <?php endif; ?>
                             <?php if ($hasSupervisorAssignee): ?>
-                                <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc($item['supervisor_username']) ?>
-                                <br><small class="muted"><?= esc($item['supervisor_role']) ?> · Assigned by Triads (ICT In-charge): <?= esc($item['supervisor_assigned_by_username'] ?? 'Unknown') ?><?php if (!empty($item['supervisor_assigned_at'])): ?> · <?= date('M d, Y', strtotime($item['supervisor_assigned_at'])) ?><?php endif; ?></small>
+                                <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc(staff_account_label($item, 'supervisor_')) ?>
                             <?php endif; ?>
                             <?php if (!$hasStaffAssignee && !$hasSupervisorAssignee): ?>
                                 <span class="muted">Unassigned</span>
@@ -69,7 +78,7 @@ $campuses = $campuses ?? [];
                         <td>
                             <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
                                 
-                                <?php if (staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                                <?php if (staff_can('ict_director', 'chief_ict', 'chief_mis', 'superstaff')): ?>
                                     <?php 
                                     // Don't show assign button for completed/rejected/cancelled/released
                                     $isCompleted = in_array(strtolower($item['status']), ['released', 'rejected', 'cancelled'], true);
@@ -102,12 +111,15 @@ $campuses = $campuses ?? [];
 </section>
 <?php foreach ($requests as $item): ?>
     <?php
-    $isAssignedHighRiskSupervisor = staff_can('mit_chairperson', 'mis_chairperson')
+    $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
+    $isAssignedStaff = ! $isChairperson && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+    $isAssignedHighRiskSupervisor = $isChairperson
         && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedHighRiskSupervisor;
+    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+    $nextStatuses = $idStatusTransitions[strtolower((string) $item['status'])] ?? [];
     ?>
-    <?php if ($canChangeStatus): ?>
+    <?php if ($canChangeStatus && $nextStatuses !== []): ?>
     <dialog id="id-status-<?= esc((string) $item['id']) ?>" class="modal modal-wide">
         <header class="modal-header">
             <div>
@@ -116,7 +128,7 @@ $campuses = $campuses ?? [];
             </div><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach (staff_can('registrar') && ! staff_can('admin', 'ict') ? ['released'] : ['verified', 'needs_correction', 'printed', 'released', 'rejected'] as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
+            <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach ($nextStatuses as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update request</button></div>
             </form>
         </div>

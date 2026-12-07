@@ -11,10 +11,15 @@ use CodeIgniter\Shield\Entities\User;
 
 /**
  * StaffManagementController
- * Manages staff members for MIT/MIS Chairpersons
+ * Manages staff members for MIT/Chief - Management Information Systems
  */
 final class StaffManagementController extends BaseController
 {
+    private const ASSIGNABLE_STAFF_ROLES = [
+        'ict' => 'ICT Staff',
+        'id_staff' => 'ID Staff',
+    ];
+
     private StaffProfileModel $profileModel;
     private TaskAssignmentModel $assignmentModel;
 
@@ -39,11 +44,11 @@ final class StaffManagementController extends BaseController
             $misStaff = $this->profileModel->getStaffByDepartment('MIS');
             $staff = array_merge($mitStaff, $misStaff);
             $viewType = 'all';
-        } elseif ($user->inGroup('mit_chairperson')) {
+        } elseif ($user->inGroup('chief_ict')) {
             $department = 'MIT';
             $staff = $this->profileModel->getStaffByDepartment('MIT');
             $viewType = 'department';
-        } elseif ($user->inGroup('mis_chairperson')) {
+        } elseif ($user->inGroup('chief_mis')) {
             $department = 'MIS';
             $staff = $this->profileModel->getStaffByDepartment('MIS');
             $viewType = 'department';
@@ -70,8 +75,9 @@ final class StaffManagementController extends BaseController
         
         // Filter out users who are already staff
         $existingStaffIds = array_column($staff, 'user_id');
-        $availableUsers = array_filter($allUsers, function($u) use ($existingStaffIds) {
-            return !in_array($u->id, $existingStaffIds) && $u->inGroup('ict');
+        $assignableRoles = array_keys(self::ASSIGNABLE_STAFF_ROLES);
+        $availableUsers = array_filter($allUsers, function ($u) use ($existingStaffIds, $assignableRoles) {
+            return ! in_array($u->id, $existingStaffIds) && $u->inGroup(...$assignableRoles);
         });
 
         // Get department filter from query string
@@ -83,6 +89,7 @@ final class StaffManagementController extends BaseController
             'viewType' => $viewType,
             'availableUsers' => $availableUsers,
             'departmentFilter' => $departmentFilter,
+            'staffRoles' => self::ASSIGNABLE_STAFF_ROLES,
         ]);
     }
 
@@ -109,16 +116,24 @@ final class StaffManagementController extends BaseController
         $user = auth()->user();
         $userId = (int) $data['user_id'];
         $department = $data['department'];
+        $staffUser = auth()->getProvider()->findById($userId);
+
+        if ($staffUser === null || ! $staffUser->inGroup(...array_keys(self::ASSIGNABLE_STAFF_ROLES))) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Choose an existing staff account with an assignable staff role.',
+            ])->setStatusCode(400);
+        }
 
         // Verify chairperson can add to this department
-        if ($user->inGroup('mit_chairperson') && $department !== 'MIT') {
+        if ($user->inGroup('chief_ict') && $department !== 'MIT') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only add staff to MIT department',
             ])->setStatusCode(403);
         }
 
-        if ($user->inGroup('mis_chairperson') && $department !== 'MIS') {
+        if ($user->inGroup('chief_mis') && $department !== 'MIS') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only add staff to MIS department',
@@ -160,7 +175,7 @@ final class StaffManagementController extends BaseController
             'username' => 'required|min_length[3]|max_length[50]|is_unique[' . $tables['users'] . '.username]',
             'email' => 'required|valid_email|is_unique[' . $tables['identities'] . '.secret]',
             'password' => 'required|min_length[8]',
-            'role' => 'required|max_length[100]',
+            'role' => 'required|in_list[' . implode(',', array_keys(self::ASSIGNABLE_STAFF_ROLES)) . ']',
             'department' => 'required|in_list[MIT,MIS]',
         ];
 
@@ -178,14 +193,14 @@ final class StaffManagementController extends BaseController
         $role = $data['role'];
 
         // Verify chairperson can create in this department
-        if ($user->inGroup('mit_chairperson') && $department !== 'MIT') {
+        if ($user->inGroup('chief_ict') && $department !== 'MIT') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only create staff accounts for MIT department',
             ])->setStatusCode(403);
         }
 
-        if ($user->inGroup('mis_chairperson') && $department !== 'MIS') {
+        if ($user->inGroup('chief_mis') && $department !== 'MIS') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only create staff accounts for MIS department',
@@ -217,8 +232,8 @@ final class StaffManagementController extends BaseController
             $newUser = $users->findById($userId);
             $newUser->addGroup($role);
 
-            // Create staff profile with department assignment (only for ICT staff)
-            if ($role === 'ict') {
+            // Persist each department staff account in the My Staff listing.
+            if (isset(self::ASSIGNABLE_STAFF_ROLES[$role])) {
                 $this->profileModel->insert([
                     'user_id' => $userId,
                     'department' => $department,
@@ -259,14 +274,14 @@ final class StaffManagementController extends BaseController
         $staffDepartment = $this->profileModel->getDepartmentForUser($userId);
 
         // Verify chairperson can remove from this department
-        if ($user->inGroup('mit_chairperson') && $staffDepartment !== 'MIT') {
+        if ($user->inGroup('chief_ict') && $staffDepartment !== 'MIT') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only remove staff from MIT department',
             ])->setStatusCode(403);
         }
 
-        if ($user->inGroup('mis_chairperson') && $staffDepartment !== 'MIS') {
+        if ($user->inGroup('chief_mis') && $staffDepartment !== 'MIS') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'You can only remove staff from MIS department',
@@ -325,14 +340,14 @@ final class StaffManagementController extends BaseController
         $staffDepartment = $this->profileModel->getDepartmentForUser($userId);
 
         // Verify access
-        if ($user->inGroup('mit_chairperson') && $staffDepartment !== 'MIT') {
+        if ($user->inGroup('chief_ict') && $staffDepartment !== 'MIT') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Access denied',
             ])->setStatusCode(403);
         }
 
-        if ($user->inGroup('mis_chairperson') && $staffDepartment !== 'MIS') {
+        if ($user->inGroup('chief_mis') && $staffDepartment !== 'MIS') {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Access denied',
@@ -366,7 +381,13 @@ final class StaffManagementController extends BaseController
         $supervisorName = null;
         if ($profile && $profile['supervisor_user_id']) {
             $supervisor = $userModel->findById($profile['supervisor_user_id']);
-            $supervisorName = $supervisor->username ?? null;
+            $supervisorName = $supervisor !== null
+                ? staff_account_label([
+                    'full_name' => $supervisor->full_name ?? '',
+                    'username' => $supervisor->username ?? '',
+                    'roles' => $supervisor->getGroups() ?? [],
+                ])
+                : null;
         }
 
         // Get email
@@ -377,6 +398,7 @@ final class StaffManagementController extends BaseController
             'staff' => [
                 'id' => $userId,
                 'username' => $staffUser->username ?? 'Unknown',
+                'full_name' => trim((string) ($staffUser->full_name ?? '')) ?: ($staffUser->username ?? 'Unknown'),
                 'email' => $email,
                 'department' => $staffDepartment,
                 'role' => $primaryRole,

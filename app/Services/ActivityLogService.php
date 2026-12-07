@@ -132,7 +132,8 @@ final class ActivityLogService
     public function getActiveUsers(): array
     {
         return $this->model->builder()
-            ->select('users.id, users.username, auth_identities.secret as email')
+            ->select("users.id, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, auth_identities.secret as email")
+            ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = activity_logs.user_id', 'left')
             ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
             ->distinct()
@@ -148,14 +149,13 @@ final class ActivityLogService
     {
         $logs = $this->model->getFiltered($filters, 10000, 0);
         
-        $csv = "ID,User Email,Username,Action,Module,Description,IP Address,Date/Time\n";
+        $csv = "ID,User,Action,Module,Description,IP Address,Date/Time\n";
         
         foreach ($logs as $log) {
             $csv .= sprintf(
-                "%d,%s,%s,%s,%s,%s,%s,%s\n",
+                "%d,%s,%s,%s,%s,%s,%s\n",
                 $log['id'],
-                $this->escapeCsv($log['email'] ?? ''),
-                $this->escapeCsv($log['username'] ?? ''),
+                $this->escapeCsv(staff_account_label($log)),
                 $this->escapeCsv($log['action']),
                 $this->escapeCsv($log['module']),
                 $this->escapeCsv($log['description']),

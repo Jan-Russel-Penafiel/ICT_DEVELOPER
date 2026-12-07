@@ -39,6 +39,10 @@ final class StatusTransitionService
         
         $this->db->transComplete();
         if (! $this->db->transStatus()) throw new DomainException('Could not record status change.');
+
+        if (in_array($entityType, ['repair_request', 'institutional_email_request', 'reset_request', 'id_request'], true)) {
+            (new RequestStatusEmailNotifier())->notify($entityType, $row, $from, $to);
+        }
     }
     
     /**
@@ -51,7 +55,8 @@ final class StatusTransitionService
             $notificationModel = new NotificationModel();
             
             // Get current assignment to find who assigned the task (supervisor)
-            $assignment = $assignmentModel->getCurrentAssignment($requestId, $requestType);
+            $assignment = $assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff')
+                ?? $assignmentModel->getCurrentAssignment($requestId, $requestType, 'supervisor');
             
             if ($assignment === null) {
                 // No assignment found, no notification needed
@@ -76,7 +81,7 @@ final class StatusTransitionService
             $clientName = 'N/A';
             $office = 'N/A';
             
-            if ($requestType === 'repair_request') {
+            if ($requestType === 'repair_request' || $requestType === 'institutional_email_request') {
                 $requestNo = $request['request_no'] ?? $requestNo;
                 $clientName = $request['client_name'] ?? $clientName;
                 $office = $request['office'] ?? $office;
@@ -157,9 +162,9 @@ final class StatusTransitionService
             // Determine which chairperson group to notify based on department
             $chairpersonGroup = null;
             if (strtoupper($department) === 'MIT') {
-                $chairpersonGroup = 'mit_chairperson';
+                $chairpersonGroup = 'chief_ict';
             } elseif (strtoupper($department) === 'MIS') {
-                $chairpersonGroup = 'mis_chairperson';
+                $chairpersonGroup = 'chief_mis';
             }
             
             log_message('debug', "Chairperson group determined: " . ($chairpersonGroup ?? 'NONE'));

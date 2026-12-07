@@ -11,8 +11,8 @@ use CodeIgniter\Shield\Entities\User;
  * SuperStaff Account Seeder
  * 
  * Creates a SuperStaff account with equivalent permissions to:
- * - Superuser MIT (MIT Chairperson role)
- * - MIS Chairperson role
+ * - Superuser MIT (Chief - Information Communication Technology role)
+ * - Chief - Management Information System role
  * 
  * This account has full departmental management capabilities including:
  * - Repairs management
@@ -74,7 +74,7 @@ class SuperStaffSeeder extends Seeder
                 throw new \RuntimeException('Failed to load created SuperStaff user.');
             }
             
-            // Add SuperStaff group (combined MIT/MIS chairperson permissions)
+            // Add SuperStaff group (combined Chief - Information Communication Technology or Chief - Management Information System permissions)
             $user->addGroup('superstaff');
             
             // Create staff profile entry (no specific campus or supervisor assignment)

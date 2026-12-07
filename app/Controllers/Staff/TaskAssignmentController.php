@@ -40,28 +40,27 @@ final class TaskAssignmentController extends BaseController
 
         if ($user->inGroup('triads')) {
             // ICT In-charge receives every request first and assigns it to the
-            // appropriate MIT or MIS chairperson.
+            // appropriate Chief - Information Communication Technology or Chief - Management Information System.
             $chairpersons = $db->table('users')
-                ->select('users.id as user_id, users.username, auth_groups_users.group')
+                ->select("users.id as user_id, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, auth_groups_users.group AS role, (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles")
                 ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                ->whereIn('auth_groups_users.group', ['mit_chairperson', 'mis_chairperson'])
+                ->whereIn('auth_groups_users.group', ['chief_ict', 'chief_mis'])
                 ->where('users.active', 1)
                 ->where('users.deleted_at', null)
                 ->get()
                 ->getResultArray();
 
             foreach ($chairpersons as $chairperson) {
-                $chairperson['department_label'] = $chairperson['group'] === 'mit_chairperson'
-                    ? 'MIT Chairperson'
-                    : 'MIS Chairperson';
-                unset($chairperson['group']);
+                $chairperson['department_label'] = $chairperson['role'] === 'chief_ict'
+                    ? 'Chief - Information Communication Technology'
+                    : 'Chief - Management Information System';
                 $allStaff[] = $chairperson;
             }
 
             // High Risk requests can also be routed to Superusers / Administrators.
             if ($riskLevel === 'high') {
                 $superusers = $db->table('users')
-                    ->select('users.id as user_id, users.username')
+                    ->select("users.id as user_id, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, auth_groups_users.group AS role, (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles")
                     ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
                     ->whereIn('auth_groups_users.group', ['superuser', 'admin'])
                     ->where('users.active', 1)
@@ -90,18 +89,18 @@ final class TaskAssignmentController extends BaseController
                 $allStaff[] = $member;
             }
             
-        } elseif ($user->inGroup('mit_chairperson')) {
+        } elseif ($user->inGroup('chief_ict')) {
             $allStaff = $this->taskService->getStaffForDepartment('MIT');
             // Add department label
             foreach ($allStaff as &$member) {
-                $member['department_label'] = 'MIT Chairperson';
+                $member['department_label'] = 'Chief - Information Communication Technology';
             }
             
-        } elseif ($user->inGroup('mis_chairperson')) {
+        } elseif ($user->inGroup('chief_mis')) {
             $allStaff = $this->taskService->getStaffForDepartment('MIS');
             // Add department label
             foreach ($allStaff as &$member) {
-                $member['department_label'] = 'MIS Chairperson';
+                $member['department_label'] = 'Chief - Management Information System';
             }
             
         } else {
@@ -111,11 +110,11 @@ final class TaskAssignmentController extends BaseController
             ])->setStatusCode(403);
         }
 
-        if ($user->inGroup('mit_chairperson') || $user->inGroup('mis_chairperson')) {
+        if ($user->inGroup('chief_ict') || $user->inGroup('chief_mis')) {
             $excludedRoleUserIds = array_map('intval', array_column(
                 $db->table('auth_groups_users')
                     ->select('user_id')
-                    ->whereIn('group', ['mit_chairperson', 'mis_chairperson', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
+                    ->whereIn('group', ['chief_ict', 'chief_mis', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
                     ->get()
                     ->getResultArray(),
                 'user_id'
@@ -126,9 +125,9 @@ final class TaskAssignmentController extends BaseController
             ));
         }
         
-        if (! $user->inGroup('triads', 'mit_chairperson', 'mis_chairperson')) {
+        if (! $user->inGroup('triads', 'chief_ict', 'chief_mis')) {
             $superusers = $db->table('users')
-                ->select('users.id as user_id, users.username')
+                ->select("users.id as user_id, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, auth_groups_users.group AS role, (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles")
                 ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
                 ->whereIn('auth_groups_users.group', ['superuser', 'admin'])
                 ->where('users.active', 1)
@@ -150,13 +149,12 @@ final class TaskAssignmentController extends BaseController
             if (!in_array($userId, $seenIds, true)) {
                 $username = $member['username'];
                 $department = $member['department_label'] ?? 'Unknown';
-                
-                // Format display name with department
-                $displayName = "{$username} ({$department})";
+                $displayName = staff_account_label($member);
                 
                 $uniqueStaff[] = [
                     'user_id' => $userId,
                     'username' => $username,
+                    'full_name' => $member['full_name'] ?? $username,
                     'display_name' => $displayName,
                     'department' => $department,
                 ];
@@ -197,6 +195,7 @@ final class TaskAssignmentController extends BaseController
                 'repair' => 'repair_request',
                 'replacement' => 'replacement',
                 'reset' => 'reset',
+                'institutional_email_request' => 'institutional_email_request',
                 'account' => 'repair_request',
                 'task' => 'repair_request', // default fallback
                 'id_request' => 'id_request', // already in correct format
@@ -276,8 +275,8 @@ final class TaskAssignmentController extends BaseController
             ])->setStatusCode(409);
         }
 
-        // High Risk: eligible groups are MIT chairperson, MIS chairperson, superuser, admin
-        $eligibleGroups = ['mit_chairperson', 'mis_chairperson', 'superuser', 'admin'];
+        // High Risk: eligible groups are the department chiefs, superuser, and admin.
+        $eligibleGroups = ['chief_ict', 'chief_mis', 'superuser', 'admin'];
 
         $isEligibleSupervisor = $db->table('users')
             ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
@@ -290,7 +289,7 @@ final class TaskAssignmentController extends BaseController
         if (! $isEligibleSupervisor) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'High Risk requests can only be assigned to an active MIT Chairperson, MIS Chairperson, or Superuser/Administrator.',
+                'message' => 'High Risk requests can only be assigned to an active Chief - Information Communication Technology, Chief - Management Information System, or Superuser/Administrator.',
             ])->setStatusCode(403);
         }
 
@@ -343,6 +342,7 @@ final class TaskAssignmentController extends BaseController
             $table = match ($requestType) {
                 'id_request', 'replacement' => 'id_requests',
                 'reset' => 'reset_requests',
+                'institutional_email_request' => 'institutional_email_requests',
                 default => 'repair_requests',
             };
             $db->table($table)->where('id', $requestId)->update(['risk_level' => $riskLevel]);

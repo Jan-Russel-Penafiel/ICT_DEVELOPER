@@ -296,7 +296,7 @@
                 background: #fff !important;
                 color: #111 !important;
                 font-family: Arial, sans-serif !important;
-                font-size: 10pt !important;
+                font-size: 9pt !important;
                 overflow: visible !important;
             }
 
@@ -343,7 +343,11 @@
                 width: 100% !important;
                 border-collapse: collapse !important;
                 font-family: Arial, sans-serif !important;
-                font-size: 9pt !important;
+                font-size: 8pt !important;
+            }
+
+            .data-table {
+                font-size: 8pt !important;
             }
 
             th,
@@ -375,7 +379,7 @@
 
             .page-heading h1 {
                 color: #111 !important;
-                font-size: 15pt !important;
+                font-size: 12pt !important;
             }
 
             .page-heading .muted,
@@ -440,7 +444,7 @@ if ($validationErrors) {
     <div class="nav-shell">
         <button class="nav-toggle" type="button" aria-label="Open navigation menu" aria-controls="site-navigation" aria-expanded="false">&#9776;</button>
         <a class="brand" href="<?= site_url('/') ?>">
-            <img src="<?= base_url('ccslogo.png') ?>" alt="">
+            <img src="<?= base_url('ict.png') ?>" alt="">
             <span class="brand-copy"><strong>SKSU-IOMS</strong><small>Service Portal</small></span>
         </a>
         <nav id="site-navigation" class="site-nav" aria-label="Main navigation">
@@ -454,7 +458,6 @@ if ($validationErrors) {
                         <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
                     <?php endif ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
-                    <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>Activity Logs</span></a>
                 <?php elseif (auth()->user()->inGroup('ict_director')): ?>
                     <!-- ICT Director Navigation - Only Overview, Accomplished Reports, Tasks Monitoring, and Staff Accounts -->
                     <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
@@ -465,34 +468,33 @@ if ($validationErrors) {
                     <!-- Navigation for other staff members -->
                     <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
                     
-                    <?php if (staff_can('admin', 'ict', 'registrar') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                    <?php if (staff_can('admin', 'ict', 'registrar', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
                         <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict', 'cashier') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                    <?php if (staff_can('admin', 'ict', 'cashier', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
                         <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                    <?php if (staff_can('admin') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff')): ?>
                         <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                    <?php if (staff_can('admin', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff', 'superuser')): ?>
                         <a href="<?= site_url('staff/accounts') ?>"><svg class="nav-icon"><use href="#icon-accounts"></use></svg><span>Accounts</span></a>
-                        <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
-                        <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
+                        <?php if (staff_can('admin', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
+                            <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
+                            <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
+                        <?php endif ?>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict') || auth()->user()->inGroup('mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
+                    <?php if (staff_can('admin', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
                         <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
                     <?php endif ?>
                     
-                    <?php if (!auth()->user()->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'mit_chairperson', 'mis_chairperson', 'superstaff')): ?>
-                        <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>My Activity</span></a>
-                    <?php endif ?>
                 <?php endif ?>
                 
-                <?php if (!auth()->user()->inGroup('triads', 'superstaff') && auth()->user()->inGroup('mit_chairperson', 'mis_chairperson') && !staff_can('admin')): ?>
+                <?php if (!auth()->user()->inGroup('triads', 'superstaff') && auth()->user()->inGroup('chief_ict', 'chief_mis') && !staff_can('admin')): ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
                 <?php endif ?>
                 
@@ -500,9 +502,6 @@ if ($validationErrors) {
                     <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff users</span></a>
                 <?php endif ?>
                 
-                <?php if (auth()->user()->inGroup('superadmin', 'admin', 'ict_director', 'mit_chairperson', 'mis_chairperson')): ?>
-                    <a href="<?= site_url('staff/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>All Activity Logs</span></a>
-                <?php endif ?>
             <?php else: ?>
                 <a href="<?= site_url('/') ?>"><svg class="nav-icon"><use href="#icon-home"></use></svg><span>Home</span></a><a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a><a class="nav-action" href="<?= site_url('login') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff sign in</span></a>
             <?php endif ?>
@@ -517,11 +516,12 @@ if ($validationErrors) {
                 <span class="notification-badge" style="position: absolute; top: 4px; right: 4px; display: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #dc3545; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;"></span>
             </a>
         <?php endif ?>
-        <?php if (auth()->loggedIn()): $headerUser = auth()->user(); $displayName = (string) ($headerUser->username ?? 'Account'); ?>
+        <?php if (auth()->loggedIn()): $headerUser = auth()->user(); $displayName = staff_account_label(['full_name' => $headerUser->full_name ?? '', 'username' => $headerUser->username ?? 'Account', 'roles' => $headerUser->getGroups() ?? []]); ?>
             <details class="account-menu">
                 <summary aria-label="Open account menu"><span class="profile-avatar"><?= esc(strtoupper(substr($displayName, 0, 1))) ?></span><span class="profile-name"><?= esc($displayName) ?></span><span class="profile-caret" aria-hidden="true">⌄</span></summary>
                 <div class="account-menu-panel">
                     <p><span class="account-caption">Signed in as</span><strong><?= esc($displayName) ?></strong></p>
+                    <a href="<?= site_url('staff/activity-logs') ?>"><?= $headerUser->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff') ? 'Activity Logs' : 'My Activity' ?></a>
                     <?php if (staff_can('admin')): ?><a href="<?= site_url('staff/settings') ?>">Settings</a><?php endif ?>
                     <a href="<?= site_url('logout') ?>">Sign out</a>
                 </div>
@@ -685,11 +685,11 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
 <?php if (auth()->loggedIn()): ?>
 (function() {
     const notificationBadge = document.querySelector('.notification-badge');
-    
-    if (!notificationBadge) return;
-    
+
     // Update notification count
     function updateNotificationCount() {
+        if (!notificationBadge) return;
+
         fetch('<?= site_url('staff/notifications/unread-count') ?>', {
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
@@ -708,12 +708,117 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
         })
         .catch(error => console.error('Failed to fetch notification count:', error));
     }
-    
+
+    const recentNotificationsUrl = <?= json_encode(site_url('staff/notifications/recent?limit=50'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const notificationsPageUrl = <?= json_encode(site_url('staff/notifications'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const notificationStorageKey = 'ict-desktop-notifications-v2-<?= (int) auth()->user()->id ?>';
+    const seenNotificationIds = new Set();
+    let hasInitialNotificationSnapshot = false;
+    let recentNotificationPollInProgress = false;
+
+    try {
+        const savedIds = localStorage.getItem(notificationStorageKey);
+        if (savedIds !== null) {
+            const parsedIds = JSON.parse(savedIds);
+            if (Array.isArray(parsedIds)) {
+                parsedIds.forEach(id => seenNotificationIds.add(String(id)));
+                hasInitialNotificationSnapshot = true;
+            }
+        }
+    } catch (error) {
+        console.warn('Could not read desktop notification history:', error);
+    }
+
+    function saveSeenNotificationIds() {
+        const recentIds = [...seenNotificationIds].slice(-200);
+        seenNotificationIds.clear();
+        recentIds.forEach(id => seenNotificationIds.add(id));
+
+        try {
+            localStorage.setItem(notificationStorageKey, JSON.stringify(recentIds));
+        } catch (error) {
+            console.warn('Could not save desktop notification history:', error);
+        }
+    }
+
+    function showDesktopNotification(notification) {
+        const notificationId = String(notification.id);
+        try {
+            const desktopNotification = new Notification('SKSU-IOMS Service Portal', {
+                body: String(notification.display_message || notification.message || 'You have a new notification.'),
+                icon: '<?= base_url('ict.png') ?>',
+                tag: `ict-notification-${notificationId}`
+            });
+            desktopNotification.onclick = function() {
+                window.focus();
+                window.location.assign(notificationsPageUrl);
+            };
+            return true;
+        } catch (error) {
+            console.error('Could not display desktop notification:', error);
+            return false;
+        }
+    }
+
+    async function pollRecentNotifications() {
+        if (!('Notification' in window) || Notification.permission !== 'granted' || recentNotificationPollInProgress) return;
+
+        recentNotificationPollInProgress = true;
+        try {
+            const response = await fetch(recentNotificationsUrl, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            });
+            if (!response.ok) {
+                throw new Error(`Request failed with status ${response.status}`);
+            }
+
+            const data = await response.json();
+            if (!data.success || !Array.isArray(data.notifications)) {
+                throw new Error('The recent notifications response was invalid.');
+            }
+
+            const notifications = data.notifications.filter(notification => notification && notification.id != null);
+            if (!hasInitialNotificationSnapshot) {
+                if (notifications.length > 0) {
+                    showDesktopNotification(notifications[0]);
+                }
+                notifications.forEach(notification => seenNotificationIds.add(String(notification.id)));
+                hasInitialNotificationSnapshot = true;
+                saveSeenNotificationIds();
+                return;
+            }
+
+            notifications.reverse().forEach(notification => {
+                const notificationId = String(notification.id);
+                if (seenNotificationIds.has(notificationId)) return;
+
+                if (!showDesktopNotification(notification)) return;
+
+                seenNotificationIds.add(notificationId);
+            });
+            saveSeenNotificationIds();
+        } catch (error) {
+            console.error('Failed to fetch recent notifications:', error);
+        } finally {
+            recentNotificationPollInProgress = false;
+        }
+    }
+
     // Initial load
     updateNotificationCount();
-    
+    pollRecentNotifications();
+
     // Poll every 30 seconds
     setInterval(updateNotificationCount, 30000);
+    setInterval(pollRecentNotifications, 30000);
+    window.addEventListener('ict:desktop-notifications-enabled', pollRecentNotifications);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            updateNotificationCount();
+            pollRecentNotifications();
+        }
+    });
 })();
 <?php endif; ?>
 

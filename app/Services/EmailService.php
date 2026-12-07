@@ -120,6 +120,38 @@ final class EmailService
     }
 
     /**
+     * Send a request status update directly to the requester.
+     */
+    public function sendRequesterStatusUpdateNotification(string $recipientEmail, string $recipientName, array $data): bool
+    {
+        $requestNumber = (string) ($data['request_no'] ?? 'Unknown');
+        $requestNo = htmlspecialchars($requestNumber, ENT_QUOTES, 'UTF-8');
+        $requestType = htmlspecialchars($this->formatRequestType((string) ($data['request_type'] ?? 'task')), ENT_QUOTES, 'UTF-8');
+        $fromStatus = htmlspecialchars($this->formatStatus((string) ($data['from_status'] ?? 'unknown')), ENT_QUOTES, 'UTF-8');
+        $toStatus = htmlspecialchars($this->formatStatus((string) ($data['to_status'] ?? 'unknown')), ENT_QUOTES, 'UTF-8');
+        $safeRecipientName = htmlspecialchars($recipientName !== '' ? $recipientName : 'Requester', ENT_QUOTES, 'UTF-8');
+
+        $subject = "Request Status Update: {$requestNumber}";
+        $message = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2 style="color: #087b43;">Your request status has been updated</h2>
+        <p>Hello <strong>{$safeRecipientName}</strong>,</p>
+        <p>The status of your {$requestType} has changed.</p>
+        <p><strong>Request number:</strong> {$requestNo}</p>
+        <p><strong>Status:</strong> {$fromStatus} &rarr; <strong>{$toStatus}</strong></p>
+        <p>This is an automated notification from SKSU ICT Service Management System. Do not reply to this email.</p>
+    </div>
+</body>
+</html>
+HTML;
+
+        return $this->sendEmail($recipientEmail, $subject, $message);
+    }
+
+    /**
      * Send task routed notification email
      */
     public function sendTaskRoutedNotification(string $recipientEmail, string $recipientName, array $data): bool
@@ -404,6 +436,7 @@ HTML;
     {
         $types = [
             'repair_request' => 'Service/Repair Request',
+            'institutional_email_request' => 'Institutional Email Repair',
             'id_request' => 'ID Card Request',
             'replacement' => 'ID Card Replacement',
             'reset' => 'Password Reset Request',

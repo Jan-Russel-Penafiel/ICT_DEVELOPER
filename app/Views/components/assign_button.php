@@ -7,7 +7,7 @@
  * Parameters:
  * - $requestId: The request ID
  * - $requestNo: The request number/reference
- * - $requestType: Type of request (id, repair, reset, account)
+ * - $requestType: Type of request, including repair and institutional email requests
  * - $isAssigned: (optional) Boolean indicating if already assigned
  * - $assignmentLabel: (optional) Label shown on the button (e.g. 'Supervisor')
  * - $riskLevel: (optional) Current risk level ('high', 'low', null)
@@ -34,6 +34,7 @@ $taskTypeMap = [
     'repair' => 'repair_request',
     'replacement' => 'replacement',
     'reset' => 'reset',
+    'institutional_email_request' => 'institutional_email_request',
     'account' => 'repair_request',
     'task' => 'repair_request',
 ];
@@ -83,7 +84,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
                     <option value="high">High Risk</option>
                     <option value="low">Low Risk</option>
                 </select>
-                <small class="muted">High Risk requests must be assigned to a Superuser / MIT-MIS Chairperson.</small>
+                <small class="muted">High Risk requests must be assigned to a Superuser / MIT-Chief - Management Information System.</small>
             </label>
             
             <!-- Assign To (only shown for High Risk) -->
@@ -120,6 +121,35 @@ $buttonClass = $isLowRisk ? 'outline' : '';
 #task-assign-assign-to-group.hidden,
 #task-assign-notes-group.hidden {
     display: none !important;
+}
+
+#task-assign-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#task-assign-assign-to-group,
+#task-assign-notes-group,
+#task-assign-assign-to-group label,
+#task-assign-notes-group label {
+    width: 100%;
+    min-width: 0;
+}
+
+#task-assign-assign-to-group .select2-container {
+    max-width: 100%;
+    min-width: 0;
+}
+
+#task-assign-staff + .select2-container .select2-selection__rendered {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+    #task-assign-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 </style>
 
@@ -169,7 +199,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
                     data.staff.forEach(staff => {
                         const option = document.createElement('option');
                         option.value = staff.user_id;
-                        option.textContent = staff.display_name || staff.username;
+                        option.textContent = staff.display_name || staff.full_name || 'Unknown staff member';
                         staffSelect.appendChild(option);
                     });
                 } else {
@@ -311,6 +341,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
                 'repair': 'repair_request',
                 'replacement': 'replacement',
                 'reset': 'reset',
+                'institutional_email_request': 'institutional_email_request',
                 'account': 'repair_request',
                 'task': 'repair_request',
                 'id_request': 'id_request',

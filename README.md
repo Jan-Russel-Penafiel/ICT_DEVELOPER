@@ -35,6 +35,8 @@ Public routes are `/register/{token}`, `/track`, `/reset-request`, and `/repair-
 
 Photos are deliberately saved beneath `writable/private/`, never under `public/`. Configure SMTP before enabling any email notices. The repair form uses a print stylesheet instead of Dompdf because the currently available Dompdf release is blocked by Composer security advisories.
 
+Task assignment, routing, and status-change email notifications are queued so SMTP delivery does not block the user's request. Run `php spark migrate --all` before starting the worker. On Windows/XAMPP, install and start the auto-launching worker with `powershell -ExecutionPolicy Bypass -File .\scripts\install-email-worker-task.ps1`; it runs at the current user's logon and restarts if the worker exits. Remove it with the same command plus `-Unregister`. On Linux, replace `/path/to/ict` in `deploy/cron/email-notifications` and install the entry with `crontab`; it processes up to 25 messages each minute. Failed deliveries retry automatically with backoff; inspect `email_notification_queue` rows marked `failed` and the application logs when troubleshooting.
+
 ## Test notes
 
 Run `composer test`. The included CI4 example database tests require PHP's `sqlite3` extension; production uses MySQL. Confirm `gd`, `mbstring`, `zip`, `xml`, and `intl` are enabled for uploads, QR codes, and spreadsheet files.

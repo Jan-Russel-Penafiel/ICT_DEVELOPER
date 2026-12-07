@@ -19,8 +19,8 @@ $completedCount = $completedCount ?? 0;
         <h1>Tasks Monitoring</h1>
         <p class="muted">Monitor all tasks assigned to ICT staff members with real-time status tracking.</p>
     </div>
-    <div class="row-actions">
-        <button type="button" class="button" onclick="printTasksMonitoring()">
+    <div class="filter-print-controls">
+        <button type="button" class="button small outline print-btn" onclick="printTasksMonitoring()">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;">
                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
@@ -45,7 +45,7 @@ $completedCount = $completedCount ?? 0;
         ]],
         ['label' => 'Assigned To', 'column' => 2, 'options' => array_merge(
             [['value' => '', 'label' => 'All staff']], 
-            array_map(static fn ($staff) => ['value' => $staff['username'], 'label' => $staff['username']], $staffMembers)
+            array_map(static fn ($staff) => ['value' => $staff['username'], 'label' => staff_account_label($staff)], $staffMembers)
         )],
         ['label' => 'Office / Campus', 'column' => 4, 'options' => array_merge(
             [['value' => '', 'label' => 'All offices']], 
@@ -113,6 +113,9 @@ $completedCount = $completedCount ?? 0;
                     if (!empty($task['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
                     if (!empty($task['service_type_others'])) $serviceTypes[] = 'Others';
                     $taskDetail = implode(', ', $serviceTypes);
+                } elseif ($task['request_type'] === 'institutional_email_request') {
+                    $taskTypeLabel = 'Institutional Email Repair';
+                    $taskDetail = $task['institutional_email'] ?? '';
                 } elseif ($task['request_type'] === 'id_request') {
                     $taskTypeLabel = 'ID Request';
                     $taskDetail = 'New ID: ' . ($task['id_type'] ?? 'N/A');
@@ -134,9 +137,9 @@ $completedCount = $completedCount ?? 0;
                         </span>
                     </td>
                     <td>
-                        <span class="row-main"><?= esc($task['assigned_to_username'] ?? 'N/A') ?></span>
+                        <span class="row-main"><?= esc(! empty($task['assigned_to_username']) ? staff_account_label($task) : 'N/A') ?></span>
                         <?php if (!empty($task['assigned_by_username'])): ?>
-                            <span class="row-detail">Assigned by: <?= esc($task['assigned_by_username']) ?></span>
+                            <span class="row-detail">Assigned by: <?= esc(staff_account_label($task, 'assigned_by_')) ?></span>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -195,6 +198,20 @@ $completedCount = $completedCount ?? 0;
 </section>
 
 <style>
+.filter-print-controls {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+    .filter-print-controls {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
 /* Account Tabs Style to Match Institutional Accounts Page */
 .account-tabs {
     display: flex;
@@ -272,6 +289,11 @@ $completedCount = $completedCount ?? 0;
 .task-type-repair_request {
     background: #dbeafe;
     color: #1e40af;
+}
+
+.task-type-institutional_email_request {
+    background: #ccfbf1;
+    color: #115e59;
 }
 
 .task-type-id_request {

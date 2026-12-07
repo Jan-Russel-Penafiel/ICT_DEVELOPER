@@ -39,18 +39,18 @@ final class StaffAccountsController extends BaseController
 
     private function accountData(): array
     {
-        return ['username'=>trim((string) $this->request->getPost('username')), 'email'=>strtolower(trim((string) $this->request->getPost('email'))), 'password'=>(string) $this->request->getPost('password'), 'password_confirm'=>(string) $this->request->getPost('password_confirm'), 'group'=>(string) $this->request->getPost('group'), 'campus_id'=>(string) $this->request->getPost('campus_id'), 'supervisor_user_id'=>(string) $this->request->getPost('supervisor_user_id'), 'active'=>(string) $this->request->getPost('active')];
+        return ['full_name'=>trim((string) $this->request->getPost('full_name')), 'email'=>strtolower(trim((string) $this->request->getPost('email'))), 'password'=>(string) $this->request->getPost('password'), 'password_confirm'=>(string) $this->request->getPost('password_confirm'), 'group'=>(string) $this->request->getPost('group'), 'campus_id'=>(string) $this->request->getPost('campus_id'), 'supervisor_user_id'=>(string) $this->request->getPost('supervisor_user_id'), 'active'=>(string) $this->request->getPost('active')];
     }
 
     private function rules(bool $creating): array
     {
         $tables = config('Auth')->tables; $groups = implode(',', array_keys(config('AuthGroups')->groups));
         return [
-            'username' => $creating ? ['rules'=>['required','min_length[3]','max_length[30]','regex_match[/\\A[a-zA-Z0-9\\.]+\\z/]','is_unique[' . $tables['users'] . '.username]']] : 'required|min_length[3]|max_length[30]|regex_match[/\\A[a-zA-Z0-9\\.]+\\z/]',
+            'full_name' => 'required|max_length[160]',
             'email' => $creating ? ['rules'=>['required','max_length[254]','valid_email','is_unique[' . $tables['identities'] . '.secret]']] : 'required|max_length[254]|valid_email',
             'password' => $creating ? ['rules'=>['required', 'min_length[8]', Passwords::getMaxLengthRule()]] : 'permit_empty|min_length[8]|' . Passwords::getMaxLengthRule(),
             'password_confirm' => $creating ? 'required|matches[password]' : 'matches[password]',
-            'group' => 'required|max_length[100]', 'campus_id' => 'permit_empty|is_natural_no_zero', 'supervisor_user_id' => 'permit_empty|is_natural_no_zero', 'active' => $creating ? 'permit_empty' : 'required|in_list[0,1]',
+            'group' => 'required|max_length[100]|in_list[' . $groups . ']', 'campus_id' => 'permit_empty|is_natural_no_zero', 'supervisor_user_id' => 'permit_empty|is_natural_no_zero', 'active' => $creating ? 'permit_empty' : 'required|in_list[0,1]',
         ];
     }
 }

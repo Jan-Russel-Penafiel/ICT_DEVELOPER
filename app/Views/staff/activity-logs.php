@@ -12,13 +12,13 @@ $actions = $actions ?? [];
 $users = $users ?? [];
 $isAdminLevel = $isAdminLevel ?? false;
 ?>
-<body data-admin-view="<?= $isAdminLevel ? 'true' : 'false' ?>">
+<div class="activity-log-page" data-admin-view="<?= $isAdminLevel ? 'true' : 'false' ?>">
 <header class="page-heading">
     <div>
         <h1><?= $isAdminLevel ? 'Activity Logs' : 'My Activity' ?></h1>
         <p class="muted">
             <?php if ($isAdminLevel): ?>
-                Track all activities performed by Superusers, ICT Director, MIS/MIT Chairpersons, and their staff.
+                Track activity across all user roles.
             <?php else: ?>
                 View your own activity history and track all actions you've performed in the system.
             <?php endif ?>
@@ -63,7 +63,7 @@ $isAdminLevel = $isAdminLevel ?? false;
                 <option value="">All users</option>
                 <?php foreach ($users as $user): ?>
                     <option value="<?= esc((string) $user['id']) ?>" <?= ($filters['user_id'] ?? '') === (string) $user['id'] ? 'selected' : '' ?>>
-                        <?= esc($user['email'] ?? $user['username']) ?>
+                        <?= esc(staff_account_label($user)) ?>
                     </option>
                 <?php endforeach ?>
             </select>
@@ -134,10 +134,7 @@ $isAdminLevel = $isAdminLevel ?? false;
                                 <span class="row-detail"><?= esc(date('h:i A', strtotime($log['created_at']))) ?></span>
                             </td>
                             <td>
-                                <span class="row-main"><?= esc($log['email'] ?? $log['username'] ?? 'Unknown') ?></span>
-                                <?php if (!empty($log['username']) && !empty($log['email'])): ?>
-                                    <span class="row-detail"><?= esc($log['username']) ?></span>
-                                <?php endif ?>
+                                <span class="row-main"><?= esc(staff_account_label($log)) ?></span>
                             </td>
                             <td>
                                 <span class="chip chip-<?= esc(strtolower($log['action'])) ?>"><?= esc(ucfirst($log['action'])) ?></span>
@@ -202,10 +199,11 @@ $isAdminLevel = $isAdminLevel ?? false;
         </div>
     </nav>
 <?php endif ?>
+</div>
 
 <style>
 /* Activity Logs specific filter bar - single row layout */
-body[data-admin-view="true"] .filter-bar {
+.activity-log-page[data-admin-view="true"] .filter-bar {
     display: grid;
     grid-template-columns: 1fr 1fr 1.2fr 0.9fr 0.9fr auto auto;
     gap: 10px;
@@ -213,7 +211,7 @@ body[data-admin-view="true"] .filter-bar {
     flex-wrap: nowrap;
 }
 
-body[data-admin-view="false"] .filter-bar {
+.activity-log-page[data-admin-view="false"] .filter-bar {
     display: grid;
     grid-template-columns: 1fr 1fr 0.9fr 0.9fr auto auto;
     gap: 10px;
@@ -325,8 +323,8 @@ body[data-admin-view="false"] .filter-bar {
 }
 
 @media (max-width: 1200px) {
-    body[data-admin-view="true"] .filter-bar,
-    body[data-admin-view="false"] .filter-bar {
+    .activity-log-page[data-admin-view="true"] .filter-bar,
+    .activity-log-page[data-admin-view="false"] .filter-bar {
         grid-template-columns: repeat(3, 1fr);
     }
     
@@ -340,8 +338,8 @@ body[data-admin-view="false"] .filter-bar {
 }
 
 @media (max-width: 850px) {
-    body[data-admin-view="true"] .filter-bar,
-    body[data-admin-view="false"] .filter-bar {
+    .activity-log-page[data-admin-view="true"] .filter-bar,
+    .activity-log-page[data-admin-view="false"] .filter-bar {
         grid-template-columns: repeat(2, 1fr);
     }
     
@@ -362,8 +360,8 @@ body[data-admin-view="false"] .filter-bar {
 }
 
 @media (max-width: 520px) {
-    body[data-admin-view="true"] .filter-bar,
-    body[data-admin-view="false"] .filter-bar {
+    .activity-log-page[data-admin-view="true"] .filter-bar,
+    .activity-log-page[data-admin-view="false"] .filter-bar {
         grid-template-columns: 1fr;
     }
     

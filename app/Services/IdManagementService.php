@@ -105,18 +105,26 @@ final class IdManagementService
     {
         $request = $this->findRequest($id, $campusId, null, $registrarOnly);
         $user = auth()->user();
-        if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
-            $requestType = $request['type'] === 'replacement' ? 'replacement' : 'id_request';
-            $supervisorAssignment = (new \App\Models\TaskAssignmentModel())
-                ->getCurrentAssignment($id, $requestType, 'supervisor');
+        $requestType = $request['type'] === 'replacement' ? 'replacement' : 'id_request';
+        $assignments = new \App\Models\TaskAssignmentModel();
+        $staffAssignment = $assignments->getCurrentAssignment($id, $requestType, 'staff');
+        $supervisorAssignment = $assignments->getCurrentAssignment($id, $requestType, 'supervisor');
+        $isAssignedStaff = $staffAssignment !== null
+            && (int) $staffAssignment['assigned_to_user_id'] === $userId;
+        $isAssignedHighRiskSupervisor = $supervisorAssignment !== null
+            && (int) $supervisorAssignment['assigned_to_user_id'] === $userId
+            && strtolower((string) ($supervisorAssignment['risk_level'] ?? '')) === 'high';
 
-            if (
-                $supervisorAssignment === null
-                || (int) $supervisorAssignment['assigned_to_user_id'] !== $userId
-                || strtolower((string) ($supervisorAssignment['risk_level'] ?? '')) !== 'high'
-            ) {
+        if ($user !== null && $user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson')) {
+            if (! $isAssignedHighRiskSupervisor) {
                 throw new RuntimeException('Only the chairperson assigned this High Risk request by Triads can update its status.');
             }
+        } elseif (
+            ! ($user !== null && $user->inGroup('admin', 'ict', 'registrar'))
+            && ! $isAssignedStaff
+            && ! $isAssignedHighRiskSupervisor
+        ) {
+            throw new RuntimeException('Only the assigned staff member can update this request status.');
         }
 
         $flow = [
@@ -165,6 +173,13 @@ final class IdManagementService
         if (! $db->transStatus()) {
             throw new RuntimeException('Could not record status change.');
         }
+
+        (new RequestStatusEmailNotifier())->notify(
+            $request['type'] === 'replacement' ? 'replacement' : 'id_request',
+            $request,
+            (string) $request['status'],
+            $toStatus
+        );
     }
 
     public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
@@ -220,6 +235,15 @@ final class IdManagementService
         if (! $db->transStatus()) {
             throw new RuntimeException('Replacement payment could not be recorded.');
         }
+
+        if ($request !== null) {
+            (new RequestStatusEmailNotifier())->notify(
+                'replacement',
+                $request,
+                (string) $request['status'],
+                'paid'
+            );
+        }
     }
 
     public function markReplacementAsPaid(int $id, ?int $campusId, ?int $userId): void
@@ -252,6 +276,13 @@ final class IdManagementService
         if (! $db->transStatus()) {
             throw new RuntimeException('Replacement payment could not be recorded.');
         }
+
+        (new RequestStatusEmailNotifier())->notify(
+            'replacement',
+            $request,
+            (string) $request['status'],
+            'paid'
+        );
     }
 
     private function generateOfficialReceiptNumber(): string
@@ -420,9 +451,9 @@ final class IdManagementService
             // Determine which chairperson group to notify based on department
             $chairpersonGroup = null;
             if (strtoupper($department) === 'MIT') {
-                $chairpersonGroup = 'mit_chairperson';
+                $chairpersonGroup = 'chief_ict';
             } elseif (strtoupper($department) === 'MIS') {
-                $chairpersonGroup = 'mis_chairperson';
+                $chairpersonGroup = 'chief_mis';
             }
             
             if ($chairpersonGroup === null) {

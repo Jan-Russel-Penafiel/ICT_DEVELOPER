@@ -60,9 +60,11 @@ final class ActivityLogModel extends Model
      */
     public function getAllWithUsers(int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, auth_identities.secret as email')
+        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
             ->join('users', 'users.id = activity_logs.user_id', 'left')
             ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
+            ->groupBy('activity_logs.id')
             ->orderBy('activity_logs.created_at', 'DESC')
             ->orderBy('activity_logs.id', 'DESC')
             ->limit($limit, $offset)
@@ -74,7 +76,7 @@ final class ActivityLogModel extends Model
      */
     public function getByUserGroups(array $groups, int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, auth_identities.secret as email, auth_groups_users.group')
+        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
             ->join('users', 'users.id = activity_logs.user_id', 'left')
             ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
             ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
@@ -91,10 +93,12 @@ final class ActivityLogModel extends Model
      */
     public function getByModule(string $module, int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, auth_identities.secret as email')
+        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
             ->join('users', 'users.id = activity_logs.user_id', 'left')
             ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
             ->where('activity_logs.module', $module)
+            ->groupBy('activity_logs.id')
             ->orderBy('activity_logs.created_at', 'DESC')
             ->orderBy('activity_logs.id', 'DESC')
             ->limit($limit, $offset)
@@ -106,10 +110,12 @@ final class ActivityLogModel extends Model
      */
     public function getByUser(int $userId, int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, auth_identities.secret as email')
+        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
             ->join('users', 'users.id = activity_logs.user_id', 'left')
             ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
             ->where('activity_logs.user_id', $userId)
+            ->groupBy('activity_logs.id')
             ->orderBy('activity_logs.created_at', 'DESC')
             ->orderBy('activity_logs.id', 'DESC')
             ->limit($limit, $offset)
@@ -121,9 +127,10 @@ final class ActivityLogModel extends Model
      */
     public function getFiltered(array $filters = [], int $limit = 100, int $offset = 0): array
     {
-        $builder = $this->select('activity_logs.*, users.username, auth_identities.secret as email')
+        $builder = $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
             ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left');
+            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left');
 
         if (!empty($filters['module'])) {
             $builder->where('activity_logs.module', $filters['module']);
@@ -150,10 +157,13 @@ final class ActivityLogModel extends Model
                 ->like('activity_logs.description', $filters['search'])
                 ->orLike('auth_identities.secret', $filters['search'])
                 ->orLike('users.username', $filters['search'])
+                ->orLike('users.full_name', $filters['search'])
+                ->orLike('auth_groups_users.group', $filters['search'])
                 ->groupEnd();
         }
 
-        return $builder->orderBy('activity_logs.created_at', 'DESC')
+        return $builder->groupBy('activity_logs.id')
+            ->orderBy('activity_logs.created_at', 'DESC')
             ->orderBy('activity_logs.id', 'DESC')
             ->limit($limit, $offset)
             ->findAll();
@@ -165,9 +175,10 @@ final class ActivityLogModel extends Model
     public function countFiltered(array $filters = []): int
     {
         $builder = $this->builder()
-            ->select('activity_logs.id')
+            ->select('COUNT(DISTINCT activity_logs.id) AS total', false)
             ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left');
+            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
+            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left');
 
         if (!empty($filters['module'])) {
             $builder->where('activity_logs.module', $filters['module']);
@@ -194,9 +205,11 @@ final class ActivityLogModel extends Model
                 ->like('activity_logs.description', $filters['search'])
                 ->orLike('auth_identities.secret', $filters['search'])
                 ->orLike('users.username', $filters['search'])
+                ->orLike('users.full_name', $filters['search'])
+                ->orLike('auth_groups_users.group', $filters['search'])
                 ->groupEnd();
         }
 
-        return $builder->countAllResults();
+        return (int) ($builder->get()->getRow()->total ?? 0);
     }
 }

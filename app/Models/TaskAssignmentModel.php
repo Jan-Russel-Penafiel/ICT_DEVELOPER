@@ -49,16 +49,32 @@ final class TaskAssignmentModel extends BaseIctModel
      */
     public function getAssignmentsForStaff(int $userId, ?string $status = null): array
     {
-        $builder = $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.service_description, rr.status, rr.created_at as request_created_at')
+        $repairQuery = $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.service_description, rr.status, rr.created_at as request_created_at')
             ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
             ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.request_type', 'repair_request')
             ->where('task_assignments.assignment_stage', 'staff');
 
         if ($status !== null) {
-            $builder->where('rr.status', $status);
+            $repairQuery->where('rr.status', $status);
         }
 
-        return $builder->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+        $repairAssignments = $repairQuery->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+
+        $emailQuery = $this->select('task_assignments.*, ier.request_no, ier.client_name, ier.contact_number, ier.office, ier.institutional_email, ier.service_description, ier.status, ier.created_at as request_created_at')
+            ->join('institutional_email_requests ier', 'ier.id = task_assignments.request_id AND task_assignments.request_type = "institutional_email_request"')
+            ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.request_type', 'institutional_email_request')
+            ->where('task_assignments.assignment_stage', 'staff');
+        if ($status !== null) {
+            $emailQuery->where('ier.status', $status);
+        }
+
+        $emailAssignments = $emailQuery->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+        $assignments = array_merge($repairAssignments, $emailAssignments);
+        usort($assignments, static fn (array $a, array $b): int => strcmp((string) $b['assigned_at'], (string) $a['assigned_at']));
+
+        return $assignments;
     }
 
     /**
@@ -66,14 +82,29 @@ final class TaskAssignmentModel extends BaseIctModel
      */
     public function getAssignmentsForDepartment(string $department): array
     {
-        return $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.status, u.username as assigned_to_username')
-            ->join('repair_requests rr', 'rr.id = task_assignments.request_id')
+        $repairAssignments = $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.status, u.username as assigned_to_username')
+            ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
             ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
             ->join('staff_profiles sp', 'sp.user_id = u.id')
+            ->where('task_assignments.request_type', 'repair_request')
             ->where('sp.department', $department)
             ->where('task_assignments.assignment_stage', 'staff')
             ->orderBy('task_assignments.assigned_at', 'DESC')
             ->findAll();
+        $emailAssignments = $this->select('task_assignments.*, ier.request_no, ier.client_name, ier.status, u.username as assigned_to_username')
+            ->join('institutional_email_requests ier', 'ier.id = task_assignments.request_id AND task_assignments.request_type = "institutional_email_request"')
+            ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
+            ->join('staff_profiles sp', 'sp.user_id = u.id')
+            ->where('task_assignments.request_type', 'institutional_email_request')
+            ->where('sp.department', $department)
+            ->where('task_assignments.assignment_stage', 'staff')
+            ->orderBy('task_assignments.assigned_at', 'DESC')
+            ->findAll();
+
+        $assignments = array_merge($repairAssignments, $emailAssignments);
+        usort($assignments, static fn (array $a, array $b): int => strcmp((string) $b['assigned_at'], (string) $a['assigned_at']));
+
+        return $assignments;
     }
 
     /**
@@ -105,16 +136,25 @@ final class TaskAssignmentModel extends BaseIctModel
      */
     public function getStatusCounts(int $userId): array
     {
-        $results = $this->select('rr.status, COUNT(*) as count')
+        $repairResults = $this->select('rr.status, COUNT(*) as count')
             ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
             ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.request_type', 'repair_request')
             ->where('task_assignments.assignment_stage', 'staff')
             ->groupBy('rr.status')
             ->findAll();
 
+        $emailResults = $this->select('ier.status, COUNT(*) as count')
+            ->join('institutional_email_requests ier', 'ier.id = task_assignments.request_id AND task_assignments.request_type = "institutional_email_request"')
+            ->where('task_assignments.assigned_to_user_id', $userId)
+            ->where('task_assignments.request_type', 'institutional_email_request')
+            ->where('task_assignments.assignment_stage', 'staff')
+            ->groupBy('ier.status')
+            ->findAll();
+
         $counts = [];
-        foreach ($results as $row) {
-            $counts[$row['status']] = (int) $row['count'];
+        foreach (array_merge($repairResults, $emailResults) as $row) {
+            $counts[$row['status']] = ($counts[$row['status']] ?? 0) + (int) $row['count'];
         }
 
         return $counts;

@@ -60,7 +60,7 @@ $offices = $offices ?? [];
                 $riskLevel = $item['risk_level'] ?? null;
                 $hasStaffAssignee = !empty($item['assigned_to_username']);
                 $hasSupervisorAssignee = !empty($item['supervisor_username']);
-                $isChairperson = staff_can('mit_chairperson', 'mis_chairperson');
+                $isChairperson = staff_can('chief_ict', 'chief_mis');
                 $isAssignedStaffMember = (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
                 $isAssignedHighRiskSupervisor = $isChairperson
                     && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
@@ -84,12 +84,11 @@ $offices = $offices ?? [];
                     <td><?= !empty($item['is_priority']) ? '<span style="color: #dc2626; font-weight: 600;">YES</span>' : '<span class="muted">No</span>' ?></td>
                     <td>
                         <?php if ($hasStaffAssignee): ?>
-                            <strong>Assigned:</strong> <?= esc($item['assigned_to_username']) ?>
+                            <strong>Assigned:</strong> <?= esc(staff_account_label($item)) ?>
                             <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
                         <?php endif; ?>
                         <?php if ($hasSupervisorAssignee): ?>
-                            <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc($item['supervisor_username']) ?>
-                            <br><small class="muted"><?= esc($item['supervisor_role']) ?> · Assigned by Triads (ICT In-charge): <?= esc($item['supervisor_assigned_by_username'] ?? 'Unknown') ?><?php if (!empty($item['supervisor_assigned_at'])): ?> · <?= date('M d, Y', strtotime($item['supervisor_assigned_at'])) ?><?php endif; ?></small>
+                            <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc(staff_account_label($item, 'supervisor_')) ?>
                         <?php endif; ?>
                         <?php if (!$hasStaffAssignee && !$hasSupervisorAssignee): ?>
                             <span class="muted">Unassigned</span>
@@ -109,7 +108,7 @@ $offices = $offices ?? [];
                             <?php 
                             // Show assign/reassign button if not completed/rejected and authorized
                             $canAssign = in_array(strtolower($item['status']), ['submitted', 'received', 'diagnosed', 'assessed', 'assigned'], true) 
-                                && staff_can('ict_director', 'mit_chairperson', 'mis_chairperson', 'superstaff');
+                                && staff_can('ict_director', 'chief_ict', 'chief_mis', 'superstaff');
                             ?>
                             <?php if ($canAssign): ?>
                                 <?= view('components/assign_button', [
@@ -158,7 +157,7 @@ $offices = $offices ?? [];
 
 <?php foreach ($requests as $item): ?>
 <!-- View Modal -->
-<dialog id="repair-view-<?= $item['id'] ?>" class="modal modal-large">
+<dialog id="repair-view-<?= $item['id'] ?>" class="modal modal-large repair-details-modal">
     <header class="modal-header">
         <h2>Service Request Details</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
@@ -220,7 +219,7 @@ $offices = $offices ?? [];
                 <h3>Processing Information</h3>
                 <dl>
                     <dt>Received By:</dt>
-                    <dd><?= esc($item['received_by_name'] ?? 'Technical Staff') ?> on <?= date('F j, Y g:i A', strtotime($item['received_at'])) ?></dd>
+                    <dd><?= esc(! empty($item['received_by_username']) ? staff_account_label($item, 'received_by_') : 'Technical Staff') ?> on <?= date('F j, Y g:i A', strtotime($item['received_at'])) ?></dd>
                 </dl>
             </div>
             <?php endif; ?>
@@ -264,7 +263,7 @@ $offices = $offices ?? [];
                     <?php endif; ?>
                     <?php if (!empty($item['assessed_by_name'])): ?>
                     <dt>Assessed By:</dt>
-                    <dd><?= esc($item['assessed_by_name']) ?></dd>
+                    <dd><?= esc(staff_account_label($item, 'assessed_by_')) ?></dd>
                     <?php endif; ?>
                 </dl>
             </div>
@@ -451,11 +450,12 @@ $offices = $offices ?? [];
 <style>
 .detail-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.5rem;
 }
 
 .detail-section {
+    min-width: 0;
     background: #f8fafc;
     padding: 1rem;
     border-radius: 0.5rem;
@@ -488,6 +488,22 @@ $offices = $offices ?? [];
 
 .detail-section dd {
     margin: 0.25rem 0 0 0;
+    overflow-wrap: anywhere;
+}
+
+.repair-details-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(900px, calc(100% - 28px));
+    height: fit-content;
+    max-height: calc(100dvh - 40px);
+}
+
+.repair-details-modal .modal-body {
+    max-height: calc(100dvh - 160px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .service-type-list {
@@ -521,6 +537,20 @@ $offices = $offices ?? [];
 
 .modal-large {
     max-width: 900px;
+}
+
+@media (max-width: 640px) {
+    .detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .detail-section.full {
+        grid-column: auto;
+    }
+
+    .repair-details-modal {
+        max-height: calc(100dvh - 20px);
+    }
 }
 
 .status-message {

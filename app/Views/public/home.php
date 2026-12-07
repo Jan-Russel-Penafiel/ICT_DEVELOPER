@@ -88,7 +88,7 @@
                 <p class="hero-lede landing-reveal-delay">Submit requests, register for your Campus ID, and check request status in one portal.</p>
             </div>
             <div class="hero-visual landing-reveal-delay">
-                <img class="hero-visual-logo" src="<?= base_url('ccslogo.png') ?>" alt="">
+                <img class="hero-visual-logo" src="<?= base_url('ict.png') ?>" alt="">
             </div>
         </div>
     </section>
@@ -103,9 +103,10 @@
     <section class="landing-services" aria-label="Available services">
         <a class="landing-service" href="<?= site_url('id') ?>"><span class="landing-service-number">01</span><h3>Campus ID</h3><p>Register for an available Campus ID cycle published by your Registrar.</p><span>View registration links &rarr;</span></a>
         <a class="landing-service" href="<?= site_url('id') ?>?request=repair"><span class="landing-service-number">02</span><h3>ICT Service Request</h3><p>Request ICT services including network, hardware, software, and IT assistance support.</p><span>Submit service request &rarr;</span></a>
-        <a class="landing-service" href="<?= site_url('id') ?>?request=reset"><span class="landing-service-number">03</span><h3>Password reset</h3><p>Request account assistance. Identity verification is completed before access is reset.</p><span>Request a reset &rarr;</span></a>
-        <a class="landing-service" href="<?= site_url('id') ?>?request=replacement"><span class="landing-service-number">04</span><h3>Lost-ID replacement</h3><p>Request a replacement for a lost Campus ID and receive a reference for follow-up.</p><span>Request replacement &rarr;</span></a>
-        <a class="landing-service" href="<?= site_url('id') ?>?request=track"><span class="landing-service-number">05</span><h3>Request tracking</h3><p>Check the latest status of your Campus ID, repair, reset, or replacement request.</p><span>Check status &rarr;</span></a>
+        <a class="landing-service" href="<?= site_url('id') ?>?request=institutional-email"><span class="landing-service-number">03</span><h3>Institutional email repair</h3><p>Report an error or problem with an existing institutional email account.</p><span>Submit email repair &rarr;</span></a>
+        <a class="landing-service" href="<?= site_url('id') ?>?request=reset"><span class="landing-service-number">04</span><h3>Password reset</h3><p>Request account assistance. Identity verification is completed before access is reset.</p><span>Request a reset &rarr;</span></a>
+        <a class="landing-service" href="<?= site_url('id') ?>?request=replacement"><span class="landing-service-number">05</span><h3>Lost-ID replacement</h3><p>Request a replacement for a lost Campus ID and receive a reference for follow-up.</p><span>Request replacement &rarr;</span></a>
+        <a class="landing-service" href="<?= site_url('id') ?>?request=track"><span class="landing-service-number">06</span><h3>Request tracking</h3><p>Check the latest status of your Campus ID, repair, email repair, reset, or replacement request.</p><span>Check status &rarr;</span></a>
     </section>
 
     <section class="landing-section landing-steps">

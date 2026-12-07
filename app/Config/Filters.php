@@ -39,6 +39,7 @@ class Filters extends BaseFilters
         'permission'    => \App\Filters\PermissionFilter::class,
         'role'          => \App\Filters\RoleFilter::class,
         'taskmanager'   => \App\Filters\TaskManagerAuthFilter::class,
+        'activitylog'   => \App\Filters\ActivityLogFilter::class,
     ];
 
     /**
@@ -84,6 +85,7 @@ class Filters extends BaseFilters
         'after' => [
             // 'honeypot',
             // 'secureheaders',
+            'activitylog',
         ],
     ];
 

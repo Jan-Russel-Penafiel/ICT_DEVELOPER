@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\TaskAssignmentModel;
 use App\Models\NotificationModel;
 use App\Models\AssignmentHistoryModel;
+use App\Models\InstitutionalEmailRequestModel;
 use App\Models\RepairRequestModel;
 use App\Models\StaffProfileModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -21,6 +22,7 @@ final class TaskManagerService
     private NotificationModel $notificationModel;
     private AssignmentHistoryModel $historyModel;
     private RepairRequestModel $requestModel;
+    private InstitutionalEmailRequestModel $institutionalEmailRequestModel;
     private StaffProfileModel $profileModel;
 
     public function __construct()
@@ -29,6 +31,7 @@ final class TaskManagerService
         $this->notificationModel = new NotificationModel();
         $this->historyModel = new AssignmentHistoryModel();
         $this->requestModel = new RepairRequestModel();
+        $this->institutionalEmailRequestModel = new InstitutionalEmailRequestModel();
         $this->profileModel = new StaffProfileModel();
     }
 
@@ -57,6 +60,7 @@ final class TaskManagerService
         $entityType = match ($requestType) {
             'id_request', 'replacement' => 'id_request',
             'reset' => 'reset_request',
+            'institutional_email_request' => 'institutional_email_request',
             default => 'repair_request',
         };
 
@@ -111,6 +115,12 @@ final class TaskManagerService
                 if ($request === null) {
                     throw new \RuntimeException("Reset request #{$requestId} not found");
                 }
+            } elseif ($requestType === 'institutional_email_request') {
+                $request = $this->institutionalEmailRequestModel->find($requestId);
+
+                if ($request === null) {
+                    throw new \RuntimeException("Institutional email request #{$requestId} not found");
+                }
             } else {
                 $request = $this->requestModel->find($requestId);
                 
@@ -118,6 +128,8 @@ final class TaskManagerService
                     throw new \RuntimeException("Repair request #{$requestId} not found");
                 }
             }
+            $previousStatus = (string) ($request['status'] ?? '');
+            $requestStatusChangedTo = null;
 
             // Create assignment
             $assignmentData = [
@@ -149,6 +161,20 @@ final class TaskManagerService
                 if (! $updated) {
                     throw new \RuntimeException('Failed to update request status: ' . implode(', ', $this->requestModel->errors()));
                 }
+                if ($previousStatus !== 'received') {
+                    $requestStatusChangedTo = 'received';
+                }
+            }
+            if ($requestType === 'institutional_email_request' && $assignmentStage === 'staff') {
+                if (! $this->institutionalEmailRequestModel->update($requestId, ['status' => 'assigned'])) {
+                    throw new \RuntimeException(
+                        'Failed to update institutional email request status: '
+                        . implode(', ', $this->institutionalEmailRequestModel->errors())
+                    );
+                }
+                if ($previousStatus !== 'assigned') {
+                    $requestStatusChangedTo = 'assigned';
+                }
             }
 
             // Record in assignment history
@@ -170,6 +196,15 @@ final class TaskManagerService
                     'requester_name' => $request['requester_name'] ?? 'N/A',
                     'assignment_notes' => $notes ?? 'No notes provided',
                 ];
+            } elseif ($requestType === 'institutional_email_request') {
+                $notificationData = [
+                    'request_no' => $request['request_no'] ?? '#' . $requestId,
+                    'client_name' => $request['client_name'] ?? 'N/A',
+                    'office' => $request['office'] ?? 'N/A',
+                    'request_label' => 'Institutional email repair',
+                    'institutional_email' => $request['institutional_email'] ?? 'N/A',
+                    'assignment_notes' => $notes ?? 'No notes provided',
+                ];
             } else {
                 $notificationData = [
                     'request_no' => $request['request_no'] ?? '#' . $requestId,
@@ -188,6 +223,15 @@ final class TaskManagerService
             );
 
             $db->transCommit();
+
+            if ($requestStatusChangedTo !== null) {
+                (new RequestStatusEmailNotifier())->notify(
+                    $requestType,
+                    $request,
+                    $previousStatus,
+                    $requestStatusChangedTo
+                );
+            }
 
             return [
                 'success' => true,
@@ -319,6 +363,12 @@ final class TaskManagerService
                     if ($request === null) {
                         log_message('warning', "Reset request #{$requestId} not found for notification, using defaults");
                     }
+                } elseif ($requestType === 'institutional_email_request') {
+                    $request = $this->institutionalEmailRequestModel->find($requestId);
+
+                    if ($request === null) {
+                        log_message('warning', "Institutional email request #{$requestId} not found for notification, using defaults");
+                    }
                 } else {
                     $request = $this->requestModel->find($requestId);
                     
@@ -344,6 +394,15 @@ final class TaskManagerService
                     'request_no' => $request['ref_no'] ?? '#' . $requestId,
                     'student_no' => $request['student_no'] ?? 'N/A',
                     'requester_name' => $request['requester_name'] ?? 'N/A',
+                    'assignment_notes' => $notes ?? 'Task reassigned to you',
+                ];
+            } elseif ($requestType === 'institutional_email_request') {
+                $notificationData = [
+                    'request_no' => $request['request_no'] ?? '#' . $requestId,
+                    'client_name' => $request['client_name'] ?? 'N/A',
+                    'office' => $request['office'] ?? 'N/A',
+                    'request_label' => 'Institutional email repair',
+                    'institutional_email' => $request['institutional_email'] ?? 'N/A',
                     'assignment_notes' => $notes ?? 'Task reassigned to you',
                 ];
             } else {
@@ -458,6 +517,13 @@ final class TaskManagerService
             }
 
             $db->transCommit();
+
+            (new RequestStatusEmailNotifier())->notify(
+                'repair_request',
+                $request,
+                (string) $currentStatus,
+                $newStatus
+            );
 
             return [
                 'success' => true,

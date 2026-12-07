@@ -1,0 +1,2 @@
+# Replace /path/to/ict with the application root and ensure the cron user can read .env and write writable/logs.
+* * * * * cd /path/to/ict && /usr/bin/php spark email:queue 25 >> writable/logs/email-worker-cron.log 2>&1

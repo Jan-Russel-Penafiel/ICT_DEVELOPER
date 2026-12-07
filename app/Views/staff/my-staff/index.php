@@ -6,6 +6,7 @@ $department = $department ?? null;
 $viewType = $viewType ?? 'none';
 $availableUsers = $availableUsers ?? [];
 $departmentFilter = $departmentFilter ?? 'all';
+$staffRoles = $staffRoles ?? [];
 
 // Filter staff based on department tab
 $filteredStaff = $staff;
@@ -105,7 +106,7 @@ foreach ($staff as $member) {
                     <?php foreach ($filteredStaff as $member): ?>
                         <tr>
                             <td>
-                                <span class="row-main"><?= esc($member['username']) ?></span>
+                                <span class="row-main"><?= esc($member['full_name']) ?></span>
                                 <span class="row-detail">User ID: <?= esc($member['user_id']) ?></span>
                             </td>
                             <td>
@@ -116,8 +117,12 @@ foreach ($staff as $member) {
                                         'cashier' => 'Cashier',
                                         'admin' => 'Administrator',
                                         'ict_director' => 'ICT Director',
-                                        'mit_chairperson' => 'MIT Chairperson',
-                                        'mis_chairperson' => 'MIS Chairperson',
+                                        'chief_ict' => 'Chief - Information Communication Technology',
+                                        'chief_mis' => 'Chief - Management Information System',
+                                        'it_officer' => 'IT Officer',
+                                        'information_system_analyst' => 'Information System Analyst',
+                                        'technical_staff_ict' => 'Technical Staff - Information Communication Technology',
+                                        'id_staff' => 'ID Staff',
                                     ];
                                     $role = $member['role'] ?? 'Unknown';
                                     $roleLabel = $roleLabels[$role] ?? ucfirst(str_replace('_', ' ', $role));
@@ -142,13 +147,12 @@ foreach ($staff as $member) {
                             <td>
                                 <div class="row-actions">
                                     <button type="button" class="button small outline view-details-btn" 
-                                        data-user-id="<?= esc($member['user_id']) ?>"
-                                        data-username="<?= esc($member['username']) ?>">
+                                        data-user-id="<?= esc($member['user_id']) ?>">
                                         View Details
                                     </button>
                                     <button type="button" class="button small danger remove-staff-btn" 
                                         data-user-id="<?= esc($member['user_id']) ?>"
-                                        data-username="<?= esc($member['username']) ?>">
+                                        data-display-name="<?= esc(staff_account_label($member)) ?>">
                                         Remove
                                     </button>
                                 </div>
@@ -192,7 +196,12 @@ foreach ($staff as $member) {
             </label>
             
             <label class="full">Role *
-                <input type="text" id="create-role" name="role" required maxlength="100" placeholder="e.g., ICT Staff">
+                <select id="create-role" name="role" required data-select2 data-placeholder="Select a staff role...">
+                    <option value="">Select a staff role...</option>
+                    <?php foreach ($staffRoles as $key => $title): ?>
+                        <option value="<?= esc($key) ?>"><?= esc($title) ?></option>
+                    <?php endforeach; ?>
+                </select>
                 <small class="muted">Determines access permissions for the staff member</small>
                 <small class="error" id="role-error" style="display:none;"></small>
             </label>
@@ -232,7 +241,11 @@ foreach ($staff as $member) {
                     <option value="">Choose a user...</option>
                     <?php foreach ($availableUsers as $availUser): ?>
                         <option value="<?= esc($availUser->id) ?>">
-                            <?= esc($availUser->username) ?>
+                            <?= esc(staff_account_label([
+                                'full_name' => $availUser->full_name ?? '',
+                                'username' => $availUser->username,
+                                'roles' => $availUser->getGroups(),
+                            ])) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -515,8 +528,6 @@ document.addEventListener('DOMContentLoaded', function() {
     viewDetailsButtons.forEach(btn => {
         btn.addEventListener('click', function() {
             const userId = this.dataset.userId;
-            const username = this.dataset.username;
-
             document.getElementById('details-username').textContent = 'Staff Member Details';
             document.getElementById('staff-details-content').innerHTML = '<p class="muted">Loading...</p>';
 
@@ -536,8 +547,12 @@ document.addEventListener('DOMContentLoaded', function() {
                             'cashier': 'Cashier',
                             'admin': 'Administrator',
                             'ict_director': 'ICT Director',
-                            'mit_chairperson': 'MIT Chairperson',
-                            'mis_chairperson': 'MIS Chairperson'
+                            'chief_ict': 'Chief - Information Communication Technology',
+                            'chief_mis': 'Chief - Management Information System',
+                            'it_officer': 'IT Officer',
+                            'information_system_analyst': 'Information System Analyst',
+                            'technical_staff_ict': 'Technical Staff - Information Communication Technology',
+                            'id_staff': 'ID Staff'
                         };
                         const roleLabel = roleLabels[staff.role] || staff.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
 
@@ -552,7 +567,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += `<dt>User ID:</dt>`;
                         html += `<dd>${staff.id}</dd>`;
                         html += `<dt>Full name:</dt>`;
-                        html += `<dd>${staff.username}</dd>`;
+                        html += `<dd>${staff.full_name}</dd>`;
                         html += `<dt>Email:</dt>`;
                         html += `<dd>${staff.email || '<span class="muted">Not set</span>'}</dd>`;
                         html += `<dt>Status:</dt>`;
@@ -595,11 +610,11 @@ document.addEventListener('DOMContentLoaded', function() {
     removeStaffButtons.forEach(btn => {
         btn.addEventListener('click', function() {
             const userId = this.dataset.userId;
-            const username = this.dataset.username;
+            const displayName = this.dataset.displayName;
 
             ictConfirm({
                 title: 'Remove Staff Member?',
-                html: `Remove <strong>${username}</strong> from your department?<br><br>This will unassign them from all future task assignments.`,
+                text: `Remove ${displayName} from your department? This will unassign them from all future task assignments.`,
                 icon: 'warning',
                 confirmButtonText: 'Yes, Remove',
                 cancelButtonText: 'Cancel'

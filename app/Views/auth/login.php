@@ -310,7 +310,7 @@
 <section class="login-page" aria-label="Staff sign in">
     <div class="login-card">
         <div class="login-logo" aria-hidden="true">
-            <img src="<?= base_url('ccslogo.png') ?>" alt="">
+            <img src="<?= base_url('ict.png') ?>" alt="">
         </div>
         <h1>Staff sign in</h1>
         <p class="login-sub">Sign in to access the SKSU-IOMS Service Portal</p>

@@ -71,17 +71,15 @@ final class PublicPortal extends BaseController
             'contact_number' => 'required|max_length[30]',
             'service_description' => 'required|max_length[2000]'
         ];
-        
         if (! $this->validateData($data, $rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         
-        // Ensure at least one service type is selected
-        if (empty($data['service_type_network']) && 
-            empty($data['service_type_hardware']) && 
-            empty($data['service_type_software']) && 
-            empty($data['service_type_it_assistance']) && 
-            empty($data['service_type_others'])) {
+        if (empty($data['service_type_network'])
+            && empty($data['service_type_hardware'])
+            && empty($data['service_type_software'])
+            && empty($data['service_type_it_assistance'])
+            && empty($data['service_type_others'])) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Please select at least one type of service.');
@@ -90,6 +88,25 @@ final class PublicPortal extends BaseController
         $reference = $this->portal->createRepairRequest($data);
         return redirect()->to('repair-request/' . $reference . '/print')
             ->with('success', 'Service request submitted. Reference: ' . $reference);
+    }
+
+    public function storeInstitutionalEmailRequest()
+    {
+        $data = $this->request->getPost();
+        $rules = [
+            'office' => 'required|max_length[160]',
+            'client_name' => 'required|max_length[160]',
+            'contact_number' => 'required|max_length[30]',
+            'institutional_email' => 'required|max_length[190]',
+            'service_description' => 'required|max_length[2000]',
+        ];
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $reference = $this->portal->createInstitutionalEmailRequest($data);
+        return redirect()->to(site_url('id') . '?request=track&ref=' . $reference)
+            ->with('success', 'Institutional email repair request submitted. Reference: ' . $reference);
     }
 
     public function printRepair(string $ref): string { return view('public/repair_print', ['request'=>$this->portal->repairForPrint($ref)]); }

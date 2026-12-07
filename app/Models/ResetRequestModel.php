@@ -12,7 +12,7 @@ final class ResetRequestModel extends BaseIctModel
 
     public function newestFirst(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
-        $query = $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, supervisor_assignment.assigned_at as supervisor_assigned_at, supervisor_assigner.username as supervisor_assigned_by_username, CASE WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mit_chairperson") THEN "MIT Chairperson" WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "mis_chairperson") THEN "MIS Chairperson" ELSE "Supervisor" END as supervisor_role, supervisor_assignment.risk_level as supervisor_risk_level')
+        $query = $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, COALESCE(NULLIF(assigned_user.full_name, \'\'), assigned_user.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_user.id) as assigned_to_roles, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, COALESCE(NULLIF(supervisor_user.full_name, \'\'), supervisor_user.username) as supervisor_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = supervisor_user.id) as supervisor_roles, supervisor_assignment.assigned_at as supervisor_assigned_at, supervisor_assigner.username as supervisor_assigned_by_username, CASE WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "chief_ict") THEN "Chief - Information Communication Technology" WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "chief_mis") THEN "Chief - Management Information System" ELSE "Supervisor" END as supervisor_role, supervisor_assignment.risk_level as supervisor_risk_level')
             ->join('task_assignments ta', 'ta.request_id = reset_requests.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL', 'left')
             ->join('users as assigned_user', 'assigned_user.id = ta.assigned_to_user_id', 'left')
             ->join('task_assignments supervisor_assignment', 'supervisor_assignment.request_id = reset_requests.id AND supervisor_assignment.request_type = "reset" AND supervisor_assignment.assignment_stage = "supervisor" AND supervisor_assignment.deleted_at IS NULL', 'left')
@@ -29,7 +29,7 @@ final class ResetRequestModel extends BaseIctModel
             $departmentIds = $departmentStaffIds === [] ? [-1] : $departmentStaffIds;
             $query->groupStart()->whereIn('ta.assigned_to_user_id', $departmentIds);
             $user = auth()->user();
-            if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
+            if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
                 $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
             } else {
                 $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $departmentIds);

@@ -101,11 +101,12 @@ final class AssignmentHistoryModel extends BaseIctModel
         return $this->select('assignment_history.*, 
                               from_user.username as from_username, 
                               to_user.username as to_username,
-                              rr.request_no,
-                              rr.client_name')
+                              COALESCE(rr.request_no, ier.request_no) as request_no,
+                              COALESCE(rr.client_name, ier.client_name) as client_name')
             ->join('users from_user', 'from_user.id = assignment_history.from_user_id', 'left')
             ->join('users to_user', 'to_user.id = assignment_history.to_user_id', 'left')
             ->join('repair_requests rr', 'rr.id = assignment_history.request_id AND assignment_history.request_type = "repair_request"', 'left')
+            ->join('institutional_email_requests ier', 'ier.id = assignment_history.request_id AND assignment_history.request_type = "institutional_email_request"', 'left')
             ->groupStart()
                 ->where('assignment_history.from_user_id', $userId)
                 ->orWhere('assignment_history.to_user_id', $userId)

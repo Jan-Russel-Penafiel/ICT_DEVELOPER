@@ -31,17 +31,25 @@ final class ResetTicketService
         $current = $this->requests->find($id);
         if (! $current) throw PageNotFoundException::forPageNotFound();
         $user = auth()->user();
-        if ($user !== null && $user->inGroup('mit_chairperson', 'mis_chairperson')) {
-            $assignment = (new \App\Models\TaskAssignmentModel())
-                ->getCurrentAssignment($id, 'reset', 'supervisor');
+        $assignments = new \App\Models\TaskAssignmentModel();
+        $staffAssignment = $assignments->getCurrentAssignment($id, 'reset', 'staff');
+        $supervisorAssignment = $assignments->getCurrentAssignment($id, 'reset', 'supervisor');
+        $isAssignedStaff = $staffAssignment !== null
+            && (int) $staffAssignment['assigned_to_user_id'] === $userId;
+        $isAssignedHighRiskSupervisor = $supervisorAssignment !== null
+            && (int) $supervisorAssignment['assigned_to_user_id'] === $userId
+            && strtolower((string) ($supervisorAssignment['risk_level'] ?? '')) === 'high';
 
-            if (
-                $assignment === null
-                || (int) $assignment['assigned_to_user_id'] !== $userId
-                || strtolower((string) ($assignment['risk_level'] ?? '')) !== 'high'
-            ) {
+        if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
+            if (! $isAssignedHighRiskSupervisor) {
                 throw new RuntimeException('Only the chairperson assigned this High Risk request by Triads can update its status.');
             }
+        } elseif (
+            ! ($user !== null && $user->inGroup('admin', 'ict'))
+            && ! $isAssignedStaff
+            && ! $isAssignedHighRiskSupervisor
+        ) {
+            throw new RuntimeException('Only the assigned staff member can update this reset ticket status.');
         }
 
         $flow = ['requested'=>['verified','rejected'],'verified'=>['reset','rejected'],'reset'=>['closed']];
@@ -129,9 +137,9 @@ final class ResetTicketService
             // Determine which chairperson group to notify based on department
             $chairpersonGroup = null;
             if (strtoupper($department) === 'MIT') {
-                $chairpersonGroup = 'mit_chairperson';
+                $chairpersonGroup = 'chief_ict';
             } elseif (strtoupper($department) === 'MIS') {
-                $chairpersonGroup = 'mis_chairperson';
+                $chairpersonGroup = 'chief_mis';
             }
             
             if ($chairpersonGroup === null) {

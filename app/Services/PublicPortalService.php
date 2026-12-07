@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\IdRequestModel;
 use App\Models\CampusModel;
+use App\Models\InstitutionalEmailRequestModel;
 use App\Models\RegistrationLinkModel;
 use App\Models\NotificationModel;
 use App\Models\RepairRequestModel;
@@ -23,6 +24,7 @@ final class PublicPortalService
         private readonly StudentModel $students = new StudentModel(),
         private readonly IdRequestModel $idRequests = new IdRequestModel(),
         private readonly RepairRequestModel $repairs = new RepairRequestModel(),
+        private readonly InstitutionalEmailRequestModel $institutionalEmailRequests = new InstitutionalEmailRequestModel(),
         private readonly ResetRequestModel $resets = new ResetRequestModel(),
         private readonly StatusLogModel $statusLogs = new StatusLogModel(),
         private readonly NotificationModel $notifications = new NotificationModel(),
@@ -93,6 +95,10 @@ final class PublicPortalService
     public function trackingData(string $reference): array
     {
         $ticket = $this->idRequests->findForTracking($reference); $entityType = 'id_request';
+        if ($ticket === null) {
+            $ticket = $this->institutionalEmailRequests->findForTracking($reference);
+            $entityType = 'institutional_email_request';
+        }
         if ($ticket === null) { $ticket = $this->repairs->findForTracking($reference); $entityType = 'repair_request'; }
         if ($ticket === null) { $ticket = $this->resets->findForTracking($reference); $entityType = 'reset_request'; }
         return ['ticket' => $ticket, 'history' => $ticket === null ? [] : $this->statusLogs->forEntity($entityType, (int) $ticket['id'])];
@@ -139,6 +145,35 @@ final class PublicPortalService
             'client_name' => $requestData['client_name'],
             'office' => $requestData['office'],
         ]);
+        return $reference;
+    }
+
+    public function createInstitutionalEmailRequest(array $data): string
+    {
+        $reference = 'IER-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
+        $requestData = [
+            'request_no' => $reference,
+            'office' => trim((string) $data['office']),
+            'client_name' => trim((string) $data['client_name']),
+            'contact_number' => trim((string) $data['contact_number']),
+            'institutional_email' => trim((string) $data['institutional_email']),
+            'request_date' => date('Y-m-d H:i:s'),
+            'service_description' => trim((string) $data['service_description']),
+            'is_priority' => ! empty($data['is_priority']) ? 1 : 0,
+            'schedule' => trim((string) ($data['schedule'] ?? '')) ?: null,
+            'status' => 'submitted',
+        ];
+
+        $requestId = $this->institutionalEmailRequests->insert($requestData, true);
+        $this->statusLogs->record('institutional_email_request', (int) $requestId, 'submitted');
+        $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'institutional_email_request', [
+            'request_no' => $reference,
+            'request_label' => 'institutional email repair request',
+            'client_name' => $requestData['client_name'],
+            'office' => $requestData['office'],
+            'institutional_email' => $requestData['institutional_email'],
+        ]);
+
         return $reference;
     }
 

@@ -7,9 +7,11 @@ namespace App\Controllers\Staff;
 use App\Controllers\BaseController;
 use App\Models\TaskAssignmentModel;
 use App\Models\RepairRequestModel;
+use App\Models\InstitutionalEmailRequestModel;
 use App\Models\StaffProfileModel;
 use App\Models\AssignmentHistoryModel;
 use App\Models\NotificationModel;
+use App\Services\RequestStatusEmailNotifier;
 use CodeIgniter\Database\RawSql;
 
 /**
@@ -20,6 +22,7 @@ final class MyTaskController extends BaseController
 {
     private TaskAssignmentModel $assignmentModel;
     private RepairRequestModel $repairModel;
+    private InstitutionalEmailRequestModel $institutionalEmailModel;
     private StaffProfileModel $profileModel;
     private AssignmentHistoryModel $historyModel;
     private NotificationModel $notificationModel;
@@ -28,6 +31,7 @@ final class MyTaskController extends BaseController
     {
         $this->assignmentModel = new TaskAssignmentModel();
         $this->repairModel = new RepairRequestModel();
+        $this->institutionalEmailModel = new InstitutionalEmailRequestModel();
         $this->profileModel = new StaffProfileModel();
         $this->historyModel = new AssignmentHistoryModel();
         $this->notificationModel = new NotificationModel();
@@ -44,13 +48,13 @@ final class MyTaskController extends BaseController
         }
 
         $userId = (int) $user->id;
-        $canViewSupervisorTasks = $user->inGroup('mit_chairperson', 'mis_chairperson');
+        $canViewSupervisorTasks = $user->inGroup('chief_ict', 'chief_mis');
 
         // Get filter from query params
         $requestTypeFilter = $this->request->getGet('type') ?? 'all';
         $pageView = $this->request->getGet('view') === 'visible' ? 'visible' : 'tasks';
         $visibleRequestTypeFilter = $this->request->getGet('visible_type') ?? 'all';
-        $visibleRequestTypes = ['all', 'repair_request', 'id_request', 'replacement', 'reset'];
+        $visibleRequestTypes = ['all', 'repair_request', 'institutional_email_request', 'id_request', 'replacement', 'reset'];
         if (! \in_array($visibleRequestTypeFilter, $visibleRequestTypes, true)) {
             $visibleRequestTypeFilter = 'all';
         }
@@ -89,7 +93,7 @@ final class MyTaskController extends BaseController
             
             if ($assignment['request_type'] === 'repair_request') {
                 $repairRequest = $this->repairModel
-                    ->select('repair_requests.*, assigned_by.username as assigned_by_username')
+                    ->select('repair_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
                     ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
                     ->find($assignment['request_id']);
                 
@@ -107,6 +111,8 @@ final class MyTaskController extends BaseController
                     $taskData['service_type_it_assistance'] = $repairRequest['service_type_it_assistance'];
                     $taskData['service_type_others'] = $repairRequest['service_type_others'];
                     $taskData['assigned_by_username'] = $repairRequest['assigned_by_username'];
+                    $taskData['assigned_by_full_name'] = $repairRequest['assigned_by_full_name'];
+                    $taskData['assigned_by_roles'] = $repairRequest['assigned_by_roles'];
                     
                     // Check if completed
                     if (in_array(strtolower($repairRequest['status']), ['completed', 'rejected'], true)) {
@@ -116,10 +122,36 @@ final class MyTaskController extends BaseController
                     
                     $tasks[] = $taskData;
                 }
+            } elseif ($assignment['request_type'] === 'institutional_email_request') {
+                $emailRequest = $this->institutionalEmailModel
+                    ->select('institutional_email_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
+                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                    ->find($assignment['request_id']);
+
+                if ($emailRequest) {
+                    $taskData['request_no'] = $emailRequest['request_no'];
+                    $taskData['client_name'] = $emailRequest['client_name'];
+                    $taskData['contact_number'] = $emailRequest['contact_number'];
+                    $taskData['office'] = $emailRequest['office'];
+                    $taskData['service_description'] = $emailRequest['service_description'];
+                    $taskData['institutional_email'] = $emailRequest['institutional_email'];
+                    $taskData['status'] = $emailRequest['status'];
+                    $taskData['is_priority'] = $emailRequest['is_priority'];
+                    $taskData['assigned_by_username'] = $emailRequest['assigned_by_username'];
+                    $taskData['assigned_by_full_name'] = $emailRequest['assigned_by_full_name'];
+                    $taskData['assigned_by_roles'] = $emailRequest['assigned_by_roles'];
+
+                    if (in_array(strtolower($emailRequest['status']), ['completed', 'rejected'], true)) {
+                        $isCompleted = true;
+                        $completedTasks[] = $taskData;
+                    }
+
+                    $tasks[] = $taskData;
+                }
             } elseif ($assignment['request_type'] === 'id_request' || $assignment['request_type'] === 'replacement') {
                 $idRequestModel = new \App\Models\IdRequestModel();
                 $idRequest = $idRequestModel
-                    ->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.campus_id, campuses.name as campus, assigned_by.username as assigned_by_username')
+                    ->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.campus_id, campuses.name as campus, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
                     ->join('students', 'students.id = id_requests.student_id')
                     ->join('campuses', 'campuses.id = students.campus_id')
                     ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
@@ -135,6 +167,8 @@ final class MyTaskController extends BaseController
                     $taskData['id_type'] = $idRequest['type'];
                     $taskData['or_number'] = $idRequest['or_number'] ?? '';
                     $taskData['assigned_by_username'] = $idRequest['assigned_by_username'];
+                    $taskData['assigned_by_full_name'] = $idRequest['assigned_by_full_name'];
+                    $taskData['assigned_by_roles'] = $idRequest['assigned_by_roles'];
                     
                     // Check if completed (Released or Rejected for ID requests)
                     if (in_array(strtolower($idRequest['status']), ['released', 'rejected', 'cancelled'], true)) {
@@ -146,7 +180,7 @@ final class MyTaskController extends BaseController
                 }
             } elseif ($assignment['request_type'] === 'reset') {
                 $resetRequest = (new \App\Models\ResetRequestModel())
-                    ->select('reset_requests.*, assigned_by.username as assigned_by_username')
+                    ->select('reset_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
                     ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
                     ->find($assignment['request_id']);
 
@@ -157,6 +191,8 @@ final class MyTaskController extends BaseController
                     $taskData['office'] = $resetRequest['channel'];
                     $taskData['status'] = $resetRequest['status'];
                     $taskData['assigned_by_username'] = $resetRequest['assigned_by_username'];
+                    $taskData['assigned_by_full_name'] = $resetRequest['assigned_by_full_name'];
+                    $taskData['assigned_by_roles'] = $resetRequest['assigned_by_roles'];
 
                     if (in_array(strtolower($resetRequest['status']), ['closed', 'rejected'], true)) {
                         $completedTasks[] = $taskData;
@@ -177,6 +213,7 @@ final class MyTaskController extends BaseController
         // Count tasks by type (excluding completed)
         $typeCounts = [
             'repair_request' => 0,
+            'institutional_email_request' => 0,
             'id_request' => 0,
             'replacement' => 0,
             'reset' => 0,
@@ -194,18 +231,15 @@ final class MyTaskController extends BaseController
             }
         }
 
-        // Get available staff members from the same department for task routing
+        // Only offer active peers who report to the same supervisor.
         $staffProfile = $this->profileModel->where('user_id', $userId)->first();
-        $department = $staffProfile['department'] ?? null;
-        
         $availableStaff = [];
-        if ($department) {
-            $availableStaff = $this->profileModel
-                ->select('staff_profiles.user_id, users.username, staff_profiles.department')
-                ->join('users', 'users.id = staff_profiles.user_id')
-                ->where('staff_profiles.department', $department)
-                ->where('staff_profiles.user_id !=', $userId)
-                ->findAll();
+        $supervisorUserId = (int) ($staffProfile['supervisor_user_id'] ?? 0);
+        if ($supervisorUserId > 0) {
+            $availableStaff = array_values(array_filter(
+                $this->profileModel->getStaffBySupervisor($supervisorUserId),
+                static fn (array $staff): bool => (int) $staff['user_id'] !== $userId
+            ));
         }
 
         // All staff-visible requests: unassigned (any risk) + low-risk (assigned or not).
@@ -242,6 +276,7 @@ final class MyTaskController extends BaseController
         $visible = [];
         $typeLabels = [
             'repair_request' => 'ICT Service Request',
+            'institutional_email_request' => 'Institutional Email Repair',
             'id_request' => 'ID Request',
             'replacement' => 'ID Replacement',
             'reset' => 'Password Reset',
@@ -250,8 +285,12 @@ final class MyTaskController extends BaseController
         // Helper to normalize a row
         $normalize = function (array $row, string $requestType, ?array $assignment = null) use ($typeLabels): array {
             $assignedTo = null;
+            $assignedToFullName = null;
+            $assignedToRoles = null;
             if ($assignment) {
                 $assignedTo = $assignment['assigned_to_username'] ?? null;
+                $assignedToFullName = $assignment['assigned_to_full_name'] ?? null;
+                $assignedToRoles = $assignment['assigned_to_roles'] ?? null;
             }
             return [
                 'request_id' => (int) $row['id'],
@@ -267,6 +306,8 @@ final class MyTaskController extends BaseController
                 'type_label' => $row['type_label'] ?? $typeLabels[$requestType] ?? 'Request',
                 'created_at' => $row['created_at'],
                 'assigned_to_username' => $assignedTo,
+                'assigned_to_full_name' => $assignedToFullName,
+                'assigned_to_roles' => $assignedToRoles,
                 'is_assigned' => $assignment !== null,
                 'can_take' => $assignment === null,
             ];
@@ -276,7 +317,9 @@ final class MyTaskController extends BaseController
         $idRows = $db->table('id_requests ir')
             ->select('ir.id, ir.reference_no, ir.type, ir.status, ir.risk_level, ir.created_at,
                       s.student_no, s.first_name, s.last_name, c.name as campus,
-                      ta.assigned_to_user_id, u.username as assigned_to_username')
+                      ta.assigned_to_user_id, u.username as assigned_to_username,
+                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
             ->join('students s', 's.id = ir.student_id')
             ->join('campuses c', 'c.id = s.campus_id')
             ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
@@ -298,6 +341,8 @@ final class MyTaskController extends BaseController
             $assignment = $row['assigned_to_user_id'] ? [
                 'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
                 'assigned_to_username' => $row['assigned_to_username'],
+                'assigned_to_full_name' => $row['assigned_to_full_name'],
+                'assigned_to_roles' => $row['assigned_to_roles'],
             ] : null;
             $visible[] = $normalize($row,
                 $row['type'] === 'replacement' ? 'replacement' : 'id_request',
@@ -307,7 +352,9 @@ final class MyTaskController extends BaseController
         // --- Repair / ICT Service Requests ---
         $repairRows = $db->table('repair_requests rr')
             ->select('rr.id, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
-                      ta.assigned_to_user_id, u.username as assigned_to_username')
+                      ta.assigned_to_user_id, u.username as assigned_to_username,
+                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
             ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('rr.deleted_at', null)
@@ -327,14 +374,49 @@ final class MyTaskController extends BaseController
             $assignment = $row['assigned_to_user_id'] ? [
                 'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
                 'assigned_to_username' => $row['assigned_to_username'],
+                'assigned_to_full_name' => $row['assigned_to_full_name'],
+                'assigned_to_roles' => $row['assigned_to_roles'],
             ] : null;
             $visible[] = $normalize($row, 'repair_request', $assignment);
+        }
+
+        // --- Institutional email repair requests ---
+        $emailRows = $db->table('institutional_email_requests ier')
+            ->select('ier.id, ier.request_no, ier.client_name, ier.contact_number, ier.office, ier.institutional_email,
+                      ier.status, ier.risk_level, ier.created_at, ta.assigned_to_user_id, u.username as assigned_to_username,
+                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
+            ->join('task_assignments ta', new RawSql('ta.request_id = ier.id AND ta.request_type = "institutional_email_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+            ->where('ier.deleted_at', null)
+            ->groupStart()
+                ->where('ta.id', null)
+                ->orWhere('ier.risk_level', 'low')
+            ->groupEnd()
+            ->groupStart()
+                ->where('ier.risk_level', null)
+                ->orWhere('ier.risk_level !=', 'high')
+            ->groupEnd()
+            ->orderBy('ier.created_at', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($emailRows as $row) {
+            $assignment = $row['assigned_to_user_id'] ? [
+                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                'assigned_to_username' => $row['assigned_to_username'],
+                'assigned_to_full_name' => $row['assigned_to_full_name'],
+                'assigned_to_roles' => $row['assigned_to_roles'],
+            ] : null;
+            $visible[] = $normalize($row, 'institutional_email_request', $assignment);
         }
 
         // --- Password reset tickets ---
         $resetRows = $db->table('reset_requests rr')
             ->select('rr.id, rr.ref_no, rr.requester_name, rr.student_no, rr.channel, rr.status, rr.risk_level, rr.created_at,
-                      ta.assigned_to_user_id, u.username as assigned_to_username')
+                      ta.assigned_to_user_id, u.username as assigned_to_username,
+                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
             ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('rr.deleted_at', null)
@@ -354,6 +436,8 @@ final class MyTaskController extends BaseController
             $assignment = $row['assigned_to_user_id'] ? [
                 'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
                 'assigned_to_username' => $row['assigned_to_username'],
+                'assigned_to_full_name' => $row['assigned_to_full_name'],
+                'assigned_to_roles' => $row['assigned_to_roles'],
             ] : null;
             $visible[] = $normalize($row, 'reset', $assignment);
         }
@@ -376,7 +460,7 @@ final class MyTaskController extends BaseController
 
         $rules = [
             'request_id' => 'required|integer',
-            'request_type' => 'required|in_list[id_request,replacement,repair_request,reset]',
+            'request_type' => 'required|in_list[id_request,replacement,repair_request,institutional_email_request,reset]',
         ];
 
         if (! $this->validateData($data, $rules)) {
@@ -414,6 +498,8 @@ final class MyTaskController extends BaseController
             $request = $idModel->find($requestId);
         } elseif ($requestType === 'repair_request') {
             $request = $this->repairModel->find($requestId);
+        } elseif ($requestType === 'institutional_email_request') {
+            $request = $this->institutionalEmailModel->find($requestId);
         } elseif ($requestType === 'reset') {
             $resetModel = new \App\Models\ResetRequestModel();
             $request = $resetModel->find($requestId);
@@ -449,11 +535,32 @@ final class MyTaskController extends BaseController
 
         // For repair requests, mark as received so work can begin.
         if ($requestType === 'repair_request') {
-            $this->repairModel->update($requestId, [
+            $updated = $this->repairModel->update($requestId, [
                 'status' => 'received',
                 'received_by_staff_id' => $userId,
                 'received_at' => date('Y-m-d H:i:s'),
             ]);
+            if (! $updated) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Failed to update request status: ' . implode(', ', $this->repairModel->errors()),
+                ])->setStatusCode(500);
+            }
+        } elseif ($requestType === 'institutional_email_request') {
+            $updated = $this->institutionalEmailModel->update($requestId, [
+                'status' => 'received',
+                'received_by_staff_id' => $userId,
+                'received_at' => date('Y-m-d H:i:s'),
+            ]);
+            if (! $updated) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Failed to update institutional email request status: '
+                        . implode(', ', $this->institutionalEmailModel->errors()),
+                ])->setStatusCode(500);
+            }
         }
 
         $this->historyModel->recordAssignment($requestId, $userId, $userId, 'Self-assigned from unassigned queue.', $requestType);
@@ -465,6 +572,18 @@ final class MyTaskController extends BaseController
                 'success' => false,
                 'message' => 'Failed to take request.',
             ])->setStatusCode(500);
+        }
+
+        if (
+            in_array($requestType, ['repair_request', 'institutional_email_request'], true)
+            && (string) ($request['status'] ?? '') !== 'received'
+        ) {
+            (new RequestStatusEmailNotifier())->notify(
+                $requestType,
+                $request,
+                (string) $request['status'],
+                'received'
+            );
         }
 
         return $this->response->setJSON([
@@ -481,19 +600,18 @@ final class MyTaskController extends BaseController
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
 
-        // Validation
         $rules = [
             'task_assignment_id' => 'required|integer',
             'route_to_user_id' => 'required|integer',
             'routing_notes' => 'required|max_length[1000]',
             'request_id' => 'required|integer',
-            'request_type' => 'required|in_list[repair_request,id_request,replacement]',
+            'request_type' => 'required|in_list[repair_request,institutional_email_request,id_request,replacement,reset]',
         ];
 
         if (! $this->validateData($data, $rules)) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Validation failed',
+                'message' => 'Validation failed.',
                 'errors' => $this->validator->getErrors(),
             ])->setStatusCode(400);
         }
@@ -502,11 +620,24 @@ final class MyTaskController extends BaseController
         $userId = (int) $user->id;
         $taskAssignmentId = (int) $data['task_assignment_id'];
         $routeToUserId = (int) $data['route_to_user_id'];
-        $routingNotes = $data['routing_notes'];
+        $routingNotes = trim((string) $data['routing_notes']);
         $requestId = (int) $data['request_id'];
         $requestType = $data['request_type'];
 
-        // Verify that the current user owns the exact task assignment being routed.
+        if ($routingNotes === '') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Routing notes are required.',
+            ])->setStatusCode(400);
+        }
+
+        if ($routeToUserId === $userId) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Choose a different staff member to reroute this task.',
+            ])->setStatusCode(400);
+        }
+
         $currentAssignment = $this->assignmentModel->find($taskAssignmentId);
 
         if (
@@ -530,53 +661,87 @@ final class MyTaskController extends BaseController
             ])->setStatusCode(400);
         }
 
-        // Only tasks that are currently assigned may be routed.
-        if ($requestType === 'repair_request') {
-            $request = $this->repairModel->find($requestId);
-        } elseif ($requestType === 'id_request' || $requestType === 'replacement') {
-            $idRequestModel = new \App\Models\IdRequestModel();
-            $request = $idRequestModel->find($requestId);
-        }
+        $request = match ($requestType) {
+            'repair_request' => $this->repairModel->find($requestId),
+            'institutional_email_request' => $this->institutionalEmailModel->find($requestId),
+            'id_request', 'replacement' => (new \App\Models\IdRequestModel())->find($requestId),
+            'reset' => (new \App\Models\ResetRequestModel())->find($requestId),
+        };
 
         if ($request === null) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Task not found',
+                'message' => 'Task not found.',
             ])->setStatusCode(404);
         }
 
-        if (strtolower(trim((string) $request['status'])) !== 'assigned') {
+        if (\in_array(strtolower(trim((string) $request['status'])), [
+            'completed',
+            'closed',
+            'rejected',
+            'released',
+            'cancelled',
+        ], true)) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Tasks can only be routed when their status is Assigned',
-            ])->setStatusCode(400);
+                'message' => 'Completed or closed tasks cannot be rerouted.',
+            ])->setStatusCode(409);
         }
 
-        // Verify both staff members are in the same department
         $currentStaffProfile = $this->profileModel->where('user_id', $userId)->first();
-        $targetStaffProfile = $this->profileModel->where('user_id', $routeToUserId)->first();
+        $supervisorUserId = (int) ($currentStaffProfile['supervisor_user_id'] ?? 0);
 
-        if (!$currentStaffProfile || !$targetStaffProfile) {
+        if (! $currentStaffProfile || $supervisorUserId < 1) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Staff profile not found',
-            ])->setStatusCode(404);
-        }
-
-        if ($currentStaffProfile['department'] !== $targetStaffProfile['department']) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Can only route tasks within your department',
+                'message' => 'You need an assigned supervisor before you can reroute tasks.',
             ])->setStatusCode(403);
         }
 
-        $this->assignmentModel->db->transStart();
+        $targetStaff = db_connect()->table('staff_profiles')
+            ->select('staff_profiles.user_id, staff_profiles.department')
+            ->join('users', 'users.id = staff_profiles.user_id')
+            ->where('staff_profiles.user_id', $routeToUserId)
+            ->where('staff_profiles.supervisor_user_id', $supervisorUserId)
+            ->where('staff_profiles.deleted_at', null)
+            ->where('users.active', 1)
+            ->where('users.deleted_at', null)
+            ->get()
+            ->getRowArray();
+
+        if (! $targetStaff) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Choose an active staff member under your supervisor.',
+            ])->setStatusCode(404);
+        }
+
+        $db = $this->assignmentModel->db;
+        if (! $db->transBegin()) {
+            log_message('error', 'Task routing could not start a database transaction.');
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to reroute the task. Please try again.',
+            ])->setStatusCode(500);
+        }
 
         try {
-            // Soft delete the current assignment (task is no longer with this user)
-            $this->assignmentModel->delete($taskAssignmentId);
-            
-            // Create new assignment for the target staff member
+            // Atomically retire the current assignment so concurrent reroutes cannot both succeed.
+            $now = date('Y-m-d H:i:s');
+            $db->table('task_assignments')
+                ->where('id', $taskAssignmentId)
+                ->where('request_id', $requestId)
+                ->where('request_type', $requestType)
+                ->where('assignment_stage', 'staff')
+                ->where('assigned_to_user_id', $userId)
+                ->where('deleted_at', null)
+                ->update(['deleted_at' => $now, 'updated_at' => $now]);
+
+            if ($db->affectedRows() !== 1) {
+                throw new \RuntimeException('The task assignment is no longer active.');
+            }
+
             $newAssignmentData = [
                 'request_id' => $requestId,
                 'request_type' => $requestType,
@@ -584,16 +749,15 @@ final class MyTaskController extends BaseController
                 'assigned_to_user_id' => $routeToUserId,
                 'assigned_by_user_id' => $userId,
                 'assignment_notes' => $routingNotes,
-                'assigned_at' => date('Y-m-d H:i:s'),
+                'assigned_at' => $now,
             ];
 
             $newAssignmentId = $this->assignmentModel->insert($newAssignmentData);
 
             if (!$newAssignmentId) {
-                throw new \RuntimeException('Failed to create new assignment');
+                throw new \RuntimeException('Failed to create the new task assignment.');
             }
 
-            // Log the routing in assignment history
             $historyData = [
                 'request_id' => $requestId,
                 'request_type' => $requestType,
@@ -605,57 +769,53 @@ final class MyTaskController extends BaseController
                     'previous_assignment_id' => $taskAssignmentId,
                     'new_assignment_id' => $newAssignmentId,
                 ]),
-                'created_at' => date('Y-m-d H:i:s'),
+                'created_at' => $now,
             ];
 
-            $this->historyModel->insert($historyData);
-
-            // Create notification for the target staff member
-            $targetUser = model('UserModel')->find($routeToUserId);
-            
-            // Get request details based on type
-            $requestNo = '#' . $requestId;
-            if ($requestType === 'repair_request') {
-                $request = $this->repairModel->find($requestId);
-                $requestNo = $request['request_no'] ?? $requestNo;
-            } elseif ($requestType === 'id_request' || $requestType === 'replacement') {
-                $idRequestModel = new \App\Models\IdRequestModel();
-                $request = $idRequestModel->find($requestId);
-                $requestNo = $request['reference_no'] ?? $requestNo;
+            if ($this->historyModel->insert($historyData) === false) {
+                throw new \RuntimeException('Failed to record the task routing history.');
             }
-            
+
+            $targetUser = model('UserModel')->find($routeToUserId);
+            $requestNo = '#' . $requestId;
+            $requestNo = $request['request_no']
+                ?? $request['reference_no']
+                ?? $request['ref_no']
+                ?? $requestNo;
             $notificationData = [
                 'request_no' => $requestNo,
                 'from_user' => $user->username ?? 'a colleague',
                 'notes' => $routingNotes,
             ];
 
-            $this->notificationModel->createTaskRoutedNotification(
+            if ($this->notificationModel->createTaskRoutedNotification(
                 $routeToUserId,
                 $requestId,
                 $notificationData,
                 $requestType
-            );
+            ) === false) {
+                throw new \RuntimeException('Failed to notify the receiving staff member.');
+            }
 
-            $this->assignmentModel->db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('The task routing transaction failed.');
+            }
 
-            if ($this->assignmentModel->db->transStatus() === false) {
-                throw new \RuntimeException('Transaction failed');
+            if (! $db->transCommit()) {
+                throw new \RuntimeException('The task routing transaction could not be committed.');
             }
 
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Task successfully routed to ' . ($targetUser->username ?? 'staff member') . '. The task has been removed from your list.',
+                'message' => 'Task successfully rerouted to ' . ($targetUser->username ?? 'the selected staff member') . '.',
             ]);
-
-        } catch (\Exception $e) {
-            $this->assignmentModel->db->transRollback();
-            
+        } catch (\Throwable $e) {
+            $db->transRollback();
             log_message('error', 'Task routing failed: ' . $e->getMessage());
 
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Failed to route task: ' . $e->getMessage(),
+                'message' => 'Failed to reroute the task. Please try again.',
             ])->setStatusCode(500);
         }
     }
@@ -668,9 +828,13 @@ final class MyTaskController extends BaseController
         $requestType = $this->request->getGet('request_type') ?? 'repair_request';
 
         $history = $this->historyModel
-            ->select('assignment_history.*, 
-                      from_user.username as from_username, 
-                      to_user.username as to_username')
+            ->select("assignment_history.*,
+                      from_user.username as from_username,
+                      COALESCE(NULLIF(from_user.full_name, ''), from_user.username) as from_full_name,
+                      (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = from_user.id) as from_roles,
+                      to_user.username as to_username,
+                      COALESCE(NULLIF(to_user.full_name, ''), to_user.username) as to_full_name,
+                      (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = to_user.id) as to_roles")
             ->join('users from_user', 'from_user.id = assignment_history.from_user_id', 'left')
             ->join('users to_user', 'to_user.id = assignment_history.to_user_id', 'left')
             ->where('assignment_history.request_id', $requestId)
@@ -678,6 +842,12 @@ final class MyTaskController extends BaseController
             ->where('assignment_history.event_type', 'task_routed')
             ->orderBy('assignment_history.created_at', 'ASC')
             ->findAll();
+
+        foreach ($history as &$entry) {
+            $entry['from_display_name'] = staff_account_label($entry, 'from_');
+            $entry['to_display_name'] = staff_account_label($entry, 'to_');
+        }
+        unset($entry);
 
         return $this->response->setJSON([
             'success' => true,
@@ -720,7 +890,7 @@ final class MyTaskController extends BaseController
         // Get request details based on type
         if ($assignment['request_type'] === 'repair_request') {
             $repairRequest = $this->repairModel
-                ->select('repair_requests.*, assigned_by.username as assigned_by_username')
+                ->select('repair_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
                 ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
                 ->find($assignment['request_id']);
             
@@ -743,7 +913,32 @@ final class MyTaskController extends BaseController
                         'it_assistance' => (bool) $repairRequest['service_type_it_assistance'],
                         'others' => (bool) $repairRequest['service_type_others'],
                     ],
-                    'assigned_by' => $repairRequest['assigned_by_username'] ?? 'Unknown',
+                    'assigned_by' => ! empty($repairRequest['assigned_by_username'])
+                        ? staff_account_label($repairRequest, 'assigned_by_')
+                        : 'Unknown',
+                ];
+            }
+        } elseif ($assignment['request_type'] === 'institutional_email_request') {
+            $emailRequest = $this->institutionalEmailModel
+                ->select('institutional_email_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
+                ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                ->find($assignment['request_id']);
+
+            if ($emailRequest) {
+                $requestDetails = [
+                    'request_no' => $emailRequest['request_no'],
+                    'type_label' => 'Institutional Email Repair',
+                    'client_name' => $emailRequest['client_name'],
+                    'contact_number' => $emailRequest['contact_number'],
+                    'email' => $emailRequest['institutional_email'] ?: 'N/A',
+                    'office' => $emailRequest['office'],
+                    'service_description' => $emailRequest['service_description'],
+                    'status' => $emailRequest['status'],
+                    'is_priority' => (bool) $emailRequest['is_priority'],
+                    'created_at' => $emailRequest['created_at'],
+                    'assigned_by' => ! empty($emailRequest['assigned_by_username'])
+                        ? staff_account_label($emailRequest, 'assigned_by_')
+                        : 'Unknown',
                 ];
             }
         } elseif ($assignment['request_type'] === 'id_request' || $assignment['request_type'] === 'replacement') {
@@ -752,7 +947,9 @@ final class MyTaskController extends BaseController
                 ->select('id_requests.*, students.student_no, students.first_name, students.last_name, 
                          students.middle_name, students.program_strand, students.year_level, students.section,
                          students.contact_no, students.email, students.campus_id, campuses.name as campus, 
-                         assigned_by.username as assigned_by_username')
+                         assigned_by.username as assigned_by_username,
+                         COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name,
+                         (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
                 ->join('students', 'students.id = id_requests.student_id')
                 ->join('campuses', 'campuses.id = students.campus_id')
                 ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
@@ -777,7 +974,9 @@ final class MyTaskController extends BaseController
                     'status' => $idRequest['status'],
                     'is_priority' => false,
                     'created_at' => $idRequest['created_at'],
-                    'assigned_by' => $idRequest['assigned_by_username'] ?? 'Unknown',
+                    'assigned_by' => ! empty($idRequest['assigned_by_username'])
+                        ? staff_account_label($idRequest, 'assigned_by_')
+                        : 'Unknown',
                 ];
             }
         }

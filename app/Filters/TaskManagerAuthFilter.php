@@ -26,7 +26,7 @@ class TaskManagerAuthFilter implements FilterInterface
         $user = $auth->user();
 
         // Check if user has any of the required roles
-        $requiredRoles = $arguments ?? ['ict_director', 'triads', 'mit_chairperson', 'mis_chairperson', 'superstaff'];
+        $requiredRoles = $arguments ?? ['ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff'];
 
         $hasRequiredRole = false;
         foreach ($requiredRoles as $role) {

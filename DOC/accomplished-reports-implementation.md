@@ -1,7 +1,7 @@
 # Accomplished Reports Implementation
 
 ## Overview
-This document describes the implementation of the Accomplished Reports page for ICT Directors, which displays finished tasks by all staff members with filtering capabilities by staff, month, and year.
+This document describes the implementation of the Accomplished Reports page for ICT Directors, which displays finished tasks by all staff members with filtering capabilities by staff and month.
 
 ## Files Created/Modified
 
@@ -14,7 +14,7 @@ This document describes the implementation of the Accomplished Reports page for 
 - Access restricted to ICT Directors only
 - Retrieves all completed tasks (completed, rejected, released, cancelled)
 - Filters by staff member (individual or all)
-- Filters by month and year
+- Filters by month using the assigned date
 - Groups tasks by staff member for tab counts
 - Displays statistics breakdown by task type
 
@@ -24,7 +24,7 @@ This document describes the implementation of the Accomplished Reports page for 
 **Purpose:** Displays the accomplished reports with UI filters and tabs
 
 **Key Features:**
-- Month and year dropdown filters
+- "All Completed" and "By Month" filter with a month picker
 - Staff member tabs showing individual counts
 - Responsive data table showing:
   - Reference number
@@ -70,14 +70,9 @@ This route is protected and only accessible to users in the `ict_director` group
 - **Implementation:** Dropdown/tabs interface
 
 ### Month Filter
-- **Default:** Current month
-- **Options:** All months (January - December) or "All Months"
-- **Implementation:** Dropdown select
-
-### Year Filter
-- **Default:** Current year
-- **Options:** Last 5 years
-- **Implementation:** Dropdown select
+- **Default:** All completed tasks
+- **Options:** All completed tasks, a selected week, or a selected month and year
+- **Implementation:** Client-side filter using each task's assigned date
 
 ## Task Types Displayed
 1. **ICT Service Requests** (repair_request)
@@ -103,9 +98,9 @@ This route is protected and only accessible to users in the `ict_director` group
 - Active tab highlighted with green accent
 
 ### Filter Controls
-- Month dropdown
-- Year dropdown
-- Auto-submit on change
+- "All Completed" shows every accomplished task
+- "By Week" reveals a week picker and filters the table to that Monday-through-Sunday week
+- "By Month" reveals a month picker and filters the table immediately without reloading
 
 ### Data Table
 - Sortable and searchable using existing table components
@@ -146,7 +141,6 @@ All custom styles are included in the view file using scoped `<style>` tags:
 - [ ] Filter by all staff members
 - [ ] Filter by individual staff member
 - [ ] Filter by month
-- [ ] Filter by year
 - [ ] Verify completed tasks display correctly
 - [ ] Verify task counts in tabs match actual data
 - [ ] Test responsive design on mobile
