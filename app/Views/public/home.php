@@ -6,7 +6,7 @@
     .landing-shell{width:min(1160px,calc(100% - 40px));margin-inline:auto}
 
     /* HERO */
-    .landing-hero{position:relative;display:flex;align-items:center;min-height:100vh;padding:clamp(120px,15vh,150px) 0 clamp(70px,10vh,110px);background:radial-gradient(1000px 520px at 88% -10%,rgba(74,222,128,.32),transparent 60%),radial-gradient(900px 560px at -10% 115%,rgba(8,123,67,.55),transparent 55%),linear-gradient(135deg,#041f14 0%,#065f36 55%,#0a8a4c 100%);color:#fff;overflow:hidden}
+    .landing-hero{position:relative;display:flex;align-items:center;min-height:100vh;padding:clamp(120px,15vh,150px) 0 clamp(70px,10vh,110px);background:radial-gradient(1000px 520px at 88% -10%,rgba(74,222,128,.32),transparent 60%),radial-gradient(900px 560px at -10% 115%,rgba(8,123,67,.55),transparent 55%),linear-gradient(135deg,#041f14 0%,#065f36 55%,#087b43 100%);color:#fff;overflow:hidden}
     .landing-hero::after{content:"";position:absolute;right:-10vw;bottom:-18vw;width:min(46vw,620px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,.22),transparent 65%)}
     .landing-hero-inner{position:relative;z-index:1;width:min(1160px,calc(100% - 40px));display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(36px,5vw,72px);align-items:center;text-align:left}
     .hero-copy{display:grid;justify-items:start;max-width:620px}
@@ -26,7 +26,7 @@
     /* INTRO */
     .landing-section{padding:clamp(64px,8vw,104px) 0}
     .landing-intro{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(260px,.95fr);gap:clamp(36px,7vw,100px);align-items:start}
-    .landing-eyebrow{display:inline-block;margin:0 0 14px;color:#0a8a4c;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+    .landing-eyebrow{display:inline-block;margin:0 0 14px;color:#056237;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
     .landing-intro h2,.landing-steps h2,.landing-cta h2{max-width:600px;margin:0;font-size:clamp(28px,3.6vw,44px);font-weight:800;line-height:1.08;letter-spacing:-.04em;color:#0e2a1c}
     .landing-copy{color:#4f6359;font-size:16px;line-height:1.75}
     .landing-copy p:last-child{margin-bottom:0}
@@ -35,18 +35,18 @@
     .landing-services{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;width:min(1160px,calc(100% - 40px));margin:0 auto clamp(64px,8vw,104px)}
     .landing-service{display:flex;flex-direction:column;min-height:250px;padding:28px 24px;border:1px solid #e2ece6;border-radius:18px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 8px 24px rgba(18,38,28,.05);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
     .landing-service:hover,.landing-service:focus-visible{transform:translateY(-6px);border-color:#0a8a4c;box-shadow:0 18px 40px rgba(8,123,67,.16);outline:0}
-    .landing-service-number{display:inline-grid;place-items:center;width:38px;height:38px;margin-bottom:22px;border-radius:12px;background:#e7f6ec;color:#0a8a4c;font-size:13px;font-weight:800;letter-spacing:.05em;transition:background .2s ease,color .2s ease}
-    .landing-service:hover .landing-service-number{background:#0a8a4c;color:#fff}
+    .landing-service-number{display:inline-grid;place-items:center;width:38px;height:38px;margin-bottom:22px;border-radius:12px;background:#e7f6ec;color:#056237;font-size:13px;font-weight:800;letter-spacing:.05em;transition:background .2s ease,color .2s ease}
+    .landing-service:hover .landing-service-number{background:#087b43;color:#fff}
     .landing-service h3{margin:0 0 8px;font-size:18px;font-weight:800;letter-spacing:-.02em;color:#0e2a1c}
     .landing-service p{margin:0;color:#5d7066;font-size:13.5px;line-height:1.6}
-    .landing-service span:last-child{margin-top:auto;padding-top:20px;color:#0a8a4c;font-size:13px;font-weight:800}
+    .landing-service span:last-child{margin-top:auto;padding-top:20px;color:#056237;font-size:13px;font-weight:800}
 
     /* STEPS */
     .landing-steps{background:linear-gradient(180deg,#eef7f1,#e4f2e9)}
     .landing-steps-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:clamp(32px,7vw,100px);align-items:start}
     .landing-process{display:grid;gap:14px;margin:0;padding:0;list-style:none}
     .landing-process li{display:grid;grid-template-columns:52px 1fr;gap:16px;padding:20px 22px;border:1px solid #d4e6da;border-radius:16px;background:#fff;box-shadow:0 6px 18px rgba(18,38,28,.05)}
-    .landing-process strong{align-self:start;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0a8a4c;color:#fff;font-size:13px;font-weight:800}
+    .landing-process strong{align-self:start;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#087b43;color:#fff;font-size:13px;font-weight:800}
     .landing-process h3{margin:0 0 4px;font-size:16px;font-weight:800}
     .landing-process p{margin:0;color:#52675c;font-size:13.5px;line-height:1.6}
 
@@ -85,17 +85,17 @@
         <div class="landing-shell landing-hero-inner">
             <div class="hero-copy">
                 <h1 id="landing-title" class="landing-reveal-delay">One place for campus <span class="hl">technology services</span>.</h1>
-                <p class="hero-lede landing-reveal-delay">Submit requests, register for your Campus ID, and follow every service ticket from a single official portal.</p>
+                <p class="hero-lede landing-reveal-delay">Submit requests, register for your Campus ID, and check request status in one portal.</p>
             </div>
             <div class="hero-visual landing-reveal-delay">
-                <img class="hero-visual-logo" src="<?= base_url('ccslogo.png') ?>" alt="Sultan Kudarat State University logo">
+                <img class="hero-visual-logo" src="<?= base_url('ccslogo.png') ?>" alt="">
             </div>
         </div>
     </section>
 
     <section class="landing-section">
         <div class="landing-shell landing-intro">
-            <div><p class="landing-eyebrow">The service portal</p><h2>Clear, accountable support for essential campus services.</h2></div>
+            <div><p class="landing-eyebrow">The service portal</p><h2>Request and track campus technology services.</h2></div>
             <div class="landing-copy"><p>The SKSU-IOMS Service Portal brings together common student and office ICT transactions. It is designed to make submissions straightforward, provide a clear next step, and keep request status easy to check.</p><p>Choose a service below to begin. Staff access is available separately for authorized personnel.</p></div>
         </div>
     </section>
@@ -124,7 +124,7 @@
             <p class="landing-eyebrow">Ready when you are</p>
             <h2>Start with the service you need today.</h2>
             <p>Campus ID registration links appear only while an approved registration period is active.</p>
-            <p class="landing-footer-note">For official SKSU-IOMS services. Keep your request reference number for follow-up.</p>
+            <p class="landing-footer-note">Keep your request reference number for follow-up.</p>
         </div>
     </section>
 </div>

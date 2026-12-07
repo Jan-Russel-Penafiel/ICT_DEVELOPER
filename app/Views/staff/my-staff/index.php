@@ -165,7 +165,7 @@ foreach ($staff as $member) {
 <dialog id="create-staff-account-modal" class="modal modal-wide">
     <header class="modal-header">
         <h2>Create Staff Account</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form id="create-staff-account-form" class="grid">
@@ -223,7 +223,7 @@ foreach ($staff as $member) {
 <dialog id="add-staff-modal" class="modal modal-wide">
     <header class="modal-header">
         <h2>Add Staff Member</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form id="add-staff-form" class="grid">
@@ -263,7 +263,7 @@ foreach ($staff as $member) {
 <dialog id="staff-details-modal" class="modal modal-large">
     <header class="modal-header">
         <h2 id="details-username">Staff Member Details</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <div id="staff-details-content">

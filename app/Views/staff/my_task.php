@@ -384,7 +384,7 @@ $availableStaff = $availableStaff ?? [];
 <dialog id="route-task-<?= $task['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Route Task — <?= esc($task['request_no']) ?></h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid route-task-form" data-task-id="<?= $task['id'] ?>" data-request-id="<?= $task['request_id'] ?>" data-request-type="<?= esc($task['request_type']) ?>">
@@ -446,7 +446,7 @@ $availableStaff = $availableStaff ?? [];
 <dialog id="routing-history-<?= $task['request_id'] ?>-<?= $task['request_type'] ?>" class="modal modal-large">
     <header class="modal-header">
         <h2>Routing History — <?= esc($task['request_no']) ?></h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <div class="routing-history-container" data-request-id="<?= $task['request_id'] ?>" data-request-type="<?= esc($task['request_type']) ?>">
@@ -463,7 +463,7 @@ $availableStaff = $availableStaff ?? [];
 <dialog id="task-details-<?= $task['id'] ?>" class="modal modal-large">
     <header class="modal-header">
         <h2>Task Details — <?= esc($task['request_no']) ?></h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <div class="task-details-container" data-task-id="<?= $task['id'] ?>">

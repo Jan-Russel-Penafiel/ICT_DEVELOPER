@@ -4,6 +4,7 @@
 <section class="panel public-form-page">
     <h1>Password reset request</h1>
     <p class="muted">ICT verifies identity before resetting any account.</p>
+    <?= view('components/privacy_notice', ['purpose' => 'a password-reset request']) ?>
     <form method="post" class="grid inline-request-form">
         <?= csrf_field() ?>
         <label>Student number

@@ -70,7 +70,7 @@ $individualCampuses = array_values(array_unique(array_map(static fn ($account) =
 <dialog id="individual-edit-<?= $account['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Edit individual institutional account</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">&times;</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/accounts/individual/' . $account['id'] . '/edit') ?>">
@@ -104,7 +104,7 @@ $individualCampuses = array_values(array_unique(array_map(static fn ($account) =
 <dialog id="create-individual-account" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Create individual institutional account</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">&times;</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/accounts/individual') ?>">
@@ -158,7 +158,7 @@ foreach ($sectionsByCampus as $sections) {
 <dialog id="import-accounts" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
         <h2>Student list per section</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">&times;</button>
     </header>
     <div class="modal-body">
         <form method="post" enctype="multipart/form-data" class="grid" action="<?= site_url('staff/accounts/import') ?>">
@@ -254,7 +254,7 @@ filterAccountSections();
     <dialog id="batch-edit-<?= $batch['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit account batch</h2>
-            <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">&times;</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/accounts/' . $batch['id'] . '/edit') ?>">
@@ -279,7 +279,7 @@ filterAccountSections();
     <dialog id="batch-status-<?= $batch['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Update batch status</h2>
-            <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">&times;</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/accounts/' . $batch['id'] . '/status') ?>">

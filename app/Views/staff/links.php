@@ -26,7 +26,7 @@ $canViewQr = staff_can('admin', 'registrar');
 ]) ?>
 <?php if ($canCreateLinks): ?><dialog id="create-link" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
-        <h2>Create registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+        <h2>Create registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid"><?= csrf_field() ?><label>Campus<select name="campus_id" data-select2><?php foreach ($campuses as $campus): ?><option value="<?= $campus['id'] ?>"><?= esc($campus['name']) ?></option><?php endforeach ?></select></label><label>School year<input name="school_year" required></label><label>Opens<input type="datetime-local" name="opens_at" required></label><label>Closes<input type="datetime-local" name="closes_at" required></label><label>Release date<input type="date" name="release_date" required></label>
@@ -65,7 +65,7 @@ $canViewQr = staff_can('admin', 'registrar');
 </section>
 <?php if ($canManageLinks): foreach ($links as $link): ?><dialog id="link-edit-<?= $link['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
-            <h2>Edit registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+            <h2>Edit registration link</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/links/' . $link['id'] . '/edit') ?>"><?= csrf_field() ?><label>Campus<select name="campus_id" data-select2><?php foreach ($campuses as $campus): ?><option value="<?= $campus['id'] ?>" <?= (int)$link['campus_id'] === (int)$campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option><?php endforeach ?></select></label><label>School year<input name="school_year" value="<?= esc($link['school_year']) ?>" required></label><label>Opens<input type="datetime-local" name="opens_at" value="<?= esc(date('Y-m-d\TH:i', strtotime($link['opens_at']))) ?>" required></label><label>Closes<input type="datetime-local" name="closes_at" value="<?= esc(date('Y-m-d\TH:i', strtotime($link['closes_at']))) ?>" required></label><label>Release date<input type="date" name="release_date" value="<?= esc($link['release_date']) ?>" required></label><label>Availability<select name="is_active" data-select2>

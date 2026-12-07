@@ -12,9 +12,10 @@ $open = $open ?? false;
     <?php else: ?>
         <button type="button" class="button" data-modal-open="registration-form">Start registration</button>
         <dialog id="registration-form" class="modal registration-modal" data-open-on-error>
-        <header class="modal-header"><div><h2>Register for an ID</h2><p class="muted"><?= esc($link['campus_name']) ?></p></div><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button></header>
+        <header class="modal-header"><div><h2>Register for an ID</h2><p class="muted"><?= esc($link['campus_name']) ?></p></div><button type="button" class="modal-close" data-modal-close aria-label="Close registration dialog">×</button></header>
         <div class="modal-body"><form method="post" enctype="multipart/form-data" class="grid registration-form-grid">
             <?= csrf_field() ?>
+            <div class="full"><?= view('components/privacy_notice', ['purpose' => 'Campus ID registration']) ?></div>
             <label>Student number<input name="student_no" value="<?= esc(old('student_no')) ?>" required></label>
             <label>Contact number<input name="contact_no" value="<?= esc(old('contact_no')) ?>" required></label>
             <label>First name<input name="first_name" value="<?= esc(old('first_name')) ?>" required></label>
@@ -25,7 +26,7 @@ $open = $open ?? false;
             <label class="registration-field-narrow">Year level<input name="year_level" value="<?= esc(old('year_level')) ?>" required></label>
             <label class="registration-field-narrow">Section<input name="section" value="<?= esc(old('section')) ?>" required></label>
             <label>Photo (JPG or PNG, 5 MB max)<input type="file" name="photo" accept="image/jpeg,image/png"></label>
-            <label class="full" style="display:flex;align-items:flex-start;gap:8px;font-weight:600"><input style="width:auto;min-height:auto;margin-top:4px" type="checkbox" name="consent" value="1" required> I consent to the processing of this information for school ID issuance.</label>
+            <label class="full" style="display:flex;align-items:flex-start;gap:8px;font-weight:600"><input style="width:auto;min-height:auto;margin-top:4px" type="checkbox" name="consent" value="1" required> I consent to the processing of my registration information and photo, if provided, for Campus ID registration and issuance as described in the Privacy Policy.</label>
             <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Submit registration</button></div>
         </form></div></dialog>
     <?php endif ?>

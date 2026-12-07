@@ -67,7 +67,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
 <dialog id="task-assign-modal" class="modal">
     <header class="modal-header">
         <h2 id="assign-modal-title">Mark Risk / Assign Supervisor</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close task assignment dialog">×</button>
     </header>
     <div class="modal-body">
         <form id="task-assign-form" class="grid">

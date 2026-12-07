@@ -71,7 +71,7 @@
     .login-sub{
         margin:0 0 28px;
         text-align:center;
-        color:#6b8f7d;
+        color:#52635a;
         font-size:14px;
         line-height:1.5;
     }
@@ -95,23 +95,23 @@
         min-height:48px;
         padding:12px 14px;
         padding-right:48px;
-        border:1.5px solid #d1e7da;
+        border:1.5px solid #738478;
         border-radius:12px;
         font-size:14px;
         color:#12261c;
         background:#f9fefb;
         transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
     }
-    .input-wrapper input::placeholder{color:#9ab9a8}
-    .input-wrapper input:hover{border-color:#a7f3d0}
+    .input-wrapper input::placeholder{color:#607069}
+    .input-wrapper input:hover{border-color:#047857}
     .input-wrapper input:focus{
         outline:0;
-        border-color:#10b981;
+        border-color:#047857;
         background:#fff;
         box-shadow:0 0 0 4px rgba(16,185,129,.15);
     }
-    .input-wrapper input:invalid:not(:placeholder-shown){border-color:#fca5a5;background:#fef2f2}
-    .input-wrapper input:valid:not(:placeholder-shown){border-color:#86efac}
+    .input-wrapper input:invalid:not(:placeholder-shown){border-color:#b42318;background:#fef2f2}
+    .input-wrapper input:valid:not(:placeholder-shown){border-color:#047857}
 
     .toggle-password{
         position:absolute;
@@ -126,13 +126,13 @@
         padding:0;
         border:0;
         background:transparent;
-        color:#6b8f7d;
+        color:#52635a;
         cursor:pointer;
         border-radius:6px;
         transition:color .15s ease,background .15s ease;
     }
     .toggle-password:hover{color:#065f46;background:#ecfdf5}
-    .toggle-password:focus-visible{outline:2px solid #10b981;outline-offset:2px}
+    .toggle-password:focus-visible{outline:3px solid #123c2b;outline-offset:2px}
     .toggle-password svg{width:20px;height:20px}
 
     /* Remember me & forgot password row */
@@ -154,25 +154,25 @@
     .remember-me input{
         width:18px;
         height:18px;
-        accent-color:#10b981;
+        accent-color:#047857;
         cursor:pointer;
     }
     .remember-me span{user-select:none}
     .forgot-password{
         font-size:13px;
         font-weight:600;
-        color:#10b981;
+        color:#056237;
         text-decoration:none;
         transition:color .15s ease;
     }
-    .forgot-password:hover{color:#059669;text-decoration:underline}
+    .forgot-password:hover{color:#034d2c;text-decoration:underline}
 
     /* Submit button */
     .submit-btn{
         min-height:50px;
         border:0;
         border-radius:12px;
-        background:linear-gradient(135deg,#059669,#10b981);
+        background:linear-gradient(135deg,#047857,#056237);
         color:#fff;
         font-size:15px;
         font-weight:800;
@@ -187,7 +187,7 @@
         box-shadow:0 16px 32px rgba(5,150,105,.45);
     }
     .submit-btn:active{transform:translateY(0);box-shadow:0 8px 20px rgba(5,150,105,.35)}
-    .submit-btn:focus-visible{outline:3px solid #86efac;outline-offset:3px}
+    .submit-btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
     .submit-btn:disabled{
         opacity:.7;
         cursor:not-allowed;
@@ -200,7 +200,7 @@
         align-items:center;
         gap:12px;
         margin:20px 0;
-        color:#8aa698;
+        color:#607069;
         font-size:12px;
     }
     .login-divider::before,.login-divider::after{
@@ -215,7 +215,7 @@
         justify-content:center;
         gap:10px;
         min-height:48px;
-        border:1px solid #d1e7da;
+        border:1px solid #738478;
         border-radius:12px;
         color:#26352d;
         background:#fff;
@@ -226,11 +226,11 @@
     }
     .google-signin:hover{
         background:#f9fefb;
-        border-color:#a7f3d0;
+        border-color:#047857;
         box-shadow:0 4px 12px rgba(6,78,59,.08);
     }
     .google-signin:focus-visible{
-        outline:3px solid #86efac;
+        outline:3px solid #123c2b;
         outline-offset:3px;
     }
     .google-signin svg{width:20px;height:20px;flex:none}
@@ -284,9 +284,9 @@
         margin-top:24px;
         text-align:center;
         font-size:12.5px;
-        color:#6b8f7d;
+        color:#52635a;
     }
-    .login-footer a{color:#10b981;font-weight:600;text-decoration:none}
+    .login-footer a{color:#056237;font-weight:600;text-decoration:none}
     .login-footer a:hover{text-decoration:underline}
 
     /* Reduced motion */
@@ -308,9 +308,9 @@
 </style>
 
 <section class="login-page" aria-label="Staff sign in">
-    <div class="login-card" role="main">
+    <div class="login-card">
         <div class="login-logo" aria-hidden="true">
-            <img src="<?= base_url('ccslogo.png') ?>" alt="SKSU logo">
+            <img src="<?= base_url('ccslogo.png') ?>" alt="">
         </div>
         <h1>Staff sign in</h1>
         <p class="login-sub">Sign in to access the SKSU-IOMS Service Portal</p>

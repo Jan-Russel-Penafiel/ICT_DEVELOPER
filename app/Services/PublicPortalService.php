@@ -48,7 +48,7 @@ final class PublicPortalService
             throw new RuntimeException('An active Lost-ID replacement request already exists for this student.');
         }
 
-        $reference = 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $reference = 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $requestId = $this->idRequests->insert([
             'student_id' => $student['id'],
             'reference_no' => $reference,
@@ -77,7 +77,7 @@ final class PublicPortalService
         if ($link === null) throw new RuntimeException('This registration link is not open.');
         $studentNo = trim((string) $data['student_no']);
         if ($this->students->studentNumberExistsForCampus($studentNo, (int) $link['campus_id'])) throw new RuntimeException('This student number already has a request for this campus.');
-        $now = date('Y-m-d H:i:s'); $reference = 'ID-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $now = date('Y-m-d H:i:s'); $reference = 'ID-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $db = db_connect(); $db->transStart();
         $studentId = $this->students->insert(['student_no'=>$studentNo,'first_name'=>trim((string) $data['first_name']),'last_name'=>trim((string) $data['last_name']),'middle_name'=>trim((string) $data['middle_name']) ?: null,'campus_id'=>$link['campus_id'],'program_strand'=>trim((string) $data['program_strand']),'year_level'=>trim((string) $data['year_level']),'section'=>trim((string) $data['section']),'contact_no'=>trim((string) $data['contact_no']),'email'=>trim((string) $data['email']) ?: null,'photo_path'=>$photoPath,'consent_at'=>$now], true);
         $requestId = $this->idRequests->insert(['student_id'=>$studentId,'registration_link_id'=>$link['id'],'reference_no'=>$reference,'type'=>'new','status'=>'submitted'], true);
@@ -100,7 +100,7 @@ final class PublicPortalService
 
     public function createResetRequest(array $data): string
     {
-        $studentNo = trim((string) $data['student_no']); $student = $this->students->findByStudentNumber($studentNo); $reference = 'RST-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $studentNo = trim((string) $data['student_no']); $student = $this->students->findByStudentNumber($studentNo); $reference = 'RST-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $requestId = $this->resets->insert(['ref_no'=>$reference,'student_id'=>$student['id'] ?? null,'student_no'=>$studentNo,'requester_name'=>trim((string) $data['requester_name']),'contact'=>trim((string) $data['contact']),'channel'=>'online','status'=>'requested'], true);
         $this->statusLogs->record('reset_request', (int) $requestId, 'requested');
         $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'reset', [
@@ -112,7 +112,7 @@ final class PublicPortalService
 
     public function createRepairRequest(array $data): string
     {
-        $reference = 'SRF-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $reference = 'SRF-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         
         $requestData = [
             'request_no' => $reference,

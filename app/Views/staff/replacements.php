@@ -18,7 +18,7 @@ $requests = $requests ?? [];
 ]) ?>
 <?php if (staff_can('superuser', 'admin', 'cashier')): ?><dialog id="record-payment" class="modal modal-wide" data-open-on-error>
         <header class="modal-header">
-            <h2>Record replacement payment</h2><button type="button" class="modal-close" data-modal-close>×</button>
+            <h2>Record replacement payment</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid"><?= csrf_field() ?><label class="full">Student number<input name="student_no" required></label>
@@ -112,7 +112,7 @@ $requests = $requests ?? [];
     <?php if ($canChangeStatus): ?>
         <dialog id="replacement-status-<?= esc((string) $item['id']) ?>" class="modal modal-wide">
             <header class="modal-header">
-                <h2>Update replacement status</h2><button type="button" class="modal-close" data-modal-close>×</button>
+                <h2>Update replacement status</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
             </header>
             <div class="modal-body">
                 <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?>
@@ -127,7 +127,7 @@ $requests = $requests ?? [];
         <dialog id="mark-paid-<?= $item['id'] ?>" class="modal" data-open-on-error>
             <header class="modal-header">
                 <h2>Mark Replacement as Paid</h2>
-                <button type="button" class="modal-close" data-modal-close>×</button>
+                <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
             </header>
             <div class="modal-body">
                 <form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/mark-paid') ?>" class="grid">

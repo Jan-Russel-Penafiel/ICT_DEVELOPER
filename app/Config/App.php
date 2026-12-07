@@ -6,6 +6,29 @@ use CodeIgniter\Config\BaseConfig;
 
 class App extends BaseConfig
 {
+    public function __construct()
+    {
+        parent::__construct();
+
+        $trustedProxies = env('app.proxyIPs', '');
+        if (! is_string($trustedProxies)) {
+            throw new \InvalidArgumentException('app.proxyIPs must be a comma-separated list of trusted proxy IP addresses.');
+        }
+
+        foreach (explode(',', $trustedProxies) as $proxyIP) {
+            $proxyIP = trim($proxyIP);
+            if ($proxyIP === '') {
+                continue;
+            }
+
+            if (filter_var($proxyIP, FILTER_VALIDATE_IP) === false) {
+                throw new \InvalidArgumentException('app.proxyIPs contains an invalid IP address.');
+            }
+
+            $this->proxyIPs[$proxyIP] = 'X-Forwarded-For';
+        }
+    }
+
     /**
      * --------------------------------------------------------------------------
      * Base Site URL

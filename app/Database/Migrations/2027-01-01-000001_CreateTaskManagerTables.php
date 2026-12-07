@@ -32,6 +32,18 @@ class CreateTaskManagerTables extends Migration
             $this->forge->addColumn('staff_profiles', $fields);
         }
 
+        if (!in_array('supervisor_user_id', $fields_in_db, true)) {
+            $this->forge->addColumn('staff_profiles', [
+                'supervisor_user_id' => [
+                    'type' => 'INT',
+                    'constraint' => 11,
+                    'unsigned' => true,
+                    'null' => true,
+                    'after' => 'user_id',
+                ],
+            ]);
+        }
+
         // Add index for supervisor and department lookups if not exists
         if (!$this->db->query("SHOW INDEX FROM staff_profiles WHERE Key_name = 'idx_staff_profiles_supervisor_dept'")->getNumRows()) {
             $this->db->query('CREATE INDEX idx_staff_profiles_supervisor_dept ON staff_profiles (supervisor_user_id, department)');

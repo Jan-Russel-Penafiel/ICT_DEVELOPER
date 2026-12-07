@@ -161,7 +161,7 @@ $offices = $offices ?? [];
 <dialog id="repair-view-<?= $item['id'] ?>" class="modal modal-large">
     <header class="modal-header">
         <h2>Service Request Details</h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <div class="detail-grid">
@@ -292,7 +292,7 @@ $offices = $offices ?? [];
 <dialog id="repair-diagnosis-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Diagnosis — <?= esc($item['request_no']) ?></h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/diagnosis') ?>">
@@ -338,7 +338,7 @@ $offices = $offices ?? [];
 <dialog id="repair-assessment-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Assessment — <?= esc($item['request_no']) ?></h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/assessment') ?>">
@@ -360,7 +360,7 @@ $offices = $offices ?? [];
 <dialog id="repair-conforme-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Client Acknowledgment — <?= esc($item['request_no']) ?></h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/conforme') ?>">
@@ -383,7 +383,7 @@ $offices = $offices ?? [];
 <dialog id="repair-edit-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
         <h2>Edit service request</h2>
-        <button type="button" class="modal-close" data-modal-close>×</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/repairs/' . $item['id'] . '/edit') ?>">
@@ -533,7 +533,7 @@ $offices = $offices ?? [];
 .status-message.success {
     background: #d1fae5;
     color: #065f46;
-    border: 1px solid #10b981;
+    border: 1px solid #059669;
 }
 
 .status-message.error {

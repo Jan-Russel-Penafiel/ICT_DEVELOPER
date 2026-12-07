@@ -19,7 +19,7 @@
             height: 100%;
             background: #fafafa;
             font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-            color: #777;
+            color: #52635a;
             font-weight: 300;
         }
         h1 {
@@ -59,12 +59,12 @@
             border-top: 1px solid #efefef;
             padding: 1em 2em 0 2em;
             font-size: 85%;
-            color: #999;
+            color: #52635a;
         }
         a:active,
         a:link,
         a:visited {
-            color: #dd4814;
+            color: #9b330e;
         }
     </style>
 </head>

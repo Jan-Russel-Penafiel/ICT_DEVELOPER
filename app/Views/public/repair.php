@@ -4,6 +4,7 @@
 <section class="panel public-form-page repair-form-page">
     <h1>ICT Service Request Form</h1>
     <p class="muted">Complete the form below to request ICT services. You will receive a tracking reference number.</p>
+    <?= view('components/privacy_notice', ['purpose' => 'an ICT service request']) ?>
     <form method="post" class="grid inline-request-form">
         <?= csrf_field() ?>
         
@@ -45,8 +46,8 @@
                     <input type="checkbox" name="service_type_others" value="1" <?= old('service_type_others') ? 'checked' : '' ?> id="service-type-others">
                     Others (specify)
                 </label>
-                <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>" 
-                       placeholder="Please specify" id="others-specify-input">
+                <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>"
+                       placeholder="Please specify" id="others-specify-input" aria-label="Specify other service type">
             </div>
         </fieldset>
 

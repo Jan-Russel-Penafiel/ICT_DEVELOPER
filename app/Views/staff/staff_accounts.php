@@ -26,7 +26,7 @@ $supervisors = $supervisors ?? [];
 ]) ?>
 <dialog id="create-account" class="modal modal-wide" data-open-on-error>
     <header class="modal-header">
-        <h2>Create staff account</h2><button type="button" class="modal-close" data-modal-close>×</button>
+        <h2>Create staff account</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
         <form method="post" class="grid" action="<?= site_url('staff/users') ?>"><?= csrf_field() ?><label>Full name<input name="username" required></label><label>Email address<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><label>Confirm password<input type="password" name="password_confirm" required></label><label>Role<input name="group" required></label><label>Campus<select name="campus_id" data-select2>
@@ -71,7 +71,7 @@ $supervisors = $supervisors ?? [];
 </section>
 <?php foreach ($users as $user): ?><dialog id="user-edit-<?= $user['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
-            <h2>Edit staff account</h2><button type="button" class="modal-close" data-modal-close>×</button>
+            <h2>Edit staff account</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/users/' . $user['id'] . '/edit') ?>"><?= csrf_field() ?><label>Full name<input name="username" value="<?= esc($user['username']) ?>" required></label><label>Email<input type="email" name="email" value="<?= esc($user['email']) ?>" required></label><label>Password <span class="muted">Leave blank to keep current</span><input type="password" name="password"></label><label>Confirm password<input type="password" name="password_confirm"></label><label>Role<input name="group" value="<?= esc($user['groups'] ?? '') ?>" required></label><label>Campus<select name="campus_id" data-select2>

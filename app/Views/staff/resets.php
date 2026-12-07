@@ -97,7 +97,7 @@ $requests = $requests ?? [];
     ?>
     <dialog id="reset-edit-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
-            <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close>×</button>
+            <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" value="<?= esc($item['student_no']) ?>" required></label><label>Requester<input name="requester_name" value="<?= esc($item['requester_name']) ?>" required></label><label>Contact<input name="contact" value="<?= esc($item['contact']) ?>" required></label><label>Channel<select name="channel" data-select2><?php foreach (['online' => 'Online', 'walk-in' => 'Walk-in', 'email' => 'Email', 'phone' => 'Phone'] as $value => $label): ?><option value="<?= $value ?>" <?= $item['channel'] === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></label>
@@ -108,7 +108,7 @@ $requests = $requests ?? [];
     <?php if ($canChangeStatus): ?>
     <dialog id="reset-status-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
-            <h2>Update reset status</h2><button type="button" class="modal-close" data-modal-close>×</button>
+            <h2>Update reset status</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2>

@@ -102,8 +102,8 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
                             <input type="checkbox" name="service_type_others" value="1" <?= old('service_type_others') ? 'checked' : '' ?> id="inline-service-type-others" style="width: auto; margin: 0;">
                             Others (specify)
                         </label>
-                        <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>" 
-                               placeholder="Please specify" id="inline-others-specify-input" style="margin-left: 1.5rem;">
+                        <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>"
+                            placeholder="Please specify" id="inline-others-specify-input" aria-label="Specify other service type" style="margin-left: 1.5rem;">
                     </div>
                 </fieldset>
 

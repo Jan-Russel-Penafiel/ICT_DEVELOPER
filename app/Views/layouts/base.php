@@ -258,7 +258,7 @@
             top: 50%;
             transform: translateY(-50%);
             right: 30px;
-            color: #999;
+            color: #52635a;
             font-size: 18px;
             font-weight: 700;
         }
@@ -384,6 +384,22 @@
             }
         }
     </style>
+    <style>
+        :root{--muted:#52635a}
+        input,select,textarea{border-color:#738478}
+        .brand-copy small{color:#3f765c}
+        .filter-summary-label,.data-table .row-detail{color:#52635a}
+        .table-count{background:#087b43}
+        .skip-link{position:fixed;z-index:200;top:8px;left:8px;padding:10px 14px;transform:translateY(-160%);border-radius:6px;background:#fff;color:#123c2b;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+        .skip-link:focus{transform:translateY(0)}
+        a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #123c2b!important;outline-offset:2px;box-shadow:0 0 0 5px #fff}
+        .site-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;width:var(--page-container-width);margin:0 auto 28px;padding:18px 0;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+        .site-footer p{margin:0}
+        .site-footer-links{display:flex;flex-wrap:wrap;gap:8px 16px}
+        .site-footer a{color:var(--forest-dark)}
+        @media print{.site-footer,.skip-link{display:none!important}}
+        @media(prefers-reduced-motion:reduce){.site-nav,.mobile-nav-backdrop{transition:none!important}}
+    </style>
 </head>
 <?php
 $suppressFeedbackAlerts = service('uri')->getPath() === 'login';
@@ -403,6 +419,7 @@ if ($validationErrors) {
 }
 ?>
 <body class="<?= ! empty($isLandingPage) ? 'is-landing-page' : '' ?>" data-validation-errors="<?= $validationErrors ? 'true' : 'false' ?>">
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></symbol>
     <symbol id="icon-request" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/><rect x="4" y="4" width="16" height="16" rx="3"/></symbol>
@@ -423,7 +440,7 @@ if ($validationErrors) {
     <div class="nav-shell">
         <button class="nav-toggle" type="button" aria-label="Open navigation menu" aria-controls="site-navigation" aria-expanded="false">&#9776;</button>
         <a class="brand" href="<?= site_url('/') ?>">
-            <img src="<?= base_url('ccslogo.png') ?>" alt="SKSU logo">
+            <img src="<?= base_url('ccslogo.png') ?>" alt="">
             <span class="brand-copy"><strong>SKSU-IOMS</strong><small>Service Portal</small></span>
         </a>
         <nav id="site-navigation" class="site-nav" aria-label="Main navigation">
@@ -513,10 +530,21 @@ if ($validationErrors) {
     </div>
     <button class="mobile-nav-backdrop" type="button" aria-label="Close navigation menu"></button>
 </header>
-<main class="<?= ! empty($isLandingPage) ? 'landing-main' : 'wrap' ?>">
+<main id="main-content" class="<?= ! empty($isLandingPage) ? 'landing-main' : 'wrap' ?>">
     <?= view('components/print_letterhead') ?>
     <?= $this->renderSection('content') ?>
 </main>
+<?php if (! empty($isLandingPage)): ?>
+    <footer class="site-footer">
+        <p><strong>Sultan Kudarat State University — Office of Information and Communications Technology</strong><br>EJC Montilla, Tacurong City, Sultan Kudarat, Philippines<br>Privacy contact: <a href="mailto:ictdepartment@sksu.edu.ph">ictdepartment@sksu.edu.ph</a></p>
+        <nav class="site-footer-links" aria-label="Policies and information">
+            <a href="<?= site_url('privacy-policy') ?>">Privacy Policy</a>
+            <a href="<?= site_url('terms-and-conditions') ?>">Terms and Conditions</a>
+            <a href="<?= site_url('cookie-policy') ?>">Cookie Policy</a>
+            <a href="<?= site_url('refund-policy') ?>">Refund Policy</a>
+        </nav>
+    </footer>
+<?php endif ?>
 <meta name="csrf-hash" content="<?= csrf_hash() ?>">
 <meta name="csrf-header" content="<?= csrf_header() ?>">
 
@@ -581,15 +609,48 @@ function setMobileNavigation(open) {
     siteNavigation.classList.toggle('is-open', open);
     document.body.classList.toggle('nav-is-open', open);
     navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    navToggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    if (open && window.innerWidth <= 640) navClose?.focus();
 }
 navToggle?.addEventListener('click', () => setMobileNavigation(true));
-navClose?.addEventListener('click', () => setMobileNavigation(false));
-navBackdrop?.addEventListener('click', () => setMobileNavigation(false));
+navClose?.addEventListener('click', () => {
+    setMobileNavigation(false);
+    navToggle?.focus();
+});
+navBackdrop?.addEventListener('click', () => {
+    setMobileNavigation(false);
+    navToggle?.focus();
+});
 siteNavigation?.querySelectorAll('a').forEach((link) => {
     link.addEventListener('click', () => setMobileNavigation(false));
 });
+document.addEventListener('keydown', (event) => {
+    if (!siteNavigation?.classList.contains('is-open') || window.innerWidth > 640) return;
+    if (event.key === 'Escape') {
+        setMobileNavigation(false);
+        navToggle?.focus();
+        return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = [...siteNavigation.querySelectorAll('a[href],button:not([disabled])')];
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+});
 window.addEventListener('resize', () => {
-    if (window.innerWidth > 640) setMobileNavigation(false);
+    if (window.innerWidth > 640 && siteNavigation?.classList.contains('is-open')) {
+        siteNavigation.classList.remove('is-open');
+        document.body.classList.remove('nav-is-open');
+        navToggle?.setAttribute('aria-expanded', 'false');
+        navToggle?.setAttribute('aria-label', 'Open navigation menu');
+    }
 });
 
 const openModalId = <?= json_encode(session('open_modal'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;

@@ -113,7 +113,7 @@ $campuses = $campuses ?? [];
             <div>
                 <h2>Update ID request</h2>
                 <p class="muted"><?= esc($item['reference_no']) ?> · <?= esc($item['last_name'] . ', ' . $item['first_name']) ?></p>
-            </div><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+            </div><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach (staff_can('registrar') && ! staff_can('admin', 'ict') ? ['released'] : ['verified', 'needs_correction', 'printed', 'released', 'rejected'] as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
@@ -126,7 +126,7 @@ $campuses = $campuses ?? [];
 <?php foreach ($requests as $item): ?>
     <?php if (staff_can('admin', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">
             <header class="modal-header">
-                <h2>Edit ID request</h2><button type="button" class="modal-close" data-modal-close aria-label="Close">×</button>
+                <h2>Edit ID request</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
             </header>
             <div class="modal-body">
                 <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" value="<?= esc($item['student_no']) ?>" required></label><label>First name<input name="first_name" value="<?= esc($item['first_name']) ?>" required></label><label>Last name<input name="last_name" value="<?= esc($item['last_name']) ?>" required></label><label>Middle name<input name="middle_name" value="<?= esc($item['middle_name'] ?? '') ?>"></label><label>Program or strand<input name="program_strand" value="<?= esc($item['program_strand']) ?>" required></label><label>Year level<input name="year_level" value="<?= esc($item['year_level']) ?>" required></label><label>Section<input name="section" value="<?= esc($item['section']) ?>" required></label><label>Contact number<input name="contact_no" value="<?= esc($item['contact_no']) ?>" required></label><label class="full">Email address<input type="email" name="email" value="<?= esc($item['email'] ?? '') ?>"></label>
@@ -140,7 +140,7 @@ $campuses = $campuses ?? [];
     <dialog id="id-task-status-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Update Task Status — <?= esc($item['reference_no']) ?></h2>
-            <button type="button" class="modal-close" data-modal-close>×</button>
+            <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
             <form id="id-task-status-form-<?= $item['id'] ?>" class="grid">
@@ -234,7 +234,7 @@ $campuses = $campuses ?? [];
 .status-message.success {
     background: #d1fae5;
     color: #065f46;
-    border: 1px solid #10b981;
+    border: 1px solid #059669;
 }
 
 .status-message.error {

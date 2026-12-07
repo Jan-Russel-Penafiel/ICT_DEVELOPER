@@ -5,6 +5,10 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 $routes->get('id', 'Home::id');
+$routes->get('privacy-policy', 'PolicyController::privacy');
+$routes->get('terms-and-conditions', 'PolicyController::terms');
+$routes->get('cookie-policy', 'PolicyController::cookies');
+$routes->get('refund-policy', 'PolicyController::refunds');
 
 // Keep Shield's named magic-link route available for compatibility with any
 // cached/overridden login view. The Auth config keeps it hidden by default.

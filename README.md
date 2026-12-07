@@ -11,6 +11,16 @@ CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-acco
    `php spark shield:user create -n admin -e admin@your-school.edu -g admin`
 5. Sign in as an administrator and use **Staff workspace -> Staff accounts** to create additional users in the `admin`, `ict`, `registrar`, or `cashier` group. Registrar and Cashier accounts require a campus assignment.
 
+## Docker
+
+Docker Compose starts the app on Apache/PHP 8.2 and a persistent MySQL 8.4 database:
+
+1. Run `docker compose up --build -d`.
+2. Open `http://localhost:8080`, then run `docker compose exec app php spark migrate --all` and `docker compose exec app php spark db:seed IctFoundationSeeder`.
+3. Create the first staff user with `docker compose exec app php spark shield:user create -n admin -e admin@your-school.edu -g admin`.
+
+Compose uses development-only database credentials by default. If present, the root `.env` file is passed to the app container for settings such as email and Google sign-in, but is not copied into the image; Compose's database and URL settings take precedence. Before exposing the app beyond a local machine, set `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `APP_BASE_URL`, and `CI_ENVIRONMENT` in the Compose `.env` file to secure values and the correct URL. Uploaded and private files are stored in the `writable` volume; database data is stored in `mysql_data`. Stop the containers with `docker compose down`; add `--volumes` only when intentionally deleting their persistent data.
+
 ## Google sign-in
 
 Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`, then add that exact URI under the OAuth client's authorized redirect URIs in Google Cloud Console. For the default local configuration, use `http://localhost/ict/public/index.php/auth/google/callback`. In production, set it to the deployed HTTPS URL for `site_url('auth/google/callback')`, including any configured subdirectory or index path. Run `php spark migrate --all` to add the unique, nullable `users.google_id` column.

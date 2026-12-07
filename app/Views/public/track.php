@@ -8,6 +8,7 @@ $ticket = $ticket ?? null;
 <section class="panel public-form-page">
     <h1>Track request</h1>
     <p class="muted">Enter the reference number issued after your submission.</p>
+    <?= view('components/privacy_notice', ['purpose' => 'request tracking']) ?>
     <form method="get" class="homepage-track inline-request-form">
         <label for="track-ref">Reference number
             <input id="track-ref" name="ref" value="<?= esc($ref) ?>" placeholder="ID-..., RPR-..., or RST-..." required>

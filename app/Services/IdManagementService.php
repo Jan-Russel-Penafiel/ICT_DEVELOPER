@@ -207,7 +207,7 @@ final class IdManagementService
         } else {
             $id = $this->requests->insert([
                 'student_id' => $student['id'],
-                'reference_no' => 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3))),
+                'reference_no' => 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8))),
                 'type' => 'replacement',
                 'status' => 'paid',
                 'or_number' => $orNumber,
