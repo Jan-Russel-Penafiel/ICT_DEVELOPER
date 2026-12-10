@@ -95,15 +95,17 @@ final class IdManagementService
         $this->requests->update($id, ['or_number' => trim($orNumber)]);
     }
 
-    public function archiveRequest(int $id, ?int $campusId): void
+    public function archiveRequest(int $id, ?int $campusId, ?string $type = null): void
     {
-        $this->findRequest($id, $campusId);
-        $this->requests->delete($id);
+        $this->findRequest($id, $campusId, $type);
+        if (! $this->requests->delete($id)) {
+            throw new RuntimeException('Could not archive the ID request.');
+        }
     }
 
-    public function changeStatus(int $id, string $toStatus, string $receivedBy, ?int $campusId, bool $registrarOnly, ?int $userId): void
+    public function changeStatus(int $id, string $toStatus, string $receivedBy, ?int $campusId, bool $registrarOnly, ?int $userId, ?string $expectedType = null): void
     {
-        $request = $this->findRequest($id, $campusId, null, $registrarOnly);
+        $request = $this->findRequest($id, $campusId, $expectedType, $registrarOnly);
         $user = auth()->user();
         $requestType = $request['type'] === 'replacement' ? 'replacement' : 'id_request';
         $assignments = new \App\Models\TaskAssignmentModel();
@@ -174,6 +176,8 @@ final class IdManagementService
             throw new RuntimeException('Could not record status change.');
         }
 
+        $this->notifyRequesterOnStatusUpdate($id, $request, $requestType, (string) $request['status'], $toStatus);
+
         (new RequestStatusEmailNotifier())->notify(
             $request['type'] === 'replacement' ? 'replacement' : 'id_request',
             $request,
@@ -237,6 +241,7 @@ final class IdManagementService
         }
 
         if ($request !== null) {
+            $this->notifyRequesterOnStatusUpdate((int) $id, $request, 'replacement', (string) $request['status'], 'paid');
             (new RequestStatusEmailNotifier())->notify(
                 'replacement',
                 $request,
@@ -277,11 +282,44 @@ final class IdManagementService
             throw new RuntimeException('Replacement payment could not be recorded.');
         }
 
+        $this->notifyRequesterOnStatusUpdate($id, $request, 'replacement', (string) $request['status'], 'paid');
+
         (new RequestStatusEmailNotifier())->notify(
             'replacement',
             $request,
             (string) $request['status'],
             'paid'
+        );
+    }
+
+    private function notifyRequesterOnStatusUpdate(
+        int $requestId,
+        array $request,
+        string $requestType,
+        string $fromStatus,
+        string $toStatus
+    ): void {
+        $requesterUserId = (int) ($request['requester_user_id'] ?? 0);
+        if ($requesterUserId <= 0) {
+            return;
+        }
+
+        $student = $this->students->find((int) ($request['student_id'] ?? 0));
+        $requestNumber = (string) ($request['reference_no'] ?? '#' . $requestId);
+        $requestLabel = $requestType === 'replacement' ? 'Lost-ID replacement' : 'Campus ID request';
+
+        (new \App\Models\NotificationModel())->createRequesterStatusNotification(
+            $requesterUserId,
+            $requestId,
+            [
+                'request_no' => $requestNumber,
+                'request_label' => $requestLabel,
+                'request_type' => $requestType,
+                'requester_name' => trim((string) ($student['first_name'] ?? '') . ' ' . (string) ($student['last_name'] ?? '')),
+                'from_status' => $fromStatus,
+                'to_status' => $toStatus,
+            ],
+            $requestType
         );
     }
 

@@ -19,17 +19,18 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Information the portal handles',
                 'items' => [
-                    'Campus ID registration: student number, name, campus, program or strand, year level, section, contact number, optional email, and an optional ID photo.',
-                    'ICT repair requests: office or unit, client name, contact number, service category, issue description, priority, and preferred schedule.',
-                    'Password-reset requests: student number, requester name, and email or mobile contact.',
+                    'Campus ID registration: student number, name, campus, program or strand, year level, section, contact number, SKSU institutional email, optional contact email, and an optional ID photo.',
+                    'ICT repair and institutional-email requests: office or unit, client name, contact number, SKSU institutional email, service details, priority, and preferred schedule.',
+                    'Password-reset requests: student number, requester name, email or mobile contact, and SKSU institutional email.',
                     'Replacement requests and tracking: student number, campus, request reference, status, and payment/receipt status recorded by authorized staff.',
-                    'Staff sign-in: institutional account details and, when Google sign-in is used, identity data returned by Google for authentication.',
+                    'Client accounts: institutional email and request details needed to associate submissions with an account, display request history, and provide in-app status notifications.',
+                    'Staff and client sign-in: institutional account details and, when Google sign-in is used, identity data returned by Google for authentication.',
                 ],
             ],
             [
                 'heading' => 'Why information is processed',
                 'paragraphs' => [
-                    'Information is used to receive, verify, route, respond to, and track the service selected; issue or replace Campus IDs; protect staff accounts; send operational notifications; and keep service and payment records.',
+                    'Information is used to receive, verify, route, respond to, and track the service selected; create a limited client account on first submission; associate later requests and status notifications with that account; issue or replace Campus IDs; protect accounts; and keep service and payment records.',
                     'Student identifiers and enrollment details relate to education. The University must assess and protect these records under the Data Privacy Act, including whether any are sensitive personal information and which lawful basis applies to each service.',
                 ],
             ],
@@ -43,8 +44,8 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Who may receive information',
                 'paragraphs' => [
-                    'Access is intended for authorized University staff who process the selected service, such as ICT, the Registrar, and the cashier. The portal may send request details to staff through the configured email service; the production email, hosting, and database providers have not been identified in this project.',
-                    'Google is used as an identity provider for staff who choose Google sign-in. The portal also loads SweetAlert2 assets from jsDelivr. Review the University’s production vendor and cross-border transfer arrangements before finalizing this section.',
+                    'Access is intended for the authenticated requester and authorized University staff who process the selected service, such as ICT, the Registrar, and the cashier. The portal may send request details to staff through the configured email service; the production email, hosting, and database providers have not been identified in this project.',
+                    'Google is used as an identity provider for staff and clients who choose Google sign-in. The portal also loads SweetAlert2 assets from jsDelivr. Review the University’s production vendor and cross-border transfer arrangements before finalizing this section.',
                 ],
             ],
             [
@@ -101,7 +102,7 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Availability and external services',
                 'paragraphs' => [
-                    'The portal may be changed or temporarily unavailable for maintenance or operational reasons. Google sign-in is provided by Google for eligible staff accounts and is subject to Google’s terms and privacy practices.',
+                    'The portal may be changed or temporarily unavailable for maintenance or operational reasons. Google sign-in is provided by Google for eligible staff and client accounts and is subject to Google’s terms and privacy practices.',
                 ],
             ],
             [
@@ -120,7 +121,7 @@ final class PolicyController extends BaseController
                 'heading' => 'Cookies currently used',
                 'items' => [
                     'ci_session: the CodeIgniter session cookie used for session state, including authentication and session-based CSRF protection. The configured session lifetime is two hours; the cookie is HttpOnly and uses SameSite=Lax.',
-                    'remember: set only when staff select “Remember me” at sign-in. It keeps an authorized staff session available for up to 30 days.',
+                    'remember: set only when an eligible account selects “Remember me” at sign-in. It keeps an authorized session available for up to 30 days.',
                 ],
             ],
             [
@@ -133,7 +134,7 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Third-party resources',
                 'paragraphs' => [
-                    'SweetAlert2 styling and scripts are loaded from jsDelivr, and Google is contacted only when a staff member chooses Google sign-in. These services may receive ordinary connection data such as an IP address and browser metadata. No optional cookie or analytics use by the production configuration was found in the reviewed application.',
+                    'SweetAlert2 styling and scripts are loaded from jsDelivr, and Google is contacted only when a staff member or client chooses Google sign-in. These services may receive ordinary connection data such as an IP address and browser metadata. No optional cookie or analytics use by the production configuration was found in the reviewed application.',
                 ],
             ],
             [

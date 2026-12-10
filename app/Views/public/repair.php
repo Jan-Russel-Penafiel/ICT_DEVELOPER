@@ -1,6 +1,7 @@
 <?= $this->extend('layouts/base') ?>
 
 <?= $this->section('content') ?>
+<?php $defaults = $defaults ?? []; ?>
 <section class="panel public-form-page repair-form-page">
     <h1>ICT Service Request Form</h1>
     <p class="muted">Complete the form below to request ICT services. You will receive a tracking reference number.</p>
@@ -12,13 +13,16 @@
             <legend>Client Information</legend>
             <div class="grid">
                 <label>Office / Unit
-                    <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
+                    <input name="office" value="<?= esc(old('office', $defaults['office'] ?? '')) ?>" autocomplete="organization" required>
                 </label>
                 <label>Client Name
-                    <input name="client_name" value="<?= esc(old('client_name')) ?>" autocomplete="name" required>
+                    <input name="client_name" value="<?= esc(old('client_name', $defaults['client_name'] ?? '')) ?>" autocomplete="name" required>
                 </label>
                 <label>Contact Number
-                    <input name="contact_number" value="<?= esc(old('contact_number')) ?>" autocomplete="tel" required>
+                    <input name="contact_number" value="<?= esc(old('contact_number', $defaults['contact_number'] ?? '')) ?>" autocomplete="tel" required>
+                </label>
+                <label>Institutional Email
+                    <input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
                 </label>
             </div>
         </fieldset>

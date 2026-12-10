@@ -307,13 +307,13 @@
     }
 </style>
 
-<section class="login-page" aria-label="Staff sign in">
+<section class="login-page" aria-label="Portal account sign in">
     <div class="login-card">
         <div class="login-logo" aria-hidden="true">
             <img src="<?= base_url('ict.png') ?>" alt="">
         </div>
-        <h1>Staff sign in</h1>
-        <p class="login-sub">Sign in to access the SKSU-IOMS Service Portal</p>
+        <h1>Account sign in</h1>
+        <p class="login-sub">Staff and clients can sign in to the SKSU-IOMS Service Portal with their SKSU account.</p>
 
         <form method="post" id="loginForm" novalidate>
             <?= csrf_field() ?>

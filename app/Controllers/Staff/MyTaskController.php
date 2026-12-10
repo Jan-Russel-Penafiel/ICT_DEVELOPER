@@ -48,11 +48,15 @@ final class MyTaskController extends BaseController
         }
 
         $userId = (int) $user->id;
-        $canViewSupervisorTasks = $user->inGroup('chief_ict', 'chief_mis');
+        $isChiefRole = $user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff');
+        $canViewSupervisorTasks = $isChiefRole;
 
         // Get filter from query params
         $requestTypeFilter = $this->request->getGet('type') ?? 'all';
         $pageView = $this->request->getGet('view') === 'visible' ? 'visible' : 'tasks';
+        if ($isChiefRole && $pageView === 'visible') {
+            return redirect()->to(site_url('staff/my-task'));
+        }
         $visibleRequestTypeFilter = $this->request->getGet('visible_type') ?? 'all';
         $visibleRequestTypes = ['all', 'repair_request', 'institutional_email_request', 'id_request', 'replacement', 'reset'];
         if (! \in_array($visibleRequestTypeFilter, $visibleRequestTypes, true)) {
@@ -242,8 +246,10 @@ final class MyTaskController extends BaseController
             ));
         }
 
-        // All staff-visible requests: unassigned (any risk) + low-risk (assigned or not).
-        $visibleRequests = $pageView === 'visible' ? $this->getVisibleRequests() : [];
+        // Chiefs see high-risk requests; other staff see low-risk requests only.
+        $visibleRequests = $pageView === 'visible'
+            ? $this->getVisibleRequests($this->visibleRiskLevel())
+            : [];
         if ($visibleRequestTypeFilter !== 'all') {
             $visibleRequests = array_values(array_filter(
                 $visibleRequests,
@@ -254,6 +260,7 @@ final class MyTaskController extends BaseController
         return view('staff/my_task', [
             'title' => 'My Tasks',
             'pageView' => $pageView,
+            'canViewVisibleRequests' => ! $isChiefRole,
             'tasks' => $tasks,
             'typeCounts' => $typeCounts,
             'completedCount' => count($completedTasks),
@@ -266,11 +273,9 @@ final class MyTaskController extends BaseController
     }
 
     /**
-     * Fetch all requests visible to any staff member:
-     *   - Every unassigned request (any risk) -> can be taken
-     *   - Every Low Risk request (assigned or not) -> visible to all staff
+     * Fetch requests matching the risk level allowed for the current role.
      */
-    private function getVisibleRequests(): array
+    private function getVisibleRequests(string $riskLevel): array
     {
         $db = db_connect();
         $visible = [];
@@ -325,14 +330,7 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('ir.deleted_at', null)
-            ->groupStart()
-                ->where('ta.id', null)
-                ->orWhere('ir.risk_level', 'low')
-            ->groupEnd()
-            ->groupStart()
-                ->where('ir.risk_level', null)
-                ->orWhere('ir.risk_level !=', 'high')
-            ->groupEnd()
+            ->where('ir.risk_level', $riskLevel)
             ->orderBy('ir.created_at', 'DESC')
             ->get()
             ->getResultArray();
@@ -358,14 +356,7 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('rr.deleted_at', null)
-            ->groupStart()
-                ->where('ta.id', null)
-                ->orWhere('rr.risk_level', 'low')
-            ->groupEnd()
-            ->groupStart()
-                ->where('rr.risk_level', null)
-                ->orWhere('rr.risk_level !=', 'high')
-            ->groupEnd()
+            ->where('rr.risk_level', $riskLevel)
             ->orderBy('rr.created_at', 'DESC')
             ->get()
             ->getResultArray();
@@ -389,14 +380,7 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = ier.id AND ta.request_type = "institutional_email_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('ier.deleted_at', null)
-            ->groupStart()
-                ->where('ta.id', null)
-                ->orWhere('ier.risk_level', 'low')
-            ->groupEnd()
-            ->groupStart()
-                ->where('ier.risk_level', null)
-                ->orWhere('ier.risk_level !=', 'high')
-            ->groupEnd()
+            ->where('ier.risk_level', $riskLevel)
             ->orderBy('ier.created_at', 'DESC')
             ->get()
             ->getResultArray();
@@ -420,14 +404,7 @@ final class MyTaskController extends BaseController
             ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
             ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
             ->where('rr.deleted_at', null)
-            ->groupStart()
-                ->where('ta.id', null)
-                ->orWhere('rr.risk_level', 'low')
-            ->groupEnd()
-            ->groupStart()
-                ->where('rr.risk_level', null)
-                ->orWhere('rr.risk_level !=', 'high')
-            ->groupEnd()
+            ->where('rr.risk_level', $riskLevel)
             ->orderBy('rr.created_at', 'DESC')
             ->get()
             ->getResultArray();
@@ -449,6 +426,13 @@ final class MyTaskController extends BaseController
         });
 
         return $visible;
+    }
+
+    private function visibleRiskLevel(): string
+    {
+        return auth()->user()->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')
+            ? 'high'
+            : 'low';
     }
 
     /**
@@ -483,6 +467,13 @@ final class MyTaskController extends BaseController
             ])->setStatusCode(403);
         }
 
+        if ($user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Only staff members can take requests.',
+            ])->setStatusCode(403);
+        }
+
         // Verify the request exists and has no active staff-stage assignment.
         $existing = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
         if ($existing !== null) {
@@ -510,6 +501,13 @@ final class MyTaskController extends BaseController
                 'success' => false,
                 'message' => 'Request not found.',
             ])->setStatusCode(404);
+        }
+
+        if (strtolower((string) ($request['risk_level'] ?? '')) !== $this->visibleRiskLevel()) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'This request is not available for your role.',
+            ])->setStatusCode(403);
         }
 
         $db = db_connect();

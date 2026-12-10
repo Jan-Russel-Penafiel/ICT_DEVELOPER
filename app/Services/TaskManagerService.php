@@ -518,6 +518,23 @@ final class TaskManagerService
 
             $db->transCommit();
 
+            $requesterUserId = (int) ($request['requester_user_id'] ?? 0);
+            if ($requesterUserId > 0) {
+                $this->notificationModel->createRequesterStatusNotification(
+                    $requesterUserId,
+                    $requestId,
+                    [
+                        'request_no' => $request['request_no'] ?? '#' . $requestId,
+                        'request_label' => 'ICT service request',
+                        'request_type' => 'repair_request',
+                        'from_status' => $currentStatus,
+                        'to_status' => $newStatus,
+                        'status_notes' => $notes,
+                    ],
+                    'repair_request'
+                );
+            }
+
             (new RequestStatusEmailNotifier())->notify(
                 'repair_request',
                 $request,

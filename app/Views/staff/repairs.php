@@ -3,6 +3,13 @@
 <?php
 $requests = $requests ?? [];
 $offices = $offices ?? [];
+$repairStatusTransitions = [
+    'submitted' => ['received', 'rejected'],
+    'received' => ['rejected'],
+    'diagnosed' => ['rejected'],
+    'assessed' => ['rejected'],
+    'completed' => ['rejected'],
+];
 ?>
 <header class="page-heading">
     <div>
@@ -29,16 +36,45 @@ $offices = $offices ?? [];
     ],
 ]) ?>
 <section class="table-workspace">
+    <?php
+    $bulkActions = [];
+    $canBulkStatus = staff_can('admin', 'ict');
+    foreach ($requests as $requestItem) {
+        $isChairperson = staff_can('chief_ict', 'chief_mis');
+        $isAssignedStaff = (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+        $isAssignedHighRiskSupervisor = $isChairperson
+            && (int) ($requestItem['supervisor_user_id'] ?? 0) === (int) auth()->id()
+            && strtolower((string) ($requestItem['supervisor_risk_level'] ?? '')) === 'high';
+        if ($isAssignedStaff || $isAssignedHighRiskSupervisor) {
+            $canBulkStatus = true;
+            break;
+        }
+    }
+    if ($canBulkStatus) {
+        $bulkActions[] = [
+            'value' => 'status',
+            'label' => 'Change status',
+            'statuses' => ['received', 'rejected'],
+            'transitions' => $repairStatusTransitions,
+            'fields' => [['name' => 'reason', 'label' => 'Rejection reason', 'status' => 'rejected', 'maxlength' => 2000]],
+        ];
+    }
+    if (staff_can('admin')) {
+        $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
+    }
+    ?>
     <?= view('components/table_toolbar', [
-        'tableId' => 'repair-requests-table', 
-        'title' => 'Service requests', 
-        'count' => count($requests), 
-        'searchPlaceholder' => 'Search requests'
+        'tableId' => 'repair-requests-table',
+        'title' => 'Service requests',
+        'count' => count($requests),
+        'searchPlaceholder' => 'Search requests',
+        'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'repair-requests-table', 'requestType' => 'repair', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">
         <table id="repair-requests-table" class="data-table">
             <thead>
                 <tr>
+                    <?php if ($bulkActions !== []): ?><th><input type="checkbox" aria-label="Select all service requests" data-bulk-select-all></th><?php endif ?>
                     <th>Reference</th>
                     <th>Client</th>
                     <th>Office</th>
@@ -66,8 +102,10 @@ $offices = $offices ?? [];
                     && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
                     && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
                 $canUpdateWorkflow = $isAssignedStaffMember || $isAssignedHighRiskSupervisor;
+                $canBulkUpdateStatus = staff_can('admin', 'ict') || $canUpdateWorkflow;
             ?>
-                <tr data-request-id="<?= esc($item['id']) ?>">
+                <tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canBulkUpdateStatus ? 'true' : 'false' ?>">
+                    <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $item['id']) ?>" aria-label="Select service request <?= esc($item['request_no']) ?>" data-bulk-checkbox></td><?php endif ?>
                     <td>
                         <?= esc($item['request_no']) ?>
                         <span class="row-detail">
@@ -147,7 +185,7 @@ $offices = $offices ?? [];
             <?php endforeach; ?>
             <?php if ($requests === []): ?>
                 <tr class="empty-row">
-                    <td colspan="8">No service requests found.</td>
+                    <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No service requests found.</td>
                 </tr>
             <?php endif; ?>
             </tbody>

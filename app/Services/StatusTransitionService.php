@@ -43,6 +43,23 @@ final class StatusTransitionService
         if (in_array($entityType, ['repair_request', 'institutional_email_request', 'reset_request', 'id_request'], true)) {
             (new RequestStatusEmailNotifier())->notify($entityType, $row, $from, $to);
         }
+
+        $requesterUserId = (int) ($row['requester_user_id'] ?? 0);
+        if ($requesterUserId > 0) {
+            $requestNumber = (string) ($row['request_no'] ?? $row['reference_no'] ?? $row['ref_no'] ?? '#' . $id);
+            (new NotificationModel())->createRequesterStatusNotification(
+                $requesterUserId,
+                $id,
+                [
+                    'request_no' => $requestNumber,
+                    'request_label' => ucwords(str_replace('_', ' ', $entityType)),
+                    'request_type' => $entityType,
+                    'from_status' => $from,
+                    'to_status' => $to,
+                ],
+                $entityType
+            );
+        }
     }
     
     /**

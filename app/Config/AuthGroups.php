@@ -26,6 +26,7 @@ class AuthGroups extends ShieldAuthGroups
         'staff' => ['title' => 'Staff Member', 'description' => 'Department staff who can receive and route tasks.'],
         'registrar' => ['title' => 'Registrar', 'description' => 'Campus ID release work.'],
         'cashier' => ['title' => 'Cashier', 'description' => 'Campus replacement payments.'],
+        'requester' => ['title' => 'Client', 'description' => 'Views and submits requests associated with an SKSU institutional account.'],
     ];
 
     public array $permissions = [
@@ -170,6 +171,7 @@ class AuthGroups extends ShieldAuthGroups
             'ids.manage', 'ids.view', 'ids.update',
             'links.view',
         ],
+        'requester' => [],
         'cashier' => [
             'ids.manage', 'ids.view', 'ids.update',
         ],

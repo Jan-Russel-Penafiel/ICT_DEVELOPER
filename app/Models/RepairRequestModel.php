@@ -10,6 +10,7 @@ final class RepairRequestModel extends BaseIctModel
     protected $useSoftDeletes = true;
     protected $allowedFields = [
         'request_no',
+        'requester_user_id',
         'office',
         'client_name',
         'contact_number',

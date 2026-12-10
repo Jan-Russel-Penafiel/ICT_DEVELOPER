@@ -18,7 +18,7 @@ class GoogleAuth extends BaseController
     public function redirectToGoogle(): RedirectResponse
     {
         if (auth()->loggedIn()) {
-            return redirect()->to(site_url('staff'));
+            return redirect()->to($this->authenticatedHome(auth()->user()));
         }
 
         $client = $this->createGoogleClient();
@@ -208,7 +208,14 @@ class GoogleAuth extends BaseController
             );
         }
 
-        return redirect()->to(site_url('staff'));
+        return redirect()->to($this->authenticatedHome($user));
+    }
+
+    private function authenticatedHome(?\CodeIgniter\Shield\Entities\User $user): string
+    {
+        return $user !== null && $user->inGroup('requester')
+            ? site_url('client/requests')
+            : site_url('staff');
     }
 
     private function createGoogleClient(): ?GoogleClient

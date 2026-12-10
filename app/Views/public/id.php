@@ -7,6 +7,7 @@ $campuses = $campuses ?? [];
 $ref = $ref ?? '';
 $ticket = $ticket ?? null;
 $activeRequest = $activeRequest ?? '';
+$defaults = $defaults ?? [];
 ?>
 <style>
     .send-request-section{max-width:820px;margin-inline:auto}.send-request-head{max-width:680px;margin:0 auto 26px;text-align:center}.send-request-eyebrow{margin:0 0 10px;color:var(--forest);font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}.send-request-head h1{margin:0;font-size:clamp(20px,2.6vw,30px);line-height:1.12;letter-spacing:-.035em;white-space:nowrap}.send-request-picker{display:grid;gap:8px;max-width:460px;margin:0 auto 24px}.send-request-picker span{color:var(--forest);font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}.send-request-picker select{min-height:50px;padding:12px 14px;border:1px solid #9fb8aa;border-radius:8px;background:#fff;font-size:15px;font-weight:600;box-shadow:0 1px 3px rgba(21,35,30,.06)}.send-request-panel{padding:clamp(18px,3vw,28px);border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(21,35,30,.05)}.send-request-panel[hidden]{display:none}.send-request-panel>h2{margin:0;font-size:19px;letter-spacing:-.02em}.send-request-panel>.muted{margin:4px 0 0;font-size:13px}.send-request-panel .inline-request-form{margin-top:18px}.send-request-panel .registration-link-list,.send-request-panel .registration-empty{margin-top:18px}.send-request-track-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}.send-request-track-form label{flex:1 1 260px}.send-request-track-form .button{min-height:40px;min-width:130px}.send-request-track-result{margin-top:20px;padding-top:18px;border-top:1px solid #dcebe2}.send-request-track-result h3{margin:0 0 12px;font-size:16px}@media(max-width:700px){.send-request-head h1{white-space:normal}}@media(max-width:520px){.send-request-picker{max-width:none}.send-request-track-form .button{width:100%}}
@@ -71,13 +72,16 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
                 <input type="hidden" name="form_type" value="repair">
                 
                 <label>Office / Unit
-                    <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
+                    <input name="office" value="<?= esc(old('office', $defaults['office'] ?? '')) ?>" autocomplete="organization" required>
                 </label>
                 <label>Client Name
-                    <input name="client_name" value="<?= esc(old('client_name')) ?>" autocomplete="name" required>
+                    <input name="client_name" value="<?= esc(old('client_name', $defaults['client_name'] ?? '')) ?>" autocomplete="name" required>
                 </label>
                 <label>Contact Number
-                    <input name="contact_number" value="<?= esc(old('contact_number')) ?>" autocomplete="tel" required>
+                    <input name="contact_number" value="<?= esc(old('contact_number', $defaults['contact_number'] ?? '')) ?>" autocomplete="tel" required>
+                </label>
+                <label>Institutional Email
+                    <input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
                 </label>
                 
                 <fieldset class="full" style="border: 1px solid #e2e8f0; padding: 1rem; border-radius: 0.5rem; margin: 0.5rem 0;">
@@ -135,16 +139,19 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
                 <?= csrf_field() ?>
                 <input type="hidden" name="form_type" value="institutional-email">
                 <label>Office / Unit
-                    <input name="office" value="<?= esc(old('office')) ?>" autocomplete="organization" required>
+                    <input name="office" value="<?= esc(old('office', $defaults['office'] ?? '')) ?>" autocomplete="organization" required>
                 </label>
                 <label>Client Name
-                    <input name="client_name" value="<?= esc(old('client_name')) ?>" autocomplete="name" required>
+                    <input name="client_name" value="<?= esc(old('client_name', $defaults['client_name'] ?? '')) ?>" autocomplete="name" required>
                 </label>
                 <label>Contact Number
-                    <input name="contact_number" value="<?= esc(old('contact_number')) ?>" autocomplete="tel" required>
+                    <input name="contact_number" value="<?= esc(old('contact_number', $defaults['contact_number'] ?? '')) ?>" autocomplete="tel" required>
+                </label>
+                <label>Institutional Email for your account
+                    <input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
                 </label>
                 <label class="full">Institutional email address
-                    <input name="institutional_email" type="text" inputmode="email" autocapitalize="none" maxlength="190" value="<?= esc(old('institutional_email')) ?>" required>
+                    <input name="institutional_email" type="email" autocapitalize="none" maxlength="190" value="<?= esc(old('institutional_email', $defaults['account_email'] ?? '')) ?>" required>
                 </label>
                 <label class="full">Describe the error or problem
                     <textarea name="service_description" rows="5" maxlength="2000" required><?= esc(old('service_description')) ?></textarea>
@@ -190,13 +197,16 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
                 <?= csrf_field() ?>
                 <input type="hidden" name="form_type" value="reset">
                 <label>Student number
-                    <input name="student_no" value="<?= esc(old('student_no')) ?>" autocomplete="username" required>
+                    <input name="student_no" value="<?= esc(old('student_no', $defaults['student_no'] ?? '')) ?>" autocomplete="username" required>
                 </label>
                 <label>Name
-                    <input name="requester_name" value="<?= esc(old('requester_name')) ?>" autocomplete="name" required>
+                    <input name="requester_name" value="<?= esc(old('requester_name', $defaults['requester_name'] ?? '')) ?>" autocomplete="name" required>
                 </label>
                 <label class="full">Email or mobile number
-                    <input name="contact" value="<?= esc(old('contact')) ?>" autocomplete="email" required>
+                    <input name="contact" value="<?= esc(old('contact', $defaults['contact'] ?? '')) ?>" autocomplete="email" required>
+                </label>
+                <label class="full">Institutional Email
+                    <input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
                 </label>
                 <div class="full form-actions">
                     <button class="button" type="submit">Request reset</button>
@@ -211,15 +221,18 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
                 <?= csrf_field() ?>
                 <input type="hidden" name="form_type" value="replacement">
                 <label>Student number
-                    <input name="student_no" value="<?= esc(old('student_no')) ?>" required>
+                    <input name="student_no" value="<?= esc(old('student_no', $defaults['student_no'] ?? '')) ?>" required>
                 </label>
                 <label>Campus
                     <select name="campus_id" required>
                         <option value="">Select campus</option>
                         <?php foreach (($campuses ?? []) as $campus): ?>
-                            <option value="<?= $campus['id'] ?>" <?= (string) old('campus_id') === (string) $campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option>
+                            <option value="<?= $campus['id'] ?>" <?= (string) old('campus_id', $defaults['campus_id'] ?? '') === (string) $campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option>
                         <?php endforeach ?>
                     </select>
+                </label>
+                <label class="full">Institutional Email
+                    <input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
                 </label>
                 <div class="full form-actions">
                     <button class="button" type="submit">Submit replacement request</button>

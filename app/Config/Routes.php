@@ -29,9 +29,19 @@ $routes->get('repair-request', 'PublicPortal::repairRequest');
 $routes->post('repair-request', 'PublicPortal::storeRepairRequest');
 $routes->get('repair-request/(:segment)/print', 'PublicPortal::printRepair/$1');
 
-$routes->group('staff', ['filter' => 'auth'], static function ($routes) {
+$routes->group('client', ['filter' => ['auth', 'group:requester']], static function ($routes) {
+    $routes->get('requests', 'ClientRequestsController::index');
+    $routes->get('notifications', 'Staff\NotificationsController::index');
+    $routes->get('notifications/unread-count', 'Staff\NotificationsController::getUnreadCount');
+    $routes->get('notifications/recent', 'Staff\NotificationsController::getRecent');
+    $routes->post('notifications/(:num)/mark-read', 'Staff\NotificationsController::markAsRead/$1');
+    $routes->post('notifications/mark-all-read', 'Staff\NotificationsController::markAllAsRead');
+});
+
+$routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($routes) {
     $routes->get('', 'Staff\DashboardController::index');
     $routes->get('triads/requests', 'Staff\TriadsRequestsController::index', ['filter' => 'group:triads']);
+    $routes->post('bulk-requests/apply', 'Staff\BulkRequestController::apply', ['filter' => 'auth']);
     $routes->get('links', 'Staff\IdController::links', ['filter' => 'group:admin,chief_ict,chief_mis,superstaff,ict_director']);
     $routes->post('links', 'Staff\IdController::createLink', ['filter' => 'group:admin,superstaff']);
     $routes->post('links/(:num)/edit', 'Staff\IdController::updateLink/$1', ['filter' => 'group:admin']);
@@ -87,6 +97,7 @@ $routes->group('staff', ['filter' => 'auth'], static function ($routes) {
     // Task Assignment routes (used by assignment modals in queue pages)
     $routes->get('task-assignment/staff/available', 'Staff\TaskAssignmentController::getStaffForAssignment', ['filter' => 'group:ict_director,triads,chief_ict,chief_mis,superstaff']);
     $routes->post('task-assignment/assign', 'Staff\TaskAssignmentController::assign', ['filter' => 'group:ict_director,triads,chief_ict,chief_mis,superstaff']);
+    $routes->post('task-assignment/bulk', 'Staff\TaskAssignmentController::bulkAssign', ['filter' => 'group:triads']);
 
     // My Staff routes for Chairpersons
     $routes->get('my-staff', 'Staff\StaffManagementController::index', ['filter' => 'group:ict_director,chief_ict,chief_mis,superstaff']);

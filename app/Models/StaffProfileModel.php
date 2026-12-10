@@ -64,12 +64,13 @@ final class StaffProfileModel extends BaseIctModel
      */
     public function getStaffByDepartment(string $department): array
     {
-        $result = $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id, auth_groups_users.group as role")
+        $result = $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
+            ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'registrar', 'cashier', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
             ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
             ->where('staff_profiles.department', $department)
             ->where('users.active', 1)
+            ->where('users.deleted_at', null)
             ->findAll();
             
         // Log for debugging

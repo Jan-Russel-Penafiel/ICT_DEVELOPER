@@ -9,6 +9,8 @@ final class EmailNotificationQueueModel extends BaseIctModel
     protected $table = 'email_notification_queue';
     protected $allowedFields = [
         'user_id',
+        'recipient_email',
+        'recipient_name',
         'notification_type',
         'payload',
         'status',
@@ -27,6 +29,27 @@ final class EmailNotificationQueueModel extends BaseIctModel
         $id = $this->insert([
             'user_id' => $userId,
             'notification_type' => $type,
+            'payload' => json_encode($data, JSON_THROW_ON_ERROR),
+            'status' => 'pending',
+            'attempts' => 0,
+            'available_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $id === false ? false : (int) $id;
+    }
+
+    public function enqueueRequesterStatusUpdate(string $recipientEmail, string $recipientName, array $data): int|false
+    {
+        $recipientEmail = trim($recipientEmail);
+        if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException('A valid requester email address is required.');
+        }
+
+        $id = $this->insert([
+            'user_id' => null,
+            'recipient_email' => $recipientEmail,
+            'recipient_name' => trim($recipientName),
+            'notification_type' => 'requester_status_update',
             'payload' => json_encode($data, JSON_THROW_ON_ERROR),
             'status' => 'pending',
             'attempts' => 0,

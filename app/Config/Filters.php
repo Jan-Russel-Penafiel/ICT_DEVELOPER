@@ -40,6 +40,7 @@ class Filters extends BaseFilters
         'role'          => \App\Filters\RoleFilter::class,
         'taskmanager'   => \App\Filters\TaskManagerAuthFilter::class,
         'activitylog'   => \App\Filters\ActivityLogFilter::class,
+        'staffonly'     => \App\Filters\StaffOnlyFilter::class,
     ];
 
     /**

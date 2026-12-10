@@ -16,13 +16,14 @@
     function applyTableFilters(table) {
         const search = document.querySelector(`[data-table-search="${table.id}"]`)?.value.toLowerCase().trim() ?? '';
         const filters = [...document.querySelectorAll(`[data-table-filter="${table.id}"]`)];
+        const leadingSelectionColumn = table.tHead?.rows[0]?.cells[0]?.querySelector('[data-bulk-select-all]') ? 1 : 0;
         let visible = 0;
         table.querySelectorAll('tbody tr').forEach((row) => {
             if (row.classList.contains('empty-row')) return;
             const matchesSearch = search === '' || row.textContent.toLowerCase().includes(search);
             const matchesFilters = filters.every((select) => {
                 if (select.value === '') return true;
-                const cellValue = row.cells[Number(select.dataset.column)]?.textContent.toLowerCase().trim() ?? '';
+                const cellValue = row.cells[Number(select.dataset.column) + leadingSelectionColumn]?.textContent.toLowerCase().trim() ?? '';
                 const filterValue = select.value.toLowerCase();
                 return select.dataset.exact === 'true' ? cellValue === filterValue : cellValue.includes(filterValue);
             });

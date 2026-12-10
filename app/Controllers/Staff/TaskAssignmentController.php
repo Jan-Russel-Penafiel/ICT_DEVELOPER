@@ -178,6 +178,129 @@ final class TaskAssignmentController extends BaseController
         ]);
     }
 
+    public function bulkAssign()
+    {
+        $rawIds = $this->request->getPost('request_ids');
+        $requestTypeValue = $this->request->getPost('request_type');
+        $riskLevelValue = $this->request->getPost('risk_level');
+        $assignedToValue = $this->request->getPost('assigned_to_user_id');
+        $notesValue = $this->request->getPost('assignment_notes');
+        $requestType = is_string($requestTypeValue) ? $requestTypeValue : '';
+        $riskLevel = is_string($riskLevelValue) ? $riskLevelValue : '';
+        $assignedToUserId = is_scalar($assignedToValue) && ctype_digit((string) $assignedToValue)
+            ? (int) $assignedToValue
+            : 0;
+        $notes = is_string($notesValue) ? trim($notesValue) : '';
+        $types = [
+            'id_request' => ['table' => 'id_requests', 'terminal' => ['released', 'rejected', 'cancelled']],
+            'replacement' => ['table' => 'id_requests', 'terminal' => ['completed', 'cancelled', 'closed', 'rejected', 'released']],
+            'reset' => ['table' => 'reset_requests', 'terminal' => ['closed', 'rejected']],
+            'repair_request' => ['table' => 'repair_requests', 'terminal' => ['completed', 'rejected', 'cancelled']],
+            'institutional_email_request' => ['table' => 'institutional_email_requests', 'terminal' => ['completed', 'rejected', 'cancelled']],
+        ];
+
+        if (! is_array($rawIds) || $rawIds === [] || count($rawIds) > 100) {
+            return redirect()->back()->with('error', 'Select between 1 and 100 requests to assign.');
+        }
+        if (! isset($types[$requestType]) || ! in_array($riskLevel, ['high', 'low'], true)) {
+            return redirect()->back()->with('error', 'Choose a valid request type and risk level.');
+        }
+        if ($riskLevel === 'high' && ($assignedToUserId < 1 || mb_strlen($notes) > 1000)) {
+            return redirect()->back()->with('error', 'Choose an eligible supervisor and keep assignment notes under 1,000 characters.');
+        }
+
+        $user = auth()->user();
+        if ($user === null || ! $user->inGroup('triads')) {
+            return redirect()->back()->with('error', 'Only Triads can assign requests from the supervision queue.');
+        }
+
+        $db = db_connect();
+        if ($riskLevel === 'high') {
+            $eligible = $db->table('users')
+                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
+                ->where('users.id', $assignedToUserId)
+                ->where('users.active', 1)
+                ->where('users.deleted_at', null)
+                ->whereIn('auth_groups_users.group', ['chief_ict', 'chief_mis', 'superuser', 'admin'])
+                ->countAllResults() > 0;
+            if (! $eligible) {
+                return redirect()->back()->with('error', 'The selected supervisor is not eligible for High Risk requests.');
+            }
+        }
+
+        $ids = [];
+        foreach ($rawIds as $id) {
+            if (! is_scalar($id) || ! ctype_digit((string) $id) || (int) $id < 1) {
+                return redirect()->back()->with('error', 'The selected request list is invalid.');
+            }
+            $ids[] = (int) $id;
+        }
+        $ids = array_values(array_unique($ids));
+
+        $succeeded = [];
+        $failed = [];
+        foreach ($ids as $id) {
+            try {
+                $request = $db->table($types[$requestType]['table'])->where('id', $id)->get()->getRowArray();
+                if ($request === null) {
+                    throw new \RuntimeException('Request not found.');
+                }
+                if (
+                    ($requestType === 'id_request' && ($request['type'] ?? null) === 'replacement')
+                    || ($requestType === 'replacement' && ($request['type'] ?? null) !== 'replacement')
+                ) {
+                    throw new \RuntimeException('This request does not match the selected queue.');
+                }
+                if (in_array(strtolower((string) ($request['status'] ?? '')), $types[$requestType]['terminal'], true)) {
+                    throw new \RuntimeException('This request is already complete and cannot be assigned.');
+                }
+
+                if ($riskLevel === 'low') {
+                    $this->setRequestRiskLevel($requestType, $id, 'low');
+                    $succeeded[] = $id;
+                    continue;
+                }
+
+                $staffAssignment = $this->assignmentModel->getCurrentAssignment($id, $requestType, 'staff');
+                $supervisorAssignment = $this->assignmentModel->getCurrentAssignment($id, $requestType, 'supervisor');
+                if ($staffAssignment !== null && $this->taskService->hasStatusChanged($id, $requestType)) {
+                    throw new \RuntimeException('A supervisor cannot be changed after staff work has started.');
+                }
+
+                $result = $supervisorAssignment !== null
+                    ? $this->taskService->reassignTask($id, $assignedToUserId, (int) $user->id, $notes, $requestType, 'supervisor', 'high')
+                    : $this->taskService->assignTask($id, $assignedToUserId, (int) $user->id, $notes, $requestType, 'supervisor', 'high');
+
+                if (empty($result['success'])) {
+                    throw new \RuntimeException((string) ($result['message'] ?? 'Assignment failed.'));
+                }
+                $this->setRequestRiskLevel($requestType, $id, 'high');
+                $succeeded[] = $id;
+            } catch (\RuntimeException $exception) {
+                $failed[$id] = $exception->getMessage();
+            }
+        }
+
+        $successMessage = count($succeeded) . ' of ' . count($ids) . ' selected requests updated.';
+        $failureDetails = [];
+        foreach (array_slice($failed, 0, 5, true) as $id => $message) {
+            $failureDetails[] = '#' . $id . ': ' . $message;
+        }
+        if (count($failed) > 5) {
+            $failureDetails[] = 'and ' . (count($failed) - 5) . ' more';
+        }
+
+        $redirect = redirect()->back();
+        if ($succeeded !== []) {
+            $redirect = $redirect->with('success', $successMessage);
+        }
+        if ($failed !== []) {
+            $redirect = $redirect->with('error', 'Could not assign ' . count($failed) . ' request(s). ' . implode(' ', $failureDetails));
+        }
+
+        return $redirect;
+    }
+
     /**
      * Assign a request to a supervisor (High Risk) or mark its risk level (Low Risk).
      */
@@ -337,17 +460,16 @@ final class TaskAssignmentController extends BaseController
      */
     private function setRequestRiskLevel(string $requestType, int $requestId, string $riskLevel): void
     {
-        try {
-            $db = db_connect();
-            $table = match ($requestType) {
-                'id_request', 'replacement' => 'id_requests',
-                'reset' => 'reset_requests',
-                'institutional_email_request' => 'institutional_email_requests',
-                default => 'repair_requests',
-            };
-            $db->table($table)->where('id', $requestId)->update(['risk_level' => $riskLevel]);
-        } catch (\Exception $e) {
-            log_message('warning', 'Failed to persist risk_level on request table: ' . $e->getMessage());
+        $db = db_connect();
+        $table = match ($requestType) {
+            'id_request', 'replacement' => 'id_requests',
+            'reset' => 'reset_requests',
+            'institutional_email_request' => 'institutional_email_requests',
+            'repair', 'repair_request' => 'repair_requests',
+            default => throw new \RuntimeException('Unsupported request type.'),
+        };
+        if (! $db->table($table)->where('id', $requestId)->update(['risk_level' => $riskLevel])) {
+            throw new \RuntimeException('Could not save the request risk level.');
         }
     }
 }

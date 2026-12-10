@@ -3,6 +3,7 @@
 <?php
 $link = $link ?? [];
 $open = $open ?? false;
+$defaults = $defaults ?? [];
 ?>
 <section class="panel">
     <h1><?= esc($link['campus_name']) ?> ID registration</h1>
@@ -16,12 +17,13 @@ $open = $open ?? false;
         <div class="modal-body"><form method="post" enctype="multipart/form-data" class="grid registration-form-grid">
             <?= csrf_field() ?>
             <div class="full"><?= view('components/privacy_notice', ['purpose' => 'Campus ID registration']) ?></div>
-            <label>Student number<input name="student_no" value="<?= esc(old('student_no')) ?>" required></label>
-            <label>Contact number<input name="contact_no" value="<?= esc(old('contact_no')) ?>" required></label>
-            <label>First name<input name="first_name" value="<?= esc(old('first_name')) ?>" required></label>
-            <label>Last name<input name="last_name" value="<?= esc(old('last_name')) ?>" required></label>
+            <label>Student number<input name="student_no" value="<?= esc(old('student_no', $defaults['student_no'] ?? '')) ?>" required></label>
+            <label>Contact number<input name="contact_no" value="<?= esc(old('contact_no', $defaults['contact_number'] ?? '')) ?>" required></label>
+            <label>First name<input name="first_name" value="<?= esc(old('first_name', $defaults['first_name'] ?? '')) ?>" required></label>
+            <label>Last name<input name="last_name" value="<?= esc(old('last_name', $defaults['last_name'] ?? '')) ?>" required></label>
             <label>Middle name<input name="middle_name" value="<?= esc(old('middle_name')) ?>"></label>
             <label>Email<input type="email" name="email" value="<?= esc(old('email')) ?>"></label>
+            <label class="full">Institutional Email<input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>></label>
             <label class="registration-field-wide">Program / strand<input name="program_strand" value="<?= esc(old('program_strand')) ?>" required></label>
             <label class="registration-field-narrow">Year level<input name="year_level" value="<?= esc(old('year_level')) ?>" required></label>
             <label class="registration-field-narrow">Section<input name="section" value="<?= esc(old('section')) ?>" required></label>

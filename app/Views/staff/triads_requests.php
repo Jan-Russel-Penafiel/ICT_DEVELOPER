@@ -24,13 +24,20 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 
 <section id="triads-panel-ids" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-ids">
     <section class="table-workspace">
-        <?= view('components/table_toolbar', ['tableId' => 'triads-ids-table', 'title' => 'ID requests', 'count' => count($idRequests), 'searchPlaceholder' => 'Search ID requests']) ?>
+        <?= view('components/table_toolbar', [
+            'tableId' => 'triads-ids-table',
+            'title' => 'ID requests',
+            'count' => count($idRequests),
+            'searchPlaceholder' => 'Search ID requests',
+            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => 'triads-ids-table', 'formId' => 'triads-bulk-ids', 'requestType' => 'id_request']),
+        ]) ?>
         <div class="table-wrap">
             <table id="triads-ids-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-ids" aria-label="Select all ID requests" data-bulk-select-all></th><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($idRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
+                        <td><input type="checkbox" form="triads-bulk-ids" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select ID request <?= esc($item['reference_no']) ?>" data-bulk-checkbox></td>
                         <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['campus']) ?></td>
@@ -49,7 +56,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="7">No ID requests found.</td></tr><?php endif ?>
+                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="8">No ID requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -58,13 +65,20 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 
 <section id="triads-panel-replacements" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-replacements" hidden>
     <section class="table-workspace">
-        <?= view('components/table_toolbar', ['tableId' => 'triads-replacements-table', 'title' => 'Lost-ID replacements', 'count' => count($replacements), 'searchPlaceholder' => 'Search replacement requests']) ?>
+        <?= view('components/table_toolbar', [
+            'tableId' => 'triads-replacements-table',
+            'title' => 'Lost-ID replacements',
+            'count' => count($replacements),
+            'searchPlaceholder' => 'Search replacement requests',
+            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => 'triads-replacements-table', 'formId' => 'triads-bulk-replacements', 'requestType' => 'replacement']),
+        ]) ?>
         <div class="table-wrap">
             <table id="triads-replacements-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-replacements" aria-label="Select all replacement requests" data-bulk-select-all></th><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($replacements as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
+                        <td><input type="checkbox" form="triads-bulk-replacements" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select replacement request <?= esc($item['reference_no']) ?>" data-bulk-checkbox></td>
                         <td><?= esc($item['reference_no']) ?></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['or_number'] ?: '-') ?></td>
@@ -83,7 +97,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="7">No Lost-ID replacement requests found.</td></tr><?php endif ?>
+                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="8">No Lost-ID replacement requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -92,13 +106,20 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 
 <section id="triads-panel-resets" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-resets" hidden>
     <section class="table-workspace">
-        <?= view('components/table_toolbar', ['tableId' => 'triads-resets-table', 'title' => 'Password reset tickets', 'count' => count($resetRequests), 'searchPlaceholder' => 'Search reset tickets']) ?>
+        <?= view('components/table_toolbar', [
+            'tableId' => 'triads-resets-table',
+            'title' => 'Password reset tickets',
+            'count' => count($resetRequests),
+            'searchPlaceholder' => 'Search reset tickets',
+            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => 'triads-resets-table', 'formId' => 'triads-bulk-resets', 'requestType' => 'reset']),
+        ]) ?>
         <div class="table-wrap">
             <table id="triads-resets-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-resets" aria-label="Select all reset requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($resetRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
+                        <td><input type="checkbox" form="triads-bulk-resets" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select reset request <?= esc($item['ref_no']) ?>" data-bulk-checkbox></td>
                         <td><?= esc($item['ref_no']) ?></td>
                         <td><span class="row-main"><?= esc($item['requester_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['channel']) ?></td>
@@ -117,7 +138,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="7">No password reset tickets found.</td></tr><?php endif ?>
+                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="8">No password reset tickets found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -126,13 +147,20 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 
 <section id="triads-panel-services" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-services" hidden>
     <section class="table-workspace">
-        <?= view('components/table_toolbar', ['tableId' => 'triads-services-table', 'title' => 'ICT Service Requests', 'count' => count($serviceRequests), 'searchPlaceholder' => 'Search service requests']) ?>
+        <?= view('components/table_toolbar', [
+            'tableId' => 'triads-services-table',
+            'title' => 'ICT Service Requests',
+            'count' => count($serviceRequests),
+            'searchPlaceholder' => 'Search service requests',
+            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => 'triads-services-table', 'formId' => 'triads-bulk-services', 'requestType' => 'repair_request']),
+        ]) ?>
         <div class="table-wrap">
             <table id="triads-services-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-services" aria-label="Select all service requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($serviceRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
+                        <td><input type="checkbox" form="triads-bulk-services" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select service request <?= esc($item['request_no']) ?>" data-bulk-checkbox></td>
                         <td>
                             <?= esc($item['request_no']) ?>
                             <span class="row-detail">ICT service request</span>
@@ -154,7 +182,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="7">No ICT service requests found.</td></tr><?php endif ?>
+                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="8">No ICT service requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -163,13 +191,20 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 
 <section id="triads-panel-email" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-email" hidden>
     <section class="table-workspace">
-        <?= view('components/table_toolbar', ['tableId' => 'triads-email-table', 'title' => 'Institutional Email Repairs', 'count' => count($institutionalEmailRequests), 'searchPlaceholder' => 'Search email repair requests']) ?>
+        <?= view('components/table_toolbar', [
+            'tableId' => 'triads-email-table',
+            'title' => 'Institutional Email Repairs',
+            'count' => count($institutionalEmailRequests),
+            'searchPlaceholder' => 'Search email repair requests',
+            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => 'triads-email-table', 'formId' => 'triads-bulk-email', 'requestType' => 'institutional_email_request']),
+        ]) ?>
         <div class="table-wrap">
             <table id="triads-email-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Requester</th><th>Institutional email</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-email" aria-label="Select all institutional email requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Institutional email</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($institutionalEmailRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
+                        <td><input type="checkbox" form="triads-bulk-email" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select institutional email request <?= esc($item['request_no']) ?>" data-bulk-checkbox></td>
                         <td><?= esc($item['request_no']) ?></td>
                         <td><span class="row-main"><?= esc($item['client_name']) ?></span><span class="row-detail"><?= esc($item['contact_number']) ?></span></td>
                         <td><?= esc($item['institutional_email'] ?? '-') ?></td>
@@ -189,7 +224,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($institutionalEmailRequests === []): ?><tr class="empty-row"><td colspan="8">No institutional email repair requests found.</td></tr><?php endif ?>
+                <?php if ($institutionalEmailRequests === []): ?><tr class="empty-row"><td colspan="9">No institutional email repair requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>

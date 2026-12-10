@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Services\LandingPageService;
+use App\Services\ClientRequestService;
 use App\Services\PublicPortalService;
 
 class Home extends BaseController
@@ -10,6 +11,7 @@ class Home extends BaseController
     public function __construct(
         private readonly LandingPageService $landing = new LandingPageService(),
         private readonly PublicPortalService $portal = new PublicPortalService(),
+        private readonly ClientRequestService $clientRequests = new ClientRequestService(),
     ) {}
     public function index(): string
     {
@@ -22,6 +24,10 @@ class Home extends BaseController
     public function id(): string
     {
         $ref = trim((string) $this->request->getGet('ref'));
+        $user = auth()->user();
+        $defaults = $user !== null && $user->inGroup('requester')
+            ? $this->clientRequests->formDefaults($user)
+            : [];
 
         return view('public/id', [
             'title' => 'Submit Request | SKSU-IOMS Service Portal',
@@ -30,6 +36,7 @@ class Home extends BaseController
             'ref' => $ref,
             'ticket' => $ref === '' ? null : $this->portal->trackingData($ref)['ticket'],
             'activeRequest' => (string) $this->request->getGet('request'),
+            'defaults' => $defaults,
         ]);
     }
 }

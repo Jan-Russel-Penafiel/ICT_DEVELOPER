@@ -51,7 +51,9 @@ final class RepairRequestService
         if (! $this->requests->find($id)) {
             throw PageNotFoundException::forPageNotFound();
         }
-        $this->requests->delete($id); 
+        if (! $this->requests->delete($id)) {
+            throw new RuntimeException('Could not archive the service request.');
+        }
     }
 
     public function receiveRequest(int $id, int $staffId): void

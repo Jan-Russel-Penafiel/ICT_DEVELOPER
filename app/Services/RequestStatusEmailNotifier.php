@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\StudentModel;
+use App\Models\EmailNotificationQueueModel;
 
 final class RequestStatusEmailNotifier
 {
     public function __construct(
-        private readonly EmailService $emails = new EmailService(),
+        private readonly EmailNotificationQueueModel $emailQueue = new EmailNotificationQueueModel(),
         private readonly StudentModel $students = new StudentModel(),
     ) {
     }
@@ -22,9 +23,20 @@ final class RequestStatusEmailNotifier
             $requesterName = (string) ($request['client_name'] ?? $request['requester_name'] ?? '');
             $email = '';
 
-            if ($requestType === 'institutional_email_request') {
+            $requesterUserId = (int) ($request['requester_user_id'] ?? 0);
+            if ($requesterUserId > 0) {
+                $requester = model(setting('Auth.userProvider'))->findById($requesterUserId);
+                if ($requester !== null) {
+                    $email = trim((string) $requester->email);
+                    $requesterName = $requesterName !== ''
+                        ? $requesterName
+                        : trim((string) ($requester->full_name ?? $requester->username));
+                }
+            }
+
+            if ($email === '' && $requestType === 'institutional_email_request') {
                 $email = trim((string) ($request['institutional_email'] ?? ''));
-            } elseif (in_array($requestType, ['id_request', 'replacement', 'reset_request', 'reset'], true)) {
+            } elseif ($email === '' && in_array($requestType, ['id_request', 'replacement', 'reset_request', 'reset'], true)) {
                 $studentId = (int) ($request['student_id'] ?? 0);
                 $student = $studentId > 0 ? $this->students->find($studentId) : null;
 
@@ -40,7 +52,7 @@ final class RequestStatusEmailNotifier
                 if ($requesterName === '' && $student !== null) {
                     $requesterName = trim((string) ($student['first_name'] ?? '') . ' ' . (string) ($student['last_name'] ?? ''));
                 }
-            } else {
+            } elseif ($email === '') {
                 $email = trim((string) ($request['requester_email'] ?? $request['email'] ?? ''));
             }
 
@@ -49,18 +61,18 @@ final class RequestStatusEmailNotifier
                 return;
             }
 
-            $sent = $this->emails->sendRequesterStatusUpdateNotification($email, $requesterName, [
+            $queueId = $this->emailQueue->enqueueRequesterStatusUpdate($email, $requesterName, [
                 'request_no' => $requestNo,
                 'request_type' => $requestType,
                 'from_status' => $fromStatus,
                 'to_status' => $toStatus,
             ]);
 
-            if (! $sent) {
-                log_message('warning', "Requester status email could not be sent for {$requestType} {$requestNo}.");
+            if ($queueId === false) {
+                log_message('warning', "Requester status email could not be queued for {$requestType} {$requestNo}.");
             }
-        } catch (\Exception $exception) {
-            log_message('error', 'Failed to send requester status email: ' . $exception->getMessage());
+        } catch (\Throwable $exception) {
+            log_message('error', 'Failed to queue requester status email: ' . $exception->getMessage());
         }
     }
 }

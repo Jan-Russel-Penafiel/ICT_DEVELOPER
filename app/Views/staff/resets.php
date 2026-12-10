@@ -25,11 +25,39 @@ $resetStatusTransitions = [
     ],
 ]) ?>
 <section class="table-workspace">
-    <?= view('components/table_toolbar', ['tableId' => 'reset-tickets-table', 'title' => 'Reset requests', 'count' => count($requests), 'searchPlaceholder' => 'Search reset tickets']) ?>
+    <?php
+    $bulkActions = [];
+    $canBulkStatus = staff_can('admin', 'ict');
+    foreach ($requests as $requestItem) {
+        $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis')
+            && (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+        $isAssignedHighRiskSupervisor = staff_can('chief_ict', 'chief_mis')
+            && (int) ($requestItem['supervisor_user_id'] ?? 0) === (int) auth()->id()
+            && strtolower((string) ($requestItem['supervisor_risk_level'] ?? '')) === 'high';
+        if ($isAssignedStaff || $isAssignedHighRiskSupervisor) {
+            $canBulkStatus = true;
+            break;
+        }
+    }
+    if ($canBulkStatus) {
+        $bulkActions[] = ['value' => 'status', 'label' => 'Change status', 'statuses' => ['verified', 'reset', 'closed', 'rejected'], 'transitions' => $resetStatusTransitions];
+    }
+    if (staff_can('admin')) {
+        $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
+    }
+    ?>
+    <?= view('components/table_toolbar', [
+        'tableId' => 'reset-tickets-table',
+        'title' => 'Reset requests',
+        'count' => count($requests),
+        'searchPlaceholder' => 'Search reset tickets',
+        'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'reset-tickets-table', 'requestType' => 'reset', 'actions' => $bulkActions]),
+    ]) ?>
     <div class="table-wrap">
         <table id="reset-tickets-table" class="data-table">
             <thead>
                 <tr>
+                    <?php if ($bulkActions !== []): ?><th><input type="checkbox" aria-label="Select all password reset requests" data-bulk-select-all></th><?php endif ?>
                     <th>Reference</th>
                     <th>Requester</th>
                     <th>Channel</th>
@@ -49,7 +77,8 @@ $resetStatusTransitions = [
                     && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
                 $canChangeStatus = staff_can('admin', 'ict') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
                 $nextStatuses = $resetStatusTransitions[strtolower((string) $item['status'])] ?? [];
-            ?><tr data-request-id="<?= esc($item['id']) ?>">
+            ?><tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canChangeStatus ? 'true' : 'false' ?>">
+                        <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $item['id']) ?>" aria-label="Select reset request <?= esc($item['ref_no']) ?>" data-bulk-checkbox></td><?php endif ?>
                         <td><?= esc($item['ref_no']) ?></td>
                         <td><?= esc($item['requester_name']) ?><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['channel']) ?></td>
@@ -90,7 +119,7 @@ $resetStatusTransitions = [
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="7">No password reset requests found.</td>
+                            <td colspan="<?= $bulkActions !== [] ? '8' : '7' ?>">No password reset requests found.</td>
                     </tr><?php endif ?></tbody>
         </table>
     </div>

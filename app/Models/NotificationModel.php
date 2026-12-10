@@ -164,6 +164,36 @@ final class NotificationModel extends BaseIctModel
     }
 
     /**
+     * Create an in-app status notification for the client who owns a request.
+     */
+    public function createRequesterStatusNotification(
+        int $userId,
+        int $requestId,
+        array $data,
+        string $requestType
+    ): int|false {
+        $requestNo = $data['request_no'] ?? 'Unknown';
+        $fromStatus = $data['from_status'] ?? 'unknown';
+        $toStatus = $data['to_status'] ?? 'unknown';
+        $requestLabel = $data['request_label'] ?? 'request';
+        $notificationId = $this->insert([
+            'user_id' => $userId,
+            'type' => 'status_update',
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'message' => sprintf('%s %s status changed from %s to %s.', $requestLabel, $requestNo, $fromStatus, $toStatus),
+            'data' => json_encode($data),
+            'is_read' => 0,
+        ]);
+
+        if ($notificationId === false) {
+            log_message('error', "Failed to create requester notification for {$requestType} request {$requestId}");
+        }
+
+        return $notificationId;
+    }
+
+    /**
      * Create a task routed notification
      */
     public function createTaskRoutedNotification(int $userId, int $requestId, array $data, string $requestType = 'repair_request'): int|false

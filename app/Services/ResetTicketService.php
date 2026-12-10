@@ -23,7 +23,7 @@ final class ResetTicketService
     public function archive(int $id): void
     {
         if (! $this->requests->find($id)) throw PageNotFoundException::forPageNotFound();
-        $this->requests->delete($id);
+        if (! $this->requests->delete($id)) throw new RuntimeException('Could not archive the reset ticket.');
     }
 
     public function transition(int $id, string $status, ?int $userId): void

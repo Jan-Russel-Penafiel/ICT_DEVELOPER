@@ -10,7 +10,7 @@ final class IdRequestModel extends BaseIctModel
 {
     protected $table = 'id_requests';
     protected $useSoftDeletes = true;
-    protected $allowedFields = ['student_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
+    protected $allowedFields = ['student_id', 'requester_user_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
 
     public function accessibleRequests(?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {

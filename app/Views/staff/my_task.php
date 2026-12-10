@@ -6,6 +6,7 @@ $typeCounts = $typeCounts ?? [];
 $completedCount = $completedCount ?? 0;
 $requestTypeFilter = $requestTypeFilter ?? 'all';
 $pageView = $pageView ?? 'tasks';
+$canViewVisibleRequests = $canViewVisibleRequests ?? true;
 $visibleRequestTypeFilter = $visibleRequestTypeFilter ?? 'all';
 $dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
@@ -20,6 +21,7 @@ $taskRequestPages = [
 <header class="page-heading">
     <div>
         <h1>
+            <?php if ($canViewVisibleRequests): ?>
             <a class="task-page-toggle"
                href="<?= site_url($pageView === 'visible' ? 'staff/my-task' : 'staff/my-task?view=visible') ?>"
                aria-label="<?= $pageView === 'visible' ? 'Switch to My Tasks' : 'Switch to Visible Requests' ?>">
@@ -28,6 +30,9 @@ $taskRequestPages = [
                     <path d="M7 7h11l-2.5-2.5M17 17H6l2.5 2.5M18 7l-2.5 2.5M6 17l2.5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
             </a>
+            <?php else: ?>
+                My Tasks
+            <?php endif ?>
         </h1>
         <p class="muted"><?= $pageView === 'visible'
             ? 'Browse and take requests visible to staff members.'
@@ -304,7 +309,7 @@ $taskRequestPages = [
     </a>
 </nav>
 
-<!-- Staff-Visible Requests (Unassigned + Low Risk) -->
+<!-- Requests visible for the current role -->
 <section class="table-workspace">
     <?= view('components/table_toolbar', [
         'tableId' => 'visible-tasks-table',

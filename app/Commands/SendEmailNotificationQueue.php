@@ -89,6 +89,23 @@ class SendEmailNotificationQueue extends BaseCommand
             throw new RuntimeException('Email notification payload must be a JSON object.');
         }
 
+        $emailService = new EmailService();
+        if ($job['notification_type'] === 'requester_status_update') {
+            $recipientEmail = trim((string) ($job['recipient_email'] ?? ''));
+            if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
+                throw new RuntimeException('Requester email notification has no valid recipient address.');
+            }
+
+            return $emailService->sendRequesterStatusUpdateNotification(
+                $recipientEmail,
+                (string) ($job['recipient_name'] ?? ''),
+                $data
+            );
+        }
+
+        if (empty($job['user_id'])) {
+            throw new RuntimeException('User email notification has no recipient user.');
+        }
         $user = auth()->getProvider()->findById((int) $job['user_id']);
         if ($user === null) {
             throw new RuntimeException('Notification recipient no longer exists.');
@@ -105,8 +122,6 @@ class SendEmailNotificationQueue extends BaseCommand
             $recipientEmail = $emailConfig->centralizedNotificationEmail;
             $recipientName = 'ICT System Administrator';
         }
-
-        $emailService = new EmailService();
 
         return match ($job['notification_type']) {
             'assignment' => $emailService->sendAssignmentNotification($recipientEmail, $recipientName, $data),

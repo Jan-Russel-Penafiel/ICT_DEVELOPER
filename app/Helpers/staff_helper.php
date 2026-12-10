@@ -61,8 +61,8 @@ if (! function_exists('staff_can')) {
 
 if (! function_exists('staff_should_filter_by_assignment')) {
     /**
-     * Check if the current staff should only see tasks assigned to them
-     * Directors, Chairpersons, SuperStaff, Admins, and Superusers can see all tasks
+     * Check whether queue pages should apply the regular staff assignment filter.
+     * Chairpersons use the department assignment scope instead.
      * Regular staff members can only see their assigned tasks
      */
     function staff_should_filter_by_assignment(): bool
@@ -82,7 +82,7 @@ if (! function_exists('staff_should_filter_by_assignment')) {
 
 if (! function_exists('staff_filter_user_id')) {
     /**
-     * Get the user ID to filter by, or null if the staff can see all tasks
+     * Get the user ID for regular staff filtering, or null for other queue scopes.
      */
     function staff_filter_user_id(): ?int
     {
@@ -97,9 +97,8 @@ if (! function_exists('staff_filter_user_id')) {
 
 if (! function_exists('staff_get_department_staff_ids')) {
     /**
-     * Get all staff user IDs under the current chairperson's department
-     * Returns null for non-chairpersons/superstaff or if no department is found
-     * SuperStaff gets all MIT and MIS staff combined
+     * Get the assignment scope for a chairperson's request pages.
+     * Chairpersons see only requests assigned to them, including supervisor assignments.
      */
     function staff_get_department_staff_ids(): ?array
     {
@@ -111,49 +110,7 @@ if (! function_exists('staff_get_department_staff_ids')) {
             return null;
         }
         
-        $staffModel = new \App\Models\StaffProfileModel();
-        
-        // SuperStaff gets both MIT and MIS departments
-        if ($user->inGroup('superstaff')) {
-            $mitStaff = $staffModel->getStaffByDepartment('MIT');
-            $misStaff = $staffModel->getStaffByDepartment('MIS');
-            $allStaff = array_merge($mitStaff, $misStaff);
-            
-            if (empty($allStaff)) {
-                return [];
-            }
-            
-            return array_map(fn($staff) => (int)$staff['user_id'], $allStaff);
-        }
-
-        // Legacy MIT/MIS chairperson accounts should only see tasks assigned
-        // to them, not requests routed to another staff member in the department.
-        if (
-            $user->inGroup('mit_chairperson', 'mis_chairperson')
-            && ! $user->inGroup('chief_ict', 'chief_mis')
-        ) {
-            return [(int) $user->id];
-        }
-        
-        // Get chairperson's department
-        $department = null;
-        if ($user->inGroup('chief_ict', 'mit_chairperson')) {
-            $department = 'MIT';
-        } elseif ($user->inGroup('chief_mis', 'mis_chairperson')) {
-            $department = 'MIS';
-        }
-        
-        if ($department === null) {
-            return null;
-        }
-        
-        // Get all staff in the department
-        $staffMembers = $staffModel->getStaffByDepartment($department);
-        
-        $staffIds = array_map(fn($staff) => (int) $staff['user_id'], $staffMembers);
-        $staffIds[] = (int) $user->id;
-
-        return array_values(array_unique($staffIds));
+        return [(int) $user->id];
     }
 }
 

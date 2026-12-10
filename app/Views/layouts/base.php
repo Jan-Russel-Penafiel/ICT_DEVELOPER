@@ -14,9 +14,10 @@
         *{scrollbar-width:thin;scrollbar-color:var(--forest) transparent}*::-webkit-scrollbar{width:6px;height:6px}*::-webkit-scrollbar-track{background:transparent}*::-webkit-scrollbar-thumb{background:var(--forest);border-radius:3px}*::-webkit-scrollbar-thumb:hover{background:var(--forest-dark)}*::-webkit-scrollbar-corner{background:transparent}
     </style>
     <style>
-        .page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 24px}.page-heading h1{font-size:22px;margin:0 0 4px}.page-heading .muted{font-size:13px}.workspace-filters{display:flex;gap:10px}.workspace-filters label{gap:4px;color:#4b6155;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.workspace-filters select{min-width:154px;min-height:36px;padding:7px 9px;border-color:#ccd8d0;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}.filter-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end;margin-bottom:18px;padding:10px 0}.filter-bar label{font-size:10px;color:#405349;font-weight:750;letter-spacing:.06em;text-transform:uppercase}.filter-bar input,.filter-bar select{min-height:34px;padding:7px 9px;border-color:#ccd8d0;font-size:12px}.filter-summary{display:grid;gap:4px;align-content:center;min-height:34px;padding:6px 0}.filter-summary-label{color:#708077;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.filter-summary strong{font-size:12px;color:#183c2b}.filter-actions{display:flex;gap:8px}.filter-actions .button{min-height:34px;padding:7px 15px;font-size:12px}.table-workspace{border-radius:10px;overflow:hidden;background:#fff;border:1px solid #e0ebe5;box-shadow:0 6px 20px rgba(21,35,30,.045)}.table-workspace .table-wrap{border:0}.table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 22px;border-bottom:1px solid #dceee4;background:#f2fbf6}.table-title{display:flex;align-items:center;gap:10px;min-width:0}.table-title h2{margin:0;font-size:14px}.table-count{display:inline-flex;align-items:center;min-height:23px;padding:2px 8px;border-radius:999px;background:#0a9f54;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}.table-tools{display:flex;align-items:center;gap:8px}.table-search{width:min(290px,38vw);min-height:34px;padding:7px 10px;border:1px solid #cfdad4;border-radius:6px;background:#fff;font:inherit;font-size:12px}.data-table{font-size:12px}.data-table th{padding:13px 16px;background:#fff;color:#52645a;font-size:10px}.data-table td{padding:15px 16px}.data-table tbody tr{transition:background .15s ease}.data-table tbody tr:hover{background:#f7fcf9}.data-table .row-main{font-weight:750;color:#15231e}.data-table .row-detail{display:block;margin-top:2px;color:#708077;font-size:11px}.row-actions{display:flex;flex-wrap:wrap;gap:6px}.button.small{min-height:29px;padding:5px 9px;font-size:11px}.button.outline{background:#fff;color:var(--forest)}.button.danger{background:#c63f3a;border-color:#c63f3a}.empty-row td{text-align:center;color:var(--muted);padding:32px}.statistics-workspace,.queue-summary{padding:0;overflow:hidden}.statistics-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px;border-bottom:1px solid #dceee4;background:#f2fbf6}.statistics-head h2{margin:0;font-size:15px}.statistics-head .muted{margin:3px 0 0;font-size:12px}.chart-legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:14px;padding-top:3px;color:#45594e;font-size:11px}.chart-legend span{display:inline-flex;align-items:center;gap:6px}.chart-legend i{width:11px;height:11px;border-radius:2px}.legend-students{background:#0a9f54}.legend-requests{background:#2563db}.legend-accounts{background:#d9469c}.campus-chart-scroll{overflow-x:auto;padding:16px 16px 2px}.campus-chart{display:block;min-width:750px;width:100%;height:auto}.chart-axis{stroke:#9caca4;stroke-width:1}.chart-gridline{stroke:#dfe7e2;stroke-width:1}.chart-tick,.chart-campus{fill:#496055;font:11px Inter,"Segoe UI",Arial,sans-serif}.chart-campus{font-size:10px}.queue-stat-list{display:grid;grid-template-columns:repeat(3,1fr)}.queue-stat-list a{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:20px 24px;border-right:1px solid var(--line);color:var(--ink);text-decoration:none}.queue-stat-list a:last-child{border-right:0}.queue-stat-list a:hover{background:#f7fcf9}.queue-stat-list span{font-size:12px;font-weight:750}.queue-stat-list strong{grid-row:span 2;align-self:center;color:#087b43;font-size:30px;line-height:1}.queue-stat-list small{color:var(--muted);font-size:11px}.table-form{display:flex;flex-wrap:wrap;gap:6px;min-width:220px}.table-form select,.table-form input{width:auto;min-height:30px;padding:4px 7px;font-size:11px}.table-form input{min-width:112px}@media(max-width:850px){.page-heading{flex-direction:column}.workspace-filters{width:100%}.workspace-filters label{flex:1}.workspace-filters select{min-width:0}.filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-actions{grid-column:1/-1}.table-toolbar{align-items:flex-start;flex-direction:column}.table-search{width:100%}.statistics-head{flex-direction:column}.chart-legend{justify-content:flex-start}.queue-stat-list{grid-template-columns:1fr}.queue-stat-list a{border-right:0;border-bottom:1px solid var(--line)}.queue-stat-list a:last-child{border-bottom:0}}@media(max-width:520px){.workspace-filters{flex-direction:column}.filter-bar{grid-template-columns:1fr;padding-inline:0}.table-tools{width:100%}}
+        .page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 24px}.page-heading h1{font-size:22px;margin:0 0 4px}.page-heading .muted{font-size:13px}.workspace-filters{display:flex;gap:10px}.workspace-filters label{gap:4px;color:#4b6155;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.workspace-filters select{min-width:154px;min-height:36px;padding:7px 9px;border-color:#ccd8d0;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}.filter-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end;margin-bottom:18px;padding:10px 0}.filter-bar label{font-size:10px;color:#405349;font-weight:750;letter-spacing:.06em;text-transform:uppercase}.filter-bar input,.filter-bar select{min-height:34px;padding:7px 9px;border-color:#ccd8d0;font-size:12px}.filter-summary{display:grid;gap:4px;align-content:center;min-height:34px;padding:6px 0}.filter-summary-label{color:#708077;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.filter-summary strong{font-size:12px;color:#183c2b}.filter-actions{display:flex;gap:8px}.filter-actions .button{min-height:34px;padding:7px 15px;font-size:12px}.table-workspace{border-radius:10px;overflow:hidden;background:#fff;border:1px solid #e0ebe5;box-shadow:0 6px 20px rgba(21,35,30,.045)}.table-workspace .table-wrap{border:0}.table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 22px;border-bottom:1px solid #dceee4;background:#f2fbf6}.table-title{display:flex;align-items:center;gap:10px;min-width:0}.table-title h2{margin:0;font-size:14px}.table-count{display:inline-flex;align-items:center;min-height:23px;padding:2px 8px;border-radius:999px;background:#0a9f54;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}.table-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.table-search{width:min(290px,38vw);min-height:34px;padding:7px 10px;border:1px solid #cfdad4;border-radius:6px;background:#fff;font:inherit;font-size:12px}.data-table{font-size:12px}.data-table th{padding:13px 16px;background:#fff;color:#52645a;font-size:10px}.data-table td{padding:15px 16px}.data-table tbody tr{transition:background .15s ease}.data-table tbody tr:hover{background:#f7fcf9}.data-table .row-main{font-weight:750;color:#15231e}.data-table .row-detail{display:block;margin-top:2px;color:#708077;font-size:11px}.row-actions{display:flex;flex-wrap:wrap;gap:6px}.button.small{min-height:29px;padding:5px 9px;font-size:11px}.button.outline{background:#fff;color:var(--forest)}.button.danger{background:#c63f3a;border-color:#c63f3a}.empty-row td{text-align:center;color:var(--muted);padding:32px}.statistics-workspace,.queue-summary{padding:0;overflow:hidden}.statistics-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px;border-bottom:1px solid #dceee4;background:#f2fbf6}.statistics-head h2{margin:0;font-size:15px}.statistics-head .muted{margin:3px 0 0;font-size:12px}.chart-legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:14px;padding-top:3px;color:#45594e;font-size:11px}.chart-legend span{display:inline-flex;align-items:center;gap:6px}.chart-legend i{width:11px;height:11px;border-radius:2px}.legend-students{background:#0a9f54}.legend-requests{background:#2563eb}.legend-accounts{background:#d9469c}.campus-chart-scroll{overflow-x:auto;padding:16px 16px 2px}.campus-chart{display:block;min-width:750px;width:100%;height:auto}.chart-axis{stroke:#9caca4;stroke-width:1}.chart-gridline{stroke:#dfe7e2;stroke-width:1}.chart-tick,.chart-campus{fill:#496055;font:11px Inter,"Segoe UI",Arial,sans-serif}.chart-campus{font-size:10px}.queue-stat-list{display:grid;grid-template-columns:repeat(3,1fr)}.queue-stat-list a{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:20px 24px;border-right:1px solid var(--line);color:var(--ink);text-decoration:none}.queue-stat-list a:last-child{border-right:0}.queue-stat-list a:hover{background:#f7fcf9}.queue-stat-list span{font-size:12px;font-weight:750}.queue-stat-list strong{grid-row:span 2;align-self:center;color:#087b43;font-size:30px;line-height:1}.queue-stat-list small{color:var(--muted);font-size:11px}.table-form{display:flex;flex-wrap:wrap;gap:6px;min-width:220px}.table-form select,.table-form input{width:auto;min-height:30px;padding:4px 7px;font-size:11px}.table-form input{min-width:112px}@media(max-width:850px){.page-heading{flex-direction:column}.workspace-filters{width:100%}.workspace-filters label{flex:1}.workspace-filters select{min-width:0}.filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-actions{grid-column:1/-1}.table-toolbar{align-items:flex-start;flex-direction:column}.table-search{width:100%}.statistics-head{flex-direction:column}.chart-legend{justify-content:flex-start}.queue-stat-list{grid-template-columns:1fr}.queue-stat-list a{border-right:0;border-bottom:1px solid var(--line)}.queue-stat-list a:last-child{border-bottom:0}}@media(max-width:520px){.workspace-filters{flex-direction:column}.filter-bar{grid-template-columns:1fr;padding-inline:0}.table-tools{width:100%}}
     </style>
     <style>
+        .table-toolbar .table-tools{flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto}.table-toolbar .table-search{width:min(290px,38vw);min-width:140px;flex:0 1 290px}.table-tools .bulk-request-actions{display:flex;align-items:center;flex-wrap:nowrap;flex:0 0 auto;gap:8px;padding:0;border:0;background:transparent;white-space:nowrap}.table-tools .bulk-request-actions label{min-width:120px;max-width:190px;gap:3px;color:#405349;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.table-tools .bulk-request-actions select,.table-tools .bulk-request-actions input{min-height:34px;padding:6px 8px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}.table-tools .bulk-request-actions select[data-bulk-action]{min-width:150px}.table-tools .bulk-request-actions [hidden]{display:none!important}.table-tools .bulk-request-actions .muted{font-size:11px;white-space:nowrap}.table-tools .bulk-request-actions .button{white-space:nowrap}.table-tools .bulk-request-actions .error{font-size:11px}.data-table input[type=checkbox]{width:auto;min-height:auto;padding:0;accent-color:var(--forest)}@media(max-width:850px){.table-toolbar .table-tools{width:100%}.table-toolbar .table-search{width:auto;flex:0 1 290px}.table-tools .bulk-request-actions{flex:0 0 auto}}@media(max-width:520px){.table-tools .bulk-request-actions{align-items:center;flex-direction:row;width:auto}.table-tools .bulk-request-actions label{max-width:none}.table-tools .bulk-request-actions .button{width:auto}}
     </style>
     <style>
         .public-form-page{width:min(640px,100%);margin-inline:auto}.repair-form-page{width:min(980px,100%)}.auth-form-page{margin-top:28px}.inline-request-form{margin:20px auto 0}.centered-form{justify-items:center}.centered-form label{width:100%;text-align:left}.remember-me{display:flex;align-items:center;gap:8px;font-weight:600}.remember-me input{width:auto;min-height:auto}.field-optional{color:var(--muted);font-size:11px;font-weight:500}.form-actions{display:flex;justify-content:flex-end;margin-top:2px}.registration-directory{width:min(760px,100%);margin-inline:auto}.registration-directory-heading{text-align:center;margin-bottom:22px}.registration-directory-heading h1{margin-bottom:6px}.registration-directory-heading p{margin:0}.registration-link-list{display:grid;gap:10px}.registration-link{display:grid;grid-template-columns:1fr auto;gap:3px 16px;align-items:center;padding:16px 18px;border:1px solid #cfe1d6;border-radius:7px;background:#f8fcf9;color:var(--ink);text-decoration:none}.registration-link:hover,.registration-link:focus-visible{border-color:#58a87b;background:var(--mint);outline:0}.registration-link-campus{font-size:14px;font-weight:800}.registration-link-detail{color:var(--muted);font-size:12px}.registration-link-action{grid-column:2;grid-row:1 / span 2;color:var(--forest);font-size:12px;font-weight:800}.registration-empty{padding:26px 20px;text-align:center;border:1px dashed #c7d8ce;border-radius:7px;background:#f8fcf9}.registration-empty h2{margin-bottom:5px;font-size:16px}.registration-empty p{margin:0}.registration-modal{width:min(980px,calc(100% - 40px))}.registration-form-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}.registration-form-grid label{grid-column:span 4}.registration-form-grid .registration-field-wide{grid-column:span 6}.registration-form-grid .registration-field-narrow{grid-column:span 3}.registration-form-grid .full{grid-column:1/-1}.swal2-popup.ict-toast{width:min(320px,calc(100vw - 24px));padding:10px 14px;border-radius:8px;font-size:12px;box-shadow:0 10px 28px rgba(15,35,26,.18)}.swal2-popup.ict-toast .swal2-title{margin:0 0 2px;font-size:13px}.swal2-popup.ict-toast .swal2-html-container{margin:0;font-size:12px;line-height:1.35}.swal2-popup.ict-toast .swal2-icon{width:22px;height:22px;margin:0 9px 0 0;border-width:2px}.swal2-popup.ict-toast .swal2-icon .swal2-icon-content{font-size:15px}.swal2-popup.ict-toast .swal2-close{display:flex;align-items:center;justify-content:center;line-height:1}@media(max-width:900px){.registration-form-grid label,.registration-form-grid .registration-field-wide,.registration-form-grid .registration-field-narrow{grid-column:span 6}}@media(max-width:520px){.form-actions .button{width:100%}.registration-link{padding:14px}.registration-link-campus{font-size:13px}.registration-modal{width:calc(100% - 20px)}.registration-form-grid label,.registration-form-grid .registration-field-wide,.registration-form-grid .registration-field-narrow{grid-column:1/-1}.swal2-popup.ict-toast{width:calc(100vw - 20px)}}
@@ -49,6 +50,8 @@
         .icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
         .nav-icon{width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
         .site-nav a{display:inline-flex;align-items:center;gap:6px}
+        .notification-nav-link{position:relative}
+        .notification-badge{position:absolute;top:2px;left:20px;display:none;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#dc3545;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 
         @media (max-width:900px){
             :root{--page-container-width:min(1320px,calc(100% - 28px))}
@@ -306,7 +309,7 @@
 
             .site-header,
             .mobile-nav-backdrop,
-            .notification-bell,
+            .notification-nav-link,
             .account-menu,
             .nav-toggle,
             .mobile-nav-close,
@@ -408,8 +411,14 @@
 <?php
 $suppressFeedbackAlerts = service('uri')->getPath() === 'login';
 $serverAlerts = [];
+$accountCreated = session('account_created') === true;
 if ($success = session('success')) {
-    $serverAlerts[] = ['icon' => 'success', 'title' => 'Success', 'text' => (string) $success];
+    $serverAlerts[] = [
+        'icon' => 'success',
+        'title' => $accountCreated ? 'Account created' : 'Success',
+        'text' => (string) $success,
+        'modal' => $accountCreated,
+    ];
 }
 if ($error = session('error')) {
     $serverAlerts[] = ['icon' => 'error', 'title' => 'Unable to continue', 'text' => (string) $error];
@@ -450,7 +459,11 @@ if ($validationErrors) {
         <nav id="site-navigation" class="site-nav" aria-label="Main navigation">
             <button class="mobile-nav-close" type="button" aria-label="Close navigation menu">&times;</button>
             <?php if (auth()->loggedIn()): ?>
-                <?php if (auth()->user()->inGroup('triads')): ?>
+                <?php if (auth()->user()->inGroup('requester')): ?>
+                    <a href="<?= site_url('client/requests') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>My Requests</span></a>
+                    <a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a>
+                    <a class="notification-nav-link" href="<?= site_url('client/notifications') ?>"><svg class="nav-icon"><use href="#icon-bell"></use></svg><span>Notifications</span><span class="notification-badge" aria-hidden="true"></span></a>
+                <?php elseif (auth()->user()->inGroup('triads')): ?>
                     <a href="<?= site_url('staff/triads/requests') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Request Supervision</span></a>
                 <?php elseif (auth()->user()->inGroup('superstaff')): ?>
                     <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
@@ -493,6 +506,10 @@ if ($validationErrors) {
                     <?php endif ?>
                     
                 <?php endif ?>
+
+                <?php if (!auth()->user()->inGroup('requester')): ?>
+                    <a class="notification-nav-link" href="<?= site_url('staff/notifications') ?>"><svg class="nav-icon"><use href="#icon-bell"></use></svg><span>Notifications</span><span class="notification-badge" aria-hidden="true"></span></a>
+                <?php endif ?>
                 
                 <?php if (!auth()->user()->inGroup('triads', 'superstaff') && auth()->user()->inGroup('chief_ict', 'chief_mis') && !staff_can('admin')): ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
@@ -503,26 +520,18 @@ if ($validationErrors) {
                 <?php endif ?>
                 
             <?php else: ?>
-                <a href="<?= site_url('/') ?>"><svg class="nav-icon"><use href="#icon-home"></use></svg><span>Home</span></a><a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a><a class="nav-action" href="<?= site_url('login') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff sign in</span></a>
+                <a href="<?= site_url('/') ?>"><svg class="nav-icon"><use href="#icon-home"></use></svg><span>Home</span></a><a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a><a class="nav-action" href="<?= site_url('login') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Account sign in</span></a>
             <?php endif ?>
         </nav>
-        <?php if (auth()->loggedIn()): ?>
-            <!-- Notifications Bell -->
-            <a href="<?= site_url('staff/notifications') ?>" class="notification-bell" style="position: relative; display: inline-flex; align-items: center; padding: 8px; border-radius: 50%; text-decoration: none; color: #fff; transition: background 0.2s;" 
-               onmouseover="this.style.background='rgba(255,255,255,0.14)'" 
-               onmouseout="this.style.background='transparent'"
-               aria-label="View notifications">
-                <svg class="nav-icon" style="width: 20px; height: 20px;"><use href="#icon-bell"></use></svg>
-                <span class="notification-badge" style="position: absolute; top: 4px; right: 4px; display: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #dc3545; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;"></span>
-            </a>
-        <?php endif ?>
         <?php if (auth()->loggedIn()): $headerUser = auth()->user(); $displayName = staff_account_label(['full_name' => $headerUser->full_name ?? '', 'username' => $headerUser->username ?? 'Account', 'roles' => $headerUser->getGroups() ?? []]); ?>
             <details class="account-menu">
                 <summary aria-label="Open account menu"><span class="profile-avatar"><?= esc(strtoupper(substr($displayName, 0, 1))) ?></span><span class="profile-name"><?= esc($displayName) ?></span><span class="profile-caret" aria-hidden="true">⌄</span></summary>
                 <div class="account-menu-panel">
                     <p><span class="account-caption">Signed in as</span><strong><?= esc($displayName) ?></strong></p>
-                    <a href="<?= site_url('staff/activity-logs') ?>"><?= $headerUser->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff') ? 'Activity Logs' : 'My Activity' ?></a>
-                    <?php if (staff_can('admin')): ?><a href="<?= site_url('staff/settings') ?>">Settings</a><?php endif ?>
+                    <?php if (! $headerUser->inGroup('requester')): ?>
+                        <a href="<?= site_url('staff/activity-logs') ?>"><?= $headerUser->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff') ? 'Activity Logs' : 'My Activity' ?></a>
+                        <?php if (staff_can('admin')): ?><a href="<?= site_url('staff/settings') ?>">Settings</a><?php endif ?>
+                    <?php endif ?>
                     <a href="<?= site_url('logout') ?>">Sign out</a>
                 </div>
             </details>
@@ -690,7 +699,7 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
     function updateNotificationCount() {
         if (!notificationBadge) return;
 
-        fetch('<?= site_url('staff/notifications/unread-count') ?>', {
+        fetch('<?= site_url(auth()->user()->inGroup('requester') ? 'client/notifications/unread-count' : 'staff/notifications/unread-count') ?>', {
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
             }
@@ -709,12 +718,32 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
         .catch(error => console.error('Failed to fetch notification count:', error));
     }
 
-    const recentNotificationsUrl = <?= json_encode(site_url('staff/notifications/recent?limit=50'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const notificationsPageUrl = <?= json_encode(site_url('staff/notifications'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const recentNotificationsUrl = <?= json_encode(site_url((auth()->user()->inGroup('requester') ? 'client/notifications' : 'staff/notifications') . '/recent?limit=50'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const notificationsPageUrl = <?= json_encode(site_url(auth()->user()->inGroup('requester') ? 'client/notifications' : 'staff/notifications'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const notificationStorageKey = 'ict-desktop-notifications-v2-<?= (int) auth()->user()->id ?>';
     const seenNotificationIds = new Set();
     let hasInitialNotificationSnapshot = false;
     let recentNotificationPollInProgress = false;
+
+    function requestDesktopNotificationPermissionOnStartup() {
+        if (!('Notification' in window) || Notification.permission !== 'default') return;
+
+        const autoPromptKey = 'ict-desktop-notification-prompted';
+        try {
+            if (sessionStorage.getItem(autoPromptKey) === '1') return;
+            sessionStorage.setItem(autoPromptKey, '1');
+        } catch (error) {
+            console.warn('Could not check desktop notification prompt history:', error);
+        }
+
+        Notification.requestPermission()
+            .then(permission => {
+                if (permission === 'granted') {
+                    window.dispatchEvent(new Event('ict:desktop-notifications-enabled'));
+                }
+            })
+            .catch(error => console.error('Failed to request desktop notification permission:', error));
+    }
 
     try {
         const savedIds = localStorage.getItem(notificationStorageKey);
@@ -808,6 +837,7 @@ seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
     // Initial load
     updateNotificationCount();
     pollRecentNotifications();
+    requestDesktopNotificationPermissionOnStartup();
 
     // Poll every 30 seconds
     setInterval(updateNotificationCount, 30000);
@@ -901,12 +931,20 @@ window.addEventListener('load', function() {
 <?php if (!empty($serverAlerts)): ?>
     document.addEventListener('DOMContentLoaded', function() {
         <?php foreach ($serverAlerts as $alert): ?>
+            <?php if (! empty($alert['modal'])): ?>
+                ictAlert({
+                    icon: <?= json_encode($alert['icon']) ?>,
+                    title: <?= json_encode($alert['title']) ?>,
+                    text: <?= json_encode($alert['text']) ?>
+                });
+            <?php else: ?>
             ictNotify({
-                icon: '<?= esc($alert['icon']) ?>',
-                title: '<?= esc($alert['title']) ?>',
+                icon: <?= json_encode($alert['icon']) ?>,
+                title: <?= json_encode($alert['title']) ?>,
                 html: <?= json_encode($alert['text']) ?>,
                 timer: <?= $alert['icon'] === 'success' ? 3000 : 5000 ?>
             });
+            <?php endif; ?>
         <?php endforeach; ?>
     });
 <?php endif; ?>

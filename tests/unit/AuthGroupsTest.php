@@ -15,6 +15,8 @@ final class AuthGroupsTest extends CIUnitTestCase
 
         $this->assertContains('chief_ict', $groupNames);
         $this->assertContains('chief_mis', $groupNames);
+        $this->assertContains('requester', $groupNames);
+        $this->assertSame([], $authGroups->matrix['requester']);
         $this->assertNotContains('mit_chairperson', $groupNames);
         $this->assertNotContains('mis_chairperson', $groupNames);
         $this->assertSame([], array_diff($groupNames, array_keys($authGroups->matrix)));

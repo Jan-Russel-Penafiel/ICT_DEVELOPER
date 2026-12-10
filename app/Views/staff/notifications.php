@@ -6,6 +6,8 @@
 $notifications = $notifications ?? [];
 $pager = $pager ?? null;
 $isTriadsUser = auth()->user()->inGroup('triads');
+$isRequester = auth()->user()->inGroup('requester');
+$notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications';
 ?>
 
 <header class="page-heading">
@@ -258,22 +260,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     updateDesktopNotificationControls();
-    if ('Notification' in window && Notification.permission === 'default') {
-        const autoPromptKey = 'ict-desktop-notification-prompted';
-        let alreadyPrompted = false;
-        try {
-            alreadyPrompted = sessionStorage.getItem(autoPromptKey) === '1';
-            if (!alreadyPrompted) {
-                sessionStorage.setItem(autoPromptKey, '1');
-            }
-        } catch (error) {
-            console.warn('Could not check desktop notification prompt history:', error);
-        }
-
-        if (!alreadyPrompted) {
-            requestDesktopNotificationPermission();
-        }
-    }
 
     desktopNotificationButton.addEventListener('click', function() {
         if ('Notification' in window && Notification.permission === 'default') {
@@ -313,7 +299,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const formData = new FormData();
         formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
         
-        fetch(`<?= site_url('staff/notifications/') ?>${notificationId}/mark-read`, {
+        fetch(`<?= site_url($notificationBase . '/') ?>${notificationId}/mark-read`, {
             method: 'POST',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
@@ -375,7 +361,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const formData = new FormData();
         formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
         
-        fetch('<?= site_url('staff/notifications/mark-all-read') ?>', {
+        fetch('<?= site_url($notificationBase . '/mark-all-read') ?>', {
             method: 'POST',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
@@ -402,7 +388,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateNotificationCount() {
-        fetch('<?= site_url('staff/notifications/unread-count') ?>', {
+        fetch('<?= site_url($notificationBase . '/unread-count') ?>', {
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
             }
@@ -441,7 +427,9 @@ document.addEventListener('DOMContentLoaded', function() {
         let targetUrl = '';
         
         const isTriadsNewRequest = notificationType === 'new_request' && row.dataset.triadsUser === '1';
-        if (isTriadsNewRequest) {
+        if (<?= $isRequester ? 'true' : 'false' ?>) {
+            targetUrl = '<?= site_url('client/requests') ?>' + '?highlight=' + encodeURIComponent(requestId);
+        } else if (isTriadsNewRequest) {
             const triadsPanelByRequestType = {
                 id_request: 'ids',
                 replacement: 'replacements',

@@ -36,16 +36,43 @@ $statusTransitions = [
 ]) ?>
 
 <section class="table-workspace">
+    <?php
+    $bulkActions = [];
+    $canBulkStatus = false;
+    foreach ($requests as $requestItem) {
+        $isAssignedStaff = (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+        $isAssignedHighRiskSupervisor = (int) ($requestItem['supervisor_user_id'] ?? 0) === (int) auth()->id()
+            && strtolower((string) ($requestItem['supervisor_risk_level'] ?? '')) === 'high';
+        if ($isAssignedStaff || $isAssignedHighRiskSupervisor) {
+            $canBulkStatus = true;
+            break;
+        }
+    }
+    if ($canBulkStatus) {
+        $bulkActions[] = [
+            'value' => 'status',
+            'label' => 'Change status',
+            'statuses' => ['received', 'completed', 'rejected'],
+            'transitions' => $statusTransitions,
+            'fields' => [['name' => 'reason', 'label' => 'Rejection reason', 'status' => 'rejected', 'maxlength' => 2000]],
+        ];
+    }
+    if (staff_can('admin')) {
+        $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
+    }
+    ?>
     <?= view('components/table_toolbar', [
         'tableId' => 'institutional-email-requests-table',
         'title' => 'Institutional email repair requests',
         'count' => count($requests),
         'searchPlaceholder' => 'Search email, requester, reference...',
+        'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'institutional-email-requests-table', 'requestType' => 'institutional_email_request', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">
         <table id="institutional-email-requests-table" class="data-table">
             <thead>
                 <tr>
+                    <?php if ($bulkActions !== []): ?><th><input type="checkbox" aria-label="Select all institutional email requests" data-bulk-select-all></th><?php endif ?>
                     <th>Reference</th>
                     <th>Institutional email</th>
                     <th>Requester</th>
@@ -69,7 +96,8 @@ $statusTransitions = [
                     $canUpdateStatus = ($isAssignedStaff || $isAssignedHighRiskSupervisor)
                         && $nextStatuses !== [];
                 ?>
-                    <tr data-request-id="<?= esc($request['id']) ?>">
+                    <tr data-request-id="<?= esc($request['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $request['status'])) ?>" data-bulk-status-authorized="<?= $canUpdateStatus ? 'true' : 'false' ?>">
+                        <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $request['id']) ?>" aria-label="Select institutional email request <?= esc($request['request_no']) ?>" data-bulk-checkbox></td><?php endif ?>
                         <td><?= esc($request['request_no']) ?></td>
                         <td><?= esc($request['institutional_email']) ?></td>
                         <td>
@@ -115,7 +143,7 @@ $statusTransitions = [
                 <?php endforeach ?>
                 <?php if ($requests === []): ?>
                     <tr class="empty-row">
-                        <td colspan="10">No institutional email repair requests are assigned to you.</td>
+                        <td colspan="<?= $bulkActions !== [] ? '11' : '10' ?>">No institutional email repair requests are assigned to you.</td>
                     </tr>
                 <?php endif ?>
             </tbody>

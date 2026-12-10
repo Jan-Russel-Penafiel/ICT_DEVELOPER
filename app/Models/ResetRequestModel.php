@@ -8,7 +8,7 @@ final class ResetRequestModel extends BaseIctModel
 {
     protected $table = 'reset_requests';
     protected $useSoftDeletes = true;
-    protected $allowedFields = ['ref_no', 'student_id', 'student_no', 'requester_name', 'contact', 'channel', 'verified_by', 'status'];
+    protected $allowedFields = ['ref_no', 'requester_user_id', 'student_id', 'student_no', 'requester_name', 'contact', 'channel', 'verified_by', 'status'];
 
     public function newestFirst(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
     {
