@@ -113,7 +113,7 @@ $isAdminLevel = $isAdminLevel ?? false;
         <table id="activity-logs-table" class="data-table">
             <thead>
                 <tr>
-                    <th style="width: 140px;">Date & Time</th>
+                    <th style="width: 180px;">Date</th>
                     <th style="width: 180px;">User</th>
                     <th style="width: 100px;">Action</th>
                     <th style="width: 120px;">Module</th>
@@ -130,8 +130,7 @@ $isAdminLevel = $isAdminLevel ?? false;
                     <?php foreach ($logs as $log): ?>
                         <tr>
                             <td>
-                                <span class="row-main"><?= esc(date('M d, Y', strtotime($log['created_at']))) ?></span>
-                                <span class="row-detail"><?= esc(date('h:i A', strtotime($log['created_at']))) ?></span>
+                                <?= esc(format_manila_datetime($log['created_at'])) ?>
                             </td>
                             <td>
                                 <span class="row-main"><?= esc(staff_account_label($log)) ?></span>
@@ -201,7 +200,7 @@ $isAdminLevel = $isAdminLevel ?? false;
 <?php endif ?>
 </div>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 /* Activity Logs specific filter bar - single row layout */
 .activity-log-page[data-admin-view="true"] .filter-bar {
     display: grid;
@@ -377,7 +376,7 @@ $isAdminLevel = $isAdminLevel ?? false;
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.querySelector('[data-table-search]');
     

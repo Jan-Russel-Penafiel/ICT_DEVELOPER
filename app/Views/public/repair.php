@@ -78,7 +78,7 @@
     </form>
 </section>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .checkbox-group {
     display: flex;
     flex-direction: column;
@@ -115,7 +115,7 @@ fieldset legend {
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 document.addEventListener('DOMContentLoaded', function() {
     const othersCheckbox = document.getElementById('service-type-others');
     const othersInput = document.getElementById('others-specify-input');

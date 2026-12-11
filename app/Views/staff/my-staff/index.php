@@ -2,27 +2,27 @@
 <?= $this->section('content') ?>
 <?php
 $staff = $staff ?? [];
-$department = $department ?? null;
 $viewType = $viewType ?? 'none';
 $availableUsers = $availableUsers ?? [];
-$departmentFilter = $departmentFilter ?? 'all';
+$supervisors = $supervisors ?? [];
+$supervisorFilter = $supervisorFilter ?? 'all';
+$supervisorLabel = $supervisorLabel ?? '';
 $staffRoles = $staffRoles ?? [];
 
-// Filter staff based on department tab
+// Filter staff by the role of their supervising chief.
 $filteredStaff = $staff;
-if ($viewType === 'all' && $departmentFilter !== 'all') {
-    $filteredStaff = array_filter($staff, function($member) use ($departmentFilter) {
-        return strtoupper($member['department'] ?? '') === strtoupper($departmentFilter);
+if ($viewType === 'all' && $supervisorFilter !== 'all') {
+    $filteredStaff = array_filter($staff, function($member) use ($supervisorFilter) {
+        return ($member['supervisor_role'] ?? '') === $supervisorFilter;
     });
 }
 
-// Count staff by department
+// Count staff by supervising chief role.
 $mitCount = 0;
 $misCount = 0;
 foreach ($staff as $member) {
-    $dept = strtoupper($member['department'] ?? '');
-    if ($dept === 'MIT') $mitCount++;
-    elseif ($dept === 'MIS') $misCount++;
+    if (($member['supervisor_role'] ?? '') === 'chief_ict') $mitCount++;
+    elseif (($member['supervisor_role'] ?? '') === 'chief_mis') $misCount++;
 }
 ?>
 <header class="page-heading">
@@ -30,9 +30,9 @@ foreach ($staff as $member) {
         <h1>My Staff</h1>
         <p class="muted">
             <?php if ($viewType === 'all'): ?>
-                Manage staff members across MIT and MIS departments
+                Manage staff grouped by their supervising MIT or MIS chief
             <?php else: ?>
-                Manage <?= esc($department) ?> Department staff members
+                Manage staff members supervised by you (<?= esc($supervisorLabel) ?>)
             <?php endif; ?>
         </p>
     </div>
@@ -50,21 +50,20 @@ foreach ($staff as $member) {
 </header>
 
 <?php if ($viewType === 'all'): ?>
-<!-- Department Filter Tabs (only show for users who see all departments) -->
-<nav class="account-tabs" aria-label="Department filter">
+<nav class="account-tabs" aria-label="Supervising chief role filter">
     <a href="<?= site_url('staff/my-staff') ?>" 
-       class="account-tab <?= $departmentFilter === 'all' ? 'is-active' : '' ?>">
-        All Departments
+       class="account-tab <?= $supervisorFilter === 'all' ? 'is-active' : '' ?>">
+        All Staff
         <span><?= count($staff) ?></span>
     </a>
-    <a href="<?= site_url('staff/my-staff?dept=MIT') ?>" 
-       class="account-tab <?= $departmentFilter === 'MIT' ? 'is-active' : '' ?>">
-        MIT Staff
+    <a href="<?= site_url('staff/my-staff?role=chief_ict') ?>"
+       class="account-tab <?= $supervisorFilter === 'chief_ict' ? 'is-active' : '' ?>">
+        MIT Chief
         <span><?= $mitCount ?></span>
     </a>
-    <a href="<?= site_url('staff/my-staff?dept=MIS') ?>" 
-       class="account-tab <?= $departmentFilter === 'MIS' ? 'is-active' : '' ?>">
-        MIS Staff
+    <a href="<?= site_url('staff/my-staff?role=chief_mis') ?>"
+       class="account-tab <?= $supervisorFilter === 'chief_mis' ? 'is-active' : '' ?>">
+        MIS Chief
         <span><?= $misCount ?></span>
     </a>
 </nav>
@@ -73,7 +72,9 @@ foreach ($staff as $member) {
 <section class="table-workspace">
     <?= view('components/table_toolbar', [
         'tableId' => 'staff-table',
-        'title' => $departmentFilter !== 'all' ? strtoupper($departmentFilter) . ' Staff' : 'Staff members',
+        'title' => $supervisorFilter === 'chief_ict'
+            ? 'MIT Chief Staff'
+            : ($supervisorFilter === 'chief_mis' ? 'MIS Chief Staff' : 'Staff members'),
         'count' => count($filteredStaff),
         'searchPlaceholder' => 'Search staff members...'
     ]) ?>
@@ -83,7 +84,7 @@ foreach ($staff as $member) {
                 <tr>
                     <th>Staff Member</th>
                     <th>Role</th>
-                    <th>Department</th>
+                    <th>Supervised By</th>
                     <th>Active Tasks</th>
                     <th>In Progress</th>
                     <th>Completed</th>
@@ -95,8 +96,8 @@ foreach ($staff as $member) {
                 <?php if (empty($filteredStaff)): ?>
                     <tr class="empty-row">
                         <td colspan="8">
-                            <?php if ($departmentFilter !== 'all'): ?>
-                                No staff members found in <?= esc(strtoupper($departmentFilter)) ?> department.
+                            <?php if ($supervisorFilter !== 'all'): ?>
+                                No staff members are supervised by this chief role.
                             <?php else: ?>
                                 No staff members found. Click "Create Account" to get started.
                             <?php endif; ?>
@@ -130,10 +131,17 @@ foreach ($staff as $member) {
                                 <span class="chip"><?= esc($roleLabel) ?></span>
                             </td>
                             <td>
-                                <span class="chip"><?= esc($member['department'] ?? 'Unassigned') ?></span>
+                                <?php
+                                    $supervisorRoleLabels = [
+                                        'chief_ict' => 'MIT Chief',
+                                        'chief_mis' => 'MIS Chief',
+                                    ];
+                                    $memberSupervisorRole = $member['supervisor_role'] ?? '';
+                                ?>
+                                <span class="chip"><?= esc($supervisorRoleLabels[$memberSupervisorRole] ?? 'Unassigned') ?></span>
                             </td>
                             <td>
-                                <strong><?= $member['task_counts']['assigned'] ?? 0 ?></strong>
+                                <strong><?= $member['task_counts']['active'] ?? 0 ?></strong>
                             </td>
                             <td>
                                 <strong><?= $member['task_counts']['in_progress'] ?? 0 ?></strong>
@@ -207,17 +215,25 @@ foreach ($staff as $member) {
             </label>
             
             <?php if ($viewType === 'all'): ?>
-                <label class="full">Department *
-                    <select id="create-department-select" name="department" required data-select2 data-placeholder="Select department...">
-                        <option value="">Select department...</option>
-                        <option value="MIT">MIT - Management Information Technology</option>
-                        <option value="MIS">MIS - Management Information Systems</option>
+                <label class="full">Supervised by *
+                    <select id="create-supervisor-select" name="supervisor_user_id" required data-select2 data-placeholder="Select a chief...">
+                        <option value="">Select a chief...</option>
+                        <?php foreach ($supervisors as $supervisor): ?>
+                            <?php
+                                $supervisorRole = $supervisor->inGroup('chief_ict') ? 'MIT Chief' : 'MIS Chief';
+                                $supervisorDisplay = staff_account_label([
+                                    'full_name' => $supervisor->full_name ?? '',
+                                    'username' => $supervisor->username,
+                                    'roles' => $supervisor->getGroups(),
+                                ]);
+                            ?>
+                            <option value="<?= esc($supervisor->id) ?>"><?= esc($supervisorDisplay . ' - ' . $supervisorRole) ?></option>
+                        <?php endforeach; ?>
                     </select>
-                    <small class="error" id="department-error" style="display:none;"></small>
+                    <small class="error" id="supervisor_user_id-error" style="display:none;"></small>
                 </label>
             <?php else: ?>
-                <input type="hidden" name="department" value="<?= esc($department) ?>">
-                <p class="muted full">This account will be created in the <strong><?= esc($department) ?></strong> department.</p>
+                <p class="muted full">This account will be supervised by you (<strong><?= esc($supervisorLabel) ?></strong>).</p>
             <?php endif; ?>
             
             <div class="modal-footer full">
@@ -252,16 +268,24 @@ foreach ($staff as $member) {
             </label>
             
             <?php if ($viewType === 'all'): ?>
-                <label class="full">Department *
-                    <select id="add-department-select" name="department" required data-select2 data-placeholder="Select department...">
-                        <option value="">Select department...</option>
-                        <option value="MIT">MIT - Management Information Technology</option>
-                        <option value="MIS">MIS - Management Information Systems</option>
+                <label class="full">Supervised by *
+                    <select id="add-supervisor-select" name="supervisor_user_id" required data-select2 data-placeholder="Select a chief...">
+                        <option value="">Select a chief...</option>
+                        <?php foreach ($supervisors as $supervisor): ?>
+                            <?php
+                                $supervisorRole = $supervisor->inGroup('chief_ict') ? 'MIT Chief' : 'MIS Chief';
+                                $supervisorDisplay = staff_account_label([
+                                    'full_name' => $supervisor->full_name ?? '',
+                                    'username' => $supervisor->username,
+                                    'roles' => $supervisor->getGroups(),
+                                ]);
+                            ?>
+                            <option value="<?= esc($supervisor->id) ?>"><?= esc($supervisorDisplay . ' - ' . $supervisorRole) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </label>
             <?php else: ?>
-                <input type="hidden" name="department" value="<?= esc($department) ?>">
-                <p class="muted">This user will be added to the <strong><?= esc($department) ?></strong> department.</p>
+                <p class="muted">This user will be supervised by you (<strong><?= esc($supervisorLabel) ?></strong>).</p>
             <?php endif; ?>
             
             <div class="modal-footer full">
@@ -273,7 +297,7 @@ foreach ($staff as $member) {
 </dialog>
 
 <!-- Staff Details Modal -->
-<dialog id="staff-details-modal" class="modal modal-large">
+<dialog id="staff-details-modal" class="modal modal-large staff-details-modal">
     <header class="modal-header">
         <h2 id="details-username">Staff Member Details</h2>
         <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
@@ -288,7 +312,7 @@ foreach ($staff as $member) {
     </div>
 </dialog>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .heading-actions {
     display: flex;
     gap: 0.5rem;
@@ -339,23 +363,24 @@ foreach ($staff as $member) {
 }
 
 /* Staff Details Modal - matching Service Request Detail style */
-.detail-grid {
+.staff-details-modal .detail-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
 }
 
-.detail-section {
+.staff-details-modal .detail-section {
+    min-width: 0;
     background: #f8fafc;
     padding: 1rem;
     border-radius: 0.5rem;
 }
 
-.detail-section.full {
+.staff-details-modal .detail-section.full {
     grid-column: 1 / -1;
 }
 
-.detail-section h3 {
+.staff-details-modal .detail-section h3 {
     margin: 0 0 1rem 0;
     font-size: 1rem;
     color: #047857;
@@ -363,28 +388,47 @@ foreach ($staff as $member) {
     padding-bottom: 0.5rem;
 }
 
-.detail-section dl {
+.staff-details-modal .detail-section dl {
     margin: 0;
 }
 
-.detail-section dt {
+.staff-details-modal .detail-section dt {
     font-weight: 600;
     margin-top: 0.75rem;
 }
 
-.detail-section dt:first-child {
+.staff-details-modal .detail-section dt:first-child {
     margin-top: 0;
 }
 
-.detail-section dd {
+.staff-details-modal .detail-section dd {
     margin: 0.25rem 0 0 0;
+    overflow-wrap: anywhere;
 }
 
-.modal-large {
-    max-width: 900px;
+.staff-details-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(900px, calc(100% - 28px));
+    max-height: calc(100dvh - 40px);
+}
+
+.staff-details-modal .modal-body {
+    max-height: calc(100dvh - 160px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 @media (max-width: 640px) {
+    .staff-details-modal .detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .staff-details-modal .detail-section.full {
+        grid-column: auto;
+    }
+
     .account-tabs {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
@@ -406,7 +450,7 @@ foreach ($staff as $member) {
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 document.addEventListener('DOMContentLoaded', function() {
     const addStaffForm = document.getElementById('add-staff-form');
     const createAccountForm = document.getElementById('create-staff-account-form');
@@ -431,9 +475,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             
-            // Validate department is selected
-            if (!data.department || data.department === '') {
-                ictError('Validation Error', 'Please select a department');
+            // Managers who oversee both chief roles must select the supervisor.
+            if (<?= json_encode($viewType === 'all') ?> && !data.supervisor_user_id) {
+                ictError('Validation Error', 'Please select a supervising chief');
                 return;
             }
             
@@ -465,7 +509,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(result => {
                 console.log('Response data:', result);
                 if (result.success) {
-                    ictSuccess('Success!', result.message + '\n\nThe new staff member has been created and added to your department.')
+                    ictSuccess('Success!', result.message)
                         .then(() => location.reload());
                 } else {
                     if (result.errors) {
@@ -552,9 +596,15 @@ document.addEventListener('DOMContentLoaded', function() {
                             'it_officer': 'IT Officer',
                             'information_system_analyst': 'Information System Analyst',
                             'technical_staff_ict': 'Technical Staff - Information Communication Technology',
-                            'id_staff': 'ID Staff'
+                            'id_staff': 'ID Staff',
+                            'staff': 'Staff'
                         };
-                        const roleLabel = roleLabels[staff.role] || staff.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                        const roleLabel = roleLabels[staff.role] || String(staff.role || '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                        const escapeHtml = (value) => {
+                            const div = document.createElement('div');
+                            div.textContent = value == null ? '' : String(value);
+                            return div.innerHTML;
+                        };
 
                         document.getElementById('details-username').textContent = `Staff Details`;
 
@@ -565,28 +615,37 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += '<h3>Basic Information</h3>';
                         html += '<dl>';
                         html += `<dt>User ID:</dt>`;
-                        html += `<dd>${staff.id}</dd>`;
+                        html += `<dd>${escapeHtml(staff.id)}</dd>`;
                         html += `<dt>Full name:</dt>`;
-                        html += `<dd>${staff.full_name}</dd>`;
+                        html += `<dd>${escapeHtml(staff.full_name)}</dd>`;
                         html += `<dt>Email:</dt>`;
-                        html += `<dd>${staff.email || '<span class="muted">Not set</span>'}</dd>`;
+                        html += `<dd>${staff.email ? escapeHtml(staff.email) : '<span class="muted">Not set</span>'}</dd>`;
                         html += `<dt>Status:</dt>`;
                         html += `<dd><span class="chip">${staff.active ? 'Active' : 'Inactive'}</span></dd>`;
                         html += '</dl>';
                         html += '</div>';
                         
-                        // Role & Department Section
+                        // Role and supervision section
                         html += '<div class="detail-section">';
-                        html += '<h3>Role & Department</h3>';
+                        html += '<h3>Role and Supervision</h3>';
                         html += '<dl>';
                         html += `<dt>Role:</dt>`;
-                        html += `<dd><span class="chip">${roleLabel}</span></dd>`;
-                        html += `<dt>Department:</dt>`;
-                        html += `<dd>${staff.department}</dd>`;
+                        html += `<dd><span class="chip">${escapeHtml(roleLabel)}</span></dd>`;
+                        html += `<dt>Supervised by:</dt>`;
+                        html += `<dd>${staff.supervisor ? escapeHtml(staff.supervisor) : '<span class="muted">None</span>'}</dd>`;
                         html += `<dt>Campus:</dt>`;
-                        html += `<dd>${staff.campus || 'All Campuses'}</dd>`;
-                        html += `<dt>Supervisor:</dt>`;
-                        html += `<dd>${staff.supervisor || '<span class="muted">None</span>'}</dd>`;
+                        html += `<dd>${escapeHtml(staff.campus || 'All Campuses')}</dd>`;
+                        html += '</dl>';
+                        html += '</div>';
+
+                        const taskCounts = result.statistics.status_counts || {};
+                        html += '<div class="detail-section full">';
+                        html += '<h3>Task Summary</h3>';
+                        html += '<dl>';
+                        html += `<dt>Active Tasks:</dt><dd>${escapeHtml(taskCounts.active || 0)}</dd>`;
+                        html += `<dt>In Progress:</dt><dd>${escapeHtml(taskCounts.in_progress || 0)}</dd>`;
+                        html += `<dt>Completed:</dt><dd>${escapeHtml(taskCounts.completed || 0)}</dd>`;
+                        html += `<dt>Total Assigned:</dt><dd>${escapeHtml(result.statistics.total_tasks || 0)}</dd>`;
                         html += '</dl>';
                         html += '</div>';
 
@@ -594,8 +653,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
                         document.getElementById('staff-details-content').innerHTML = html;
                     } else {
-                        document.getElementById('staff-details-content').innerHTML = 
-                            '<p class="error">' + result.message + '</p>';
+                        const errP = document.createElement('p');
+                        errP.className = 'error';
+                        errP.textContent = result.message || 'Unable to load staff details.';
+                        const container = document.getElementById('staff-details-content');
+                        container.innerHTML = '';
+                        container.appendChild(errP);
                     }
                 })
                 .catch(err => {
@@ -614,7 +677,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             ictConfirm({
                 title: 'Remove Staff Member?',
-                text: `Remove ${displayName} from your department? This will unassign them from all future task assignments.`,
+                text: `Remove ${displayName} from your supervision? This will unassign them from all future task assignments.`,
                 icon: 'warning',
                 confirmButtonText: 'Yes, Remove',
                 cancelButtonText: 'Cancel'

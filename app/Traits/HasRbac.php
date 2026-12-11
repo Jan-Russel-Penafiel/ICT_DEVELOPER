@@ -52,14 +52,6 @@ trait HasRbac
     }
 
     /**
-     * Get user's department
-     */
-    protected function getUserDepartment(User $user): ?string
-    {
-        return $this->rbac()->getUserDepartment($user);
-    }
-
-    /**
      * Check if user is a manager
      */
     protected function userIsManager(User $user): bool
@@ -73,14 +65,6 @@ trait HasRbac
     protected function userCanAssignTasks(User $user): bool
     {
         return $this->rbac()->canAssignTasks($user);
-    }
-
-    /**
-     * Check if user can access department
-     */
-    protected function userCanAccessDepartment(User $user, string $department): bool
-    {
-        return $this->rbac()->canAccessDepartment($user, $department);
     }
 
     /**

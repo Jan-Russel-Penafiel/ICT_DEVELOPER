@@ -30,32 +30,52 @@ final class StaffManagementController extends BaseController
     }
 
     /**
-     * Display My Staff page for chairpersons
+     * Display staff grouped by the role of their supervising chief.
      */
     public function index(): string
     {
         $user = auth()->user();
-        $department = null;
         $viewType = 'none';
+        $staff = [];
 
-        // Determine user's department
         if ($user->inGroup('ict_director')) {
-            $mitStaff = $this->profileModel->getStaffByDepartment('MIT');
-            $misStaff = $this->profileModel->getStaffByDepartment('MIS');
+            $mitStaff = $this->profileModel->getStaffBySupervisorRole('chief_ict');
+            $misStaff = $this->profileModel->getStaffBySupervisorRole('chief_mis');
+            foreach ($mitStaff as &$member) {
+                $member['supervisor_role'] = 'chief_ict';
+            }
+            unset($member);
+            foreach ($misStaff as &$member) {
+                $member['supervisor_role'] = 'chief_mis';
+            }
+            unset($member);
             $staff = array_merge($mitStaff, $misStaff);
             $viewType = 'all';
         } elseif ($user->inGroup('chief_ict')) {
-            $department = 'MIT';
-            $staff = $this->profileModel->getStaffByDepartment('MIT');
-            $viewType = 'department';
+            $staff = $this->profileModel->getStaffBySupervisor((int) $user->id);
+            foreach ($staff as &$member) {
+                $member['supervisor_role'] = 'chief_ict';
+            }
+            unset($member);
+            $viewType = 'supervised';
         } elseif ($user->inGroup('chief_mis')) {
-            $department = 'MIS';
-            $staff = $this->profileModel->getStaffByDepartment('MIS');
-            $viewType = 'department';
+            $staff = $this->profileModel->getStaffBySupervisor((int) $user->id);
+            foreach ($staff as &$member) {
+                $member['supervisor_role'] = 'chief_mis';
+            }
+            unset($member);
+            $viewType = 'supervised';
         } elseif ($user->inGroup('superstaff')) {
-            // SuperStaff can see both MIT and MIS departments
-            $mitStaff = $this->profileModel->getStaffByDepartment('MIT');
-            $misStaff = $this->profileModel->getStaffByDepartment('MIS');
+            $mitStaff = $this->profileModel->getStaffBySupervisorRole('chief_ict');
+            $misStaff = $this->profileModel->getStaffBySupervisorRole('chief_mis');
+            foreach ($mitStaff as &$member) {
+                $member['supervisor_role'] = 'chief_ict';
+            }
+            unset($member);
+            foreach ($misStaff as &$member) {
+                $member['supervisor_role'] = 'chief_mis';
+            }
+            unset($member);
             $staff = array_merge($mitStaff, $misStaff);
             $viewType = 'all';
         } else {
@@ -66,13 +86,13 @@ final class StaffManagementController extends BaseController
         foreach ($staff as &$member) {
             $counts = $this->assignmentModel->getStatusCounts((int) $member['user_id']);
             $member['task_counts'] = $counts;
-            $member['total_tasks'] = array_sum($counts);
+            $member['total_tasks'] = $counts['total'];
         }
 
         // Get all available users for adding new staff
         $userModel = auth()->getProvider();
         $allUsers = $userModel->findAll();
-        
+
         // Filter out users who are already staff
         $existingStaffIds = array_column($staff, 'user_id');
         $assignableRoles = array_keys(self::ASSIGNABLE_STAFF_ROLES);
@@ -80,30 +100,42 @@ final class StaffManagementController extends BaseController
             return ! in_array($u->id, $existingStaffIds) && $u->inGroup(...$assignableRoles);
         });
 
-        // Get department filter from query string
-        $departmentFilter = $this->request->getGet('dept') ?? 'all';
+        $supervisors = array_values(array_filter($allUsers, static function (User $candidate): bool {
+            return $candidate->active
+                && ($candidate->inGroup('chief_ict') || $candidate->inGroup('chief_mis'));
+        }));
+        $supervisorFilter = $this->request->getGet('role') ?? 'all';
+        if (! in_array($supervisorFilter, ['all', 'chief_ict', 'chief_mis'], true)) {
+            $supervisorFilter = 'all';
+        }
 
         return view('staff/my-staff/index', [
             'staff' => $staff,
-            'department' => $department,
             'viewType' => $viewType,
             'availableUsers' => $availableUsers,
-            'departmentFilter' => $departmentFilter,
+            'supervisors' => $supervisors,
+            'supervisorFilter' => $supervisorFilter,
+            'supervisorLabel' => $user->inGroup('chief_ict')
+                ? 'MIT Chief'
+                : ($user->inGroup('chief_mis') ? 'MIS Chief' : ''),
             'staffRoles' => self::ASSIGNABLE_STAFF_ROLES,
         ]);
     }
 
     /**
-     * Add a staff member to department (AJAX)
+     * Add a staff member under a supervisor (AJAX)
      */
     public function addStaff(): \CodeIgniter\HTTP\ResponseInterface
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $user = auth()->user();
 
         $rules = [
             'user_id' => 'required|integer',
-            'department' => 'required|in_list[MIT,MIS]',
         ];
+        if ($user->inGroup('ict_director', 'superstaff')) {
+            $rules['supervisor_user_id'] = 'required|integer';
+        }
 
         if (! $this->validateData($data, $rules)) {
             return $this->response->setJSON([
@@ -113,9 +145,7 @@ final class StaffManagementController extends BaseController
             ])->setStatusCode(400);
         }
 
-        $user = auth()->user();
         $userId = (int) $data['user_id'];
-        $department = $data['department'];
         $staffUser = auth()->getProvider()->findById($userId);
 
         if ($staffUser === null || ! $staffUser->inGroup(...array_keys(self::ASSIGNABLE_STAFF_ROLES))) {
@@ -125,27 +155,15 @@ final class StaffManagementController extends BaseController
             ])->setStatusCode(400);
         }
 
-        // Verify chairperson can add to this department
-        if ($user->inGroup('chief_ict') && $department !== 'MIT') {
+        $supervisorId = $this->resolveSupervisorUserId($user, $data['supervisor_user_id'] ?? null);
+        if ($supervisorId === null) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'You can only add staff to MIT department',
-            ])->setStatusCode(403);
+                'message' => 'Choose an active MIT or MIS chief as the supervisor.',
+            ])->setStatusCode(400);
         }
 
-        if ($user->inGroup('chief_mis') && $department !== 'MIS') {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'You can only add staff to MIS department',
-            ])->setStatusCode(403);
-        }
-
-        // Update staff profile
-        $result = $this->profileModel->updateDepartmentAssignment(
-            $userId,
-            $department,
-            (int) $user->id
-        );
+        $result = $this->profileModel->updateSupervisorAssignment($userId, $supervisorId);
 
         if ($result) {
             return $this->response->setJSON([
@@ -166,9 +184,7 @@ final class StaffManagementController extends BaseController
     public function createStaffAccount(): \CodeIgniter\HTTP\ResponseInterface
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
-
-        // Log incoming data for debugging
-        log_message('debug', 'Create staff account data: ' . json_encode($data));
+        $user = auth()->user();
 
         $tables = config('Auth')->tables;
         $rules = [
@@ -176,11 +192,12 @@ final class StaffManagementController extends BaseController
             'email' => 'required|valid_email|is_unique[' . $tables['identities'] . '.secret]',
             'password' => 'required|min_length[8]',
             'role' => 'required|in_list[' . implode(',', array_keys(self::ASSIGNABLE_STAFF_ROLES)) . ']',
-            'department' => 'required|in_list[MIT,MIS]',
         ];
+        if ($user->inGroup('ict_director', 'superstaff')) {
+            $rules['supervisor_user_id'] = 'required|integer';
+        }
 
         if (! $this->validateData($data, $rules)) {
-            log_message('error', 'Create staff account validation failed: ' . json_encode($this->validator->getErrors()));
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Validation failed. Please check all required fields.',
@@ -188,24 +205,27 @@ final class StaffManagementController extends BaseController
             ])->setStatusCode(400);
         }
 
-        $user = auth()->user();
-        $department = $data['department'];
+        $candidateUser = new User([
+            'username' => $data['username'],
+            'email'    => $data['email'],
+        ]);
+        $passwordCheck = service('passwords')->check((string) $data['password'], $candidateUser);
+        if (! $passwordCheck->isOK()) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => $passwordCheck->reason() ?? 'Choose a stronger password.',
+            ])->setStatusCode(400);
+        }
+
+        $supervisorId = $this->resolveSupervisorUserId($user, $data['supervisor_user_id'] ?? null);
+        if ($supervisorId === null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Choose an active MIT or MIS chief as the supervisor.',
+            ])->setStatusCode(400);
+        }
+
         $role = $data['role'];
-
-        // Verify chairperson can create in this department
-        if ($user->inGroup('chief_ict') && $department !== 'MIT') {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'You can only create staff accounts for MIT department',
-            ])->setStatusCode(403);
-        }
-
-        if ($user->inGroup('chief_mis') && $department !== 'MIS') {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'You can only create staff accounts for MIS department',
-            ])->setStatusCode(403);
-        }
 
         $db = \Config\Database::connect();
         $db->transStart();
@@ -232,12 +252,11 @@ final class StaffManagementController extends BaseController
             $newUser = $users->findById($userId);
             $newUser->addGroup($role);
 
-            // Persist each department staff account in the My Staff listing.
+            // Link the new account to its supervising chief.
             if (isset(self::ASSIGNABLE_STAFF_ROLES[$role])) {
                 $this->profileModel->insert([
                     'user_id' => $userId,
-                    'department' => $department,
-                    'supervisor_user_id' => (int) $user->id,
+                    'supervisor_user_id' => $supervisorId,
                     'campus_id' => null,
                 ]);
             }
@@ -255,72 +274,49 @@ final class StaffManagementController extends BaseController
             ]);
         } catch (\Exception $e) {
             $db->transRollback();
+            log_message('error', 'Failed to create staff account: {message}', ['message' => $e->getMessage()]);
 
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Failed to create staff account: ' . $e->getMessage(),
+                'message' => 'Failed to create staff account. Please check the submitted details and try again.',
             ])->setStatusCode(500);
         }
     }
 
     /**
-     * Remove a staff member from department (AJAX)
+     * Remove a staff member from supervision (AJAX)
      */
     public function removeStaff(int $userId): \CodeIgniter\HTTP\ResponseInterface
     {
         $user = auth()->user();
-
-        // Get staff member's current department
-        $staffDepartment = $this->profileModel->getDepartmentForUser($userId);
-
-        // Verify chairperson can remove from this department
-        if ($user->inGroup('chief_ict') && $staffDepartment !== 'MIT') {
+        $staffUser = auth()->getProvider()->findById($userId);
+        if ($staffUser === null || $this->profileModel->where('user_id', $userId)->first() === null) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'You can only remove staff from MIT department',
+                'message' => 'Staff member not found.',
+            ])->setStatusCode(404);
+        }
+
+        if (! $this->canManageStaffMember($user, $userId)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You can only remove staff members under your supervision.',
             ])->setStatusCode(403);
         }
 
-        if ($user->inGroup('chief_mis') && $staffDepartment !== 'MIS') {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'You can only remove staff from MIS department',
-            ])->setStatusCode(403);
-        }
-
-        // Check if staff has active assignments
-        $activeAssignments = $this->assignmentModel->getAssignmentsForStaff($userId);
-        $hasActive = false;
-
-        foreach ($activeAssignments as $assignment) {
-            if (!in_array($assignment['status'], ['completed', 'cancelled'])) {
-                $hasActive = true;
-                break;
-            }
-        }
-
-        if ($hasActive) {
+        if ($this->assignmentModel->getStatusCounts($userId)['active'] > 0) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Cannot remove staff member with active assignments',
             ])->setStatusCode(400);
         }
 
-        // Remove department assignment (set to null)
-        $profile = $this->profileModel->where('user_id', $userId)->first();
-        
-        if ($profile) {
-            $result = $this->profileModel->update((int) $profile['id'], [
-                'department' => null,
-                'supervisor_user_id' => null,
+        $result = $this->profileModel->updateSupervisorAssignment($userId, null);
+        if ($result) {
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Staff member removed from your supervision.',
             ]);
-
-            if ($result) {
-                return $this->response->setJSON([
-                    'success' => true,
-                    'message' => 'Staff member removed from department',
-                ]);
-            }
         }
 
         return $this->response->setJSON([
@@ -335,19 +331,17 @@ final class StaffManagementController extends BaseController
     public function getStaffDetails(int $userId): \CodeIgniter\HTTP\ResponseInterface
     {
         $user = auth()->user();
-
-        // Get staff member
-        $staffDepartment = $this->profileModel->getDepartmentForUser($userId);
-
-        // Verify access
-        if ($user->inGroup('chief_ict') && $staffDepartment !== 'MIT') {
+        $userModel = auth()->getProvider();
+        $staffUser = $userModel->findById($userId);
+        $profile = $this->profileModel->where('user_id', $userId)->first();
+        if ($staffUser === null || $profile === null) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Access denied',
-            ])->setStatusCode(403);
+                'message' => 'Staff member not found.',
+            ])->setStatusCode(404);
         }
 
-        if ($user->inGroup('chief_mis') && $staffDepartment !== 'MIS') {
+        if (! $this->canManageStaffMember($user, $userId)) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Access denied',
@@ -358,17 +352,26 @@ final class StaffManagementController extends BaseController
         $statusCounts = $this->assignmentModel->getStatusCounts($userId);
         $assignments = $this->assignmentModel->getAssignmentsForStaff($userId);
 
-        // Get user details
-        $userModel = auth()->getProvider();
-        $staffUser = $userModel->findById($userId);
-        
         // Get user groups/roles
         $groups = $staffUser->getGroups();
-        $primaryRole = !empty($groups) ? $groups[0] : 'Unknown';
+        $primaryRole = $groups[0] ?? 'Unknown';
+        $staffRolePriority = [
+            'ict',
+            'id_staff',
+            'registrar',
+            'cashier',
+            'it_officer',
+            'information_system_analyst',
+            'technical_staff_ict',
+            'staff',
+        ];
+        foreach ($staffRolePriority as $staffRole) {
+            if (\in_array($staffRole, $groups, true)) {
+                $primaryRole = $staffRole;
+                break;
+            }
+        }
 
-        // Get staff profile details
-        $profile = $this->profileModel->where('user_id', $userId)->first();
-        
         // Get campus name if assigned
         $campusName = null;
         if ($profile && $profile['campus_id']) {
@@ -400,7 +403,6 @@ final class StaffManagementController extends BaseController
                 'username' => $staffUser->username ?? 'Unknown',
                 'full_name' => trim((string) ($staffUser->full_name ?? '')) ?: ($staffUser->username ?? 'Unknown'),
                 'email' => $email,
-                'department' => $staffDepartment,
                 'role' => $primaryRole,
                 'campus' => $campusName,
                 'supervisor' => $supervisorName,
@@ -408,9 +410,50 @@ final class StaffManagementController extends BaseController
             ],
             'statistics' => [
                 'status_counts' => $statusCounts,
-                'total_tasks' => array_sum($statusCounts),
+                'total_tasks' => $statusCounts['total'],
                 'recent_assignments' => array_slice($assignments, 0, 5),
             ],
         ]);
+    }
+
+    private function resolveSupervisorUserId(User $manager, mixed $requestedSupervisorId): ?int
+    {
+        if ($manager->inGroup('chief_ict', 'chief_mis')) {
+            return (int) $manager->id;
+        }
+
+        if (! $manager->inGroup('ict_director', 'superstaff') || ! is_scalar($requestedSupervisorId)) {
+            return null;
+        }
+
+        $supervisorId = filter_var($requestedSupervisorId, FILTER_VALIDATE_INT);
+        if ($supervisorId === false || $supervisorId < 1) {
+            return null;
+        }
+
+        $supervisor = auth()->getProvider()->findById($supervisorId);
+        if (
+            $supervisor === null
+            || ! $supervisor->active
+            || ! ($supervisor->inGroup('chief_ict') || $supervisor->inGroup('chief_mis'))
+        ) {
+            return null;
+        }
+
+        return $supervisorId;
+    }
+
+    private function canManageStaffMember(User $manager, int $staffUserId): bool
+    {
+        $profile = $this->profileModel->where('user_id', $staffUserId)->first();
+        if ($profile === null) {
+            return false;
+        }
+
+        if ($manager->inGroup('chief_ict', 'chief_mis')) {
+            return (int) ($profile['supervisor_user_id'] ?? 0) === (int) $manager->id;
+        }
+
+        return $manager->inGroup('ict_director', 'superstaff');
     }
 }

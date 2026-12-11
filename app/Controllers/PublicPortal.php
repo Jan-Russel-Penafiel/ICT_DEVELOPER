@@ -23,11 +23,65 @@ final class PublicPortal extends BaseController
 
     public function storeRegistration(string $token)
     {
-        $data = $this->request->getPost(); $rules = ['account_email'=>'required|valid_email|max_length[254]','student_no'=>'required|max_length[50]','first_name'=>'required|max_length[80]','last_name'=>'required|max_length[80]','program_strand'=>'required|max_length[120]','year_level'=>'required|max_length[30]','section'=>'required|max_length[50]','contact_no'=>'required|max_length[30]','consent'=>'required'];
-        if (! $this->validateData($data, $rules)) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
-        $photo = $this->request->getFile('photo'); $path = null;
-        if ($photo !== null && $photo->isValid() && ! $photo->hasMoved()) { if (! in_array($photo->getMimeType(), ['image/jpeg','image/png'], true) || $photo->getSizeByUnit('mb') > 5) return redirect()->back()->withInput()->with('error', 'Photo must be a JPG or PNG under 5 MB.'); $path = $photo->store('private/id-photos'); }
-        try { $reference = $this->portal->register($token, $data, $path); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage()); }
+        $data = $this->request->getPost();
+        $rules = [
+            'account_email'  => 'required|valid_email|max_length[254]',
+            'student_no'     => 'required|max_length[50]',
+            'first_name'     => 'required|max_length[80]',
+            'last_name'      => 'required|max_length[80]',
+            'program_strand' => 'required|max_length[120]',
+            'year_level'     => 'required|max_length[30]',
+            'section'        => 'required|max_length[50]',
+            'contact_no'     => 'required|max_length[30]',
+            'consent'        => 'required',
+        ];
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        try {
+            $this->portal->assertOpenRegistration($token, (string) $data['student_no']);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('error', $exception->getMessage());
+        }
+
+        $photo = $this->request->getFile('photo');
+        $path = null;
+        if ($photo !== null && $photo->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (! $photo->isValid() || $photo->hasMoved()) {
+                return redirect()->back()->withInput()->with('error', 'Uploaded photo could not be processed.');
+            }
+            $mime = $photo->getMimeType();
+            $imageInfo = @getimagesize($photo->getTempName());
+            if (
+                ! in_array($mime, ['image/jpeg', 'image/png'], true)
+                || $photo->getSizeByUnit('mb') > 5
+                || ! is_array($imageInfo)
+                || ! in_array($imageInfo[2] ?? 0, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)
+                || ($imageInfo[0] ?? 0) < 1 || ($imageInfo[0] ?? 0) > 6000
+                || ($imageInfo[1] ?? 0) < 1 || ($imageInfo[1] ?? 0) > 6000
+            ) {
+                return redirect()->back()->withInput()->with('error', 'Photo must be a valid JPG or PNG image under 5 MB (max 6000x6000 px).');
+            }
+
+            $uploadDir = WRITEPATH . 'uploads/private/id-photos';
+            if (! is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0750, true);
+            }
+            $safeFilename = bin2hex(random_bytes(16)) . (($imageInfo[2] === IMAGETYPE_PNG) ? '.png' : '.jpg');
+            $photo->move($uploadDir, $safeFilename);
+            $path = 'private/id-photos/' . $safeFilename;
+        }
+
+        try {
+            $reference = $this->portal->register($token, $data, $path);
+        } catch (RuntimeException $exception) {
+            if ($path !== null && is_file(WRITEPATH . 'uploads/' . $path)) {
+                @unlink(WRITEPATH . 'uploads/' . $path);
+            }
+            return redirect()->back()->withInput()->with('error', $exception->getMessage());
+        }
+
         $destination = $this->isRequester() ? site_url('client/requests') : site_url('id') . '?ref=' . $reference;
         return redirect()->to($destination)
             ->with('success', 'Submitted. Keep your reference number: ' . $reference . $this->accountAccessMessage())
@@ -111,6 +165,12 @@ final class PublicPortal extends BaseController
         } catch (RuntimeException $exception) {
             return redirect()->to($this->requestFormUrl('repair'))->withInput()->with('error', $exception->getMessage());
         }
+
+        $printableRefs = session()->get('printable_repair_refs');
+        $printableRefs = is_array($printableRefs) ? $printableRefs : [];
+        $printableRefs[$reference] = time();
+        session()->set('printable_repair_refs', $printableRefs);
+
         $destination = $this->isRequester()
             ? site_url('client/requests')
             : site_url('repair-request/' . $reference . '/print');
@@ -144,7 +204,34 @@ final class PublicPortal extends BaseController
             ->with('account_created', ! $this->isRequester());
     }
 
-    public function printRepair(string $ref): string { return view('public/repair_print', ['request'=>$this->portal->repairForPrint($ref)]); }
+    public function printRepair(string $ref)
+    {
+        $request = $this->portal->repairForPrint($ref);
+        $user = auth()->user();
+
+        $isAuthorized = false;
+        if ($user !== null) {
+            if (! $user->inGroup('requester')) {
+                $isAuthorized = true;
+            } elseif ((int) ($request['requester_user_id'] ?? 0) === (int) $user->id) {
+                $isAuthorized = true;
+            }
+        }
+
+        if (! $isAuthorized) {
+            $printableRefs = session()->get('printable_repair_refs');
+            if (is_array($printableRefs) && isset($printableRefs[$ref]) && (time() - (int) $printableRefs[$ref]) <= 3600) {
+                $isAuthorized = true;
+            }
+        }
+
+        if (! $isAuthorized) {
+            return redirect()->to(site_url('login'))
+                ->with('error', 'Sign in with the SKSU account that owns this service request to view or print its full details.');
+        }
+
+        return view('public/repair_print', ['request' => $request]);
+    }
 
     private function isRequester(): bool
     {

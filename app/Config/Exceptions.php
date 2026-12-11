@@ -56,7 +56,22 @@ class Exceptions extends BaseConfig
      *
      * @var list<string>
      */
-    public array $sensitiveDataInTrace = [];
+    public array $sensitiveDataInTrace = [
+        'password',
+        'password_confirm',
+        'default_password',
+        'secret',
+        'token',
+        'id_token',
+        'access_token',
+        'SMTPPass',
+        'email.SMTPPass',
+        'GOOGLE_CLIENT_SECRET',
+        'FREELLMAPI_API_KEY',
+        'encryption.key',
+        'cookie',
+        'authorization',
+    ];
 
     /**
      * --------------------------------------------------------------------------

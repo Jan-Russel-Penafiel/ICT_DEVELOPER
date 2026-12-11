@@ -71,7 +71,7 @@ sarah.lee (MIT)
 ### Core Features
 ✅ **SuperStaff Account Created**
 - Username: `superstaff`
-- Password: `12345678`
+- Password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 - User ID: 20
 - Group: `superstaff`
 
@@ -161,7 +161,7 @@ php spark db:seed SuperStaffSeeder
 # Verify setup
 php spark superstaff:verify
 
-# Reset password to default (12345678)
+# Reset password to default (<REDACTED_USE_SPARK_RESET_COMMAND>)
 php spark superstaff:reset-password
 
 # Update group membership
@@ -176,7 +176,7 @@ php spark superstaff:update-group
 1. Run migration: `php spark migrate`
 2. Run seeder: `php spark db:seed SuperStaffSeeder`
 3. Verify: `php spark superstaff:verify`
-4. Login with username: `superstaff`, password: `12345678`
+4. Login with username: `superstaff`, password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 
 ### From v1.0 to v1.1
 No database changes required. Just update the two modified files:
@@ -195,7 +195,7 @@ Changes are backward compatible. Existing functionality continues to work.
 - Backend validation unchanged (still validates department restrictions)
 
 ### v1.0
-- Default password `12345678` should be changed in production
+- Default password `<REDACTED_USE_SPARK_RESET_COMMAND>` should be changed in production
 - SuperStaff has elevated permissions - monitor usage in Activity Logs
 - Cross-department reassignment is intentional and audited
 - All operations logged in `assignment_history` table

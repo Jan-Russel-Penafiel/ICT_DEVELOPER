@@ -15,7 +15,7 @@
 ### TC-001: Login
 - [ ] Navigate to login page
 - [ ] Enter username: `superstaff`
-- [ ] Enter password: `12345678`
+- [ ] Enter password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 - [ ] Click Login
 - [ ] **Expected**: Login successful, redirected to dashboard
 

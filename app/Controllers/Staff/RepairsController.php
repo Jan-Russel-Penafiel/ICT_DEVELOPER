@@ -17,8 +17,8 @@ final class RepairsController extends BaseController
         // Check permission using RBAC
         $this->authorize('repairs.view');
         
-        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
-        return view('staff/repairs', $this->repairs->indexData(staff_filter_user_id(), $departmentStaffIds)); 
+        $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
+        return view('staff/repairs', $this->repairs->indexData(staff_filter_user_id(), $supervisedStaffIds));
     }
 
     public function update(int $id)

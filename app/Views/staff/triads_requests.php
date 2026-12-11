@@ -33,7 +33,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
         ]) ?>
         <div class="table-wrap">
             <table id="triads-ids-table" class="data-table">
-                <thead><tr><th><input type="checkbox" form="triads-bulk-ids" aria-label="Select all ID requests" data-bulk-select-all></th><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-ids" aria-label="Select all ID requests" data-bulk-select-all></th><th>Reference</th><th>Student</th><th>Campus</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($idRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
@@ -51,12 +51,13 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['released', 'rejected', 'cancelled'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'id_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="8">No ID requests found.</td></tr><?php endif ?>
+                <?php if ($idRequests === []): ?><tr class="empty-row"><td colspan="9">No ID requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -74,7 +75,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
         ]) ?>
         <div class="table-wrap">
             <table id="triads-replacements-table" class="data-table">
-                <thead><tr><th><input type="checkbox" form="triads-bulk-replacements" aria-label="Select all replacement requests" data-bulk-select-all></th><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-replacements" aria-label="Select all replacement requests" data-bulk-select-all></th><th>Reference</th><th>Student</th><th>Receipt</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($replacements as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
@@ -92,12 +93,13 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'cancelled', 'closed', 'rejected'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['reference_no'], 'requestType' => 'replacement', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="8">No Lost-ID replacement requests found.</td></tr><?php endif ?>
+                <?php if ($replacements === []): ?><tr class="empty-row"><td colspan="9">No Lost-ID replacement requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -115,7 +117,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
         ]) ?>
         <div class="table-wrap">
             <table id="triads-resets-table" class="data-table">
-                <thead><tr><th><input type="checkbox" form="triads-bulk-resets" aria-label="Select all reset requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-resets" aria-label="Select all reset requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Channel</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($resetRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
@@ -133,12 +135,13 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['closed', 'rejected'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['ref_no'], 'requestType' => 'reset', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="8">No password reset tickets found.</td></tr><?php endif ?>
+                <?php if ($resetRequests === []): ?><tr class="empty-row"><td colspan="9">No password reset tickets found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -156,7 +159,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
         ]) ?>
         <div class="table-wrap">
             <table id="triads-services-table" class="data-table">
-                <thead><tr><th><input type="checkbox" form="triads-bulk-services" aria-label="Select all service requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-services" aria-label="Select all service requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($serviceRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
@@ -177,12 +180,13 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'rejected', 'cancelled'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'repair', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="8">No ICT service requests found.</td></tr><?php endif ?>
+                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="9">No ICT service requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
@@ -200,7 +204,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
         ]) ?>
         <div class="table-wrap">
             <table id="triads-email-table" class="data-table">
-                <thead><tr><th><input type="checkbox" form="triads-bulk-email" aria-label="Select all institutional email requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Institutional email</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Action</th></tr></thead>
+                <thead><tr><th><input type="checkbox" form="triads-bulk-email" aria-label="Select all institutional email requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Institutional email</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($institutionalEmailRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>">
@@ -219,19 +223,20 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                             <?php if (! empty($item['supervisor_username'])): ?><span class="row-main"><?= esc(staff_account_label($item, 'supervisor_')) ?></span><span class="row-detail">Supervisor</span><?php endif ?>
                             <?php if (! empty($item['assigned_to_username'])): ?><span class="row-main"><?= esc(staff_account_label($item)) ?></span><span class="row-detail">Staff</span><?php elseif (empty($item['supervisor_username'])): ?><span class="muted">Unassigned</span><?php endif ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td><?php if (empty($item['assigned_to_username']) && ! in_array(strtolower($item['status']), ['completed', 'rejected', 'cancelled'], true)): ?>
                             <?= view('components/assign_button', ['requestId' => $item['id'], 'requestNo' => $item['request_no'], 'requestType' => 'institutional_email_request', 'isAssigned' => ! empty($item['supervisor_user_id']), 'assignmentLabel' => 'Supervisor', 'riskLevel' => $item['risk_level'] ?? null]) ?>
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($institutionalEmailRequests === []): ?><tr class="empty-row"><td colspan="9">No institutional email repair requests found.</td></tr><?php endif ?>
+                <?php if ($institutionalEmailRequests === []): ?><tr class="empty-row"><td colspan="10">No institutional email repair requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
     </section>
 </section>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .triads-tabs{display:flex;gap:4px;margin:0 0 18px;overflow-x:auto;border-bottom:1px solid var(--line)}
 .triads-tab{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:10px 14px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:800;cursor:pointer}
 .triads-tab:hover,.triads-tab:focus-visible{color:var(--forest);outline:0}
@@ -243,7 +248,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 .risk-chip.low{background:#dcfce7;color:#15803d;border-color:#86efac}
 .risk-chip.unset{background:#e5e7eb;color:#6b7280;border-color:#cbd5e1}
 </style>
-<script>
+<script <?= csp_script_nonce() ?>>
 const triadsTabs = Array.from(document.querySelectorAll('[data-triads-tab]'));
 const activateTriadsTab = (tab, updateLocation) => {
     triadsTabs.forEach((item) => {

@@ -64,11 +64,10 @@ final class EmailTestController extends BaseController
             return redirect()->back()->with('success', 'Test email sent successfully! Check your inbox at ' . $testEmail);
         }
 
-        $errorMessage = $result['message'];
-        if ($result['debugger']) {
-            $errorMessage .= "\n\nDebugger:\n" . $result['debugger'];
+        if (! empty($result['debugger'])) {
+            log_message('error', 'Email test debugger output: {debug}', ['debug' => $result['debugger']]);
         }
 
-        return redirect()->back()->with('error', $errorMessage);
+        return redirect()->back()->with('error', 'Failed to send test email. Check server logs for SMTP diagnostic details.');
     }
 }

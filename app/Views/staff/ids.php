@@ -72,6 +72,7 @@ $idStatusTransitions = [
                     <th>Status</th>
                     <th>Risk Level</th>
                     <th>Assigned To</th>
+                    <th>Date</th>
                     <th>Action</th>
                 </tr>
             </thead>
@@ -98,7 +99,7 @@ $idStatusTransitions = [
                         <td>
                             <?php if ($hasStaffAssignee): ?>
                                 <strong>Assigned:</strong> <?= esc(staff_account_label($item)) ?>
-                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= esc(format_manila_datetime($item['assigned_at'])) ?></small><?php endif; ?>
                             <?php endif; ?>
                             <?php if ($hasSupervisorAssignee): ?>
                                 <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc(staff_account_label($item, 'supervisor_')) ?>
@@ -107,6 +108,7 @@ $idStatusTransitions = [
                                 <span class="muted">Unassigned</span>
                             <?php endif; ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td>
                             <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
                                 
@@ -120,7 +122,7 @@ $idStatusTransitions = [
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['reference_no'],
                                             'requestType' => 'id_request',
-                                            'isAssigned' => !empty($item['assigned_to_username']),
+                                            'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
                                             'assignmentLabel' => 'Staff',
                                         ]) ?>
                                     <?php endif; ?>
@@ -135,7 +137,7 @@ $idStatusTransitions = [
                     </tr>
                 <?php endforeach ?>
                 <?php if ($requests === []): ?><tr class="empty-row">
-                        <td colspan="<?= $bulkActions !== [] ? '8' : '7' ?>">No ID requests found.</td>
+                        <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No ID requests found.</td>
                     </tr><?php endif ?>
             </tbody>
         </table>
@@ -221,7 +223,7 @@ $idStatusTransitions = [
         </div>
     </dialog>
 
-    <script>
+    <script <?= csp_script_nonce() ?>>
     (function() {
         const form = document.getElementById('id-task-status-form-<?= $item['id'] ?>');
         const messageDiv = document.getElementById('id-task-status-message-<?= $item['id'] ?>');
@@ -267,7 +269,7 @@ $idStatusTransitions = [
     <?php endif; ?>
 <?php endforeach ?>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .status-message {
     padding: 0.75rem 1rem;
     border-radius: 0.5rem;

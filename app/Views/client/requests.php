@@ -33,7 +33,7 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
         ]) ?>
         <div class="table-wrap">
             <table id="client-requests-table" class="data-table">
-                <thead><tr><th>Reference</th><th>Request</th><th>Status</th><th>Risk</th><th>Submitted</th><th>Action</th></tr></thead>
+                <thead><tr><th>Reference</th><th>Request</th><th>Status</th><th>Risk</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                     <?php foreach ($requests as $request): ?>
                         <?php $riskLevel = in_array($request['risk_level'], ['high', 'low'], true) ? $request['risk_level'] : 'unset' ?>
@@ -124,7 +124,7 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
     </dialog>
 <?php endforeach ?>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .client-request-tabs {
     overflow-x: auto;
 }

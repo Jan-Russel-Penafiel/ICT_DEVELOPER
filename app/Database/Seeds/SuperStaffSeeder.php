@@ -14,7 +14,7 @@ use CodeIgniter\Shield\Entities\User;
  * - Superuser MIT (Chief - Information Communication Technology role)
  * - Chief - Management Information System role
  * 
- * This account has full departmental management capabilities including:
+ * This account has management capabilities across MIT and MIS chief teams including:
  * - Repairs management
  * - Task assignment and management
  * - Staff account management
@@ -27,10 +27,13 @@ class SuperStaffSeeder extends Seeder
     {
         $now = date('Y-m-d H:i:s');
         
-        // Default credentials
+        // Require explicit environment secret or generate a one-time CSPRNG password
         $username = 'superstaff';
         $email = 'superstaff@sksu.edu.ph';
-        $password = '12345678'; // Simple password for development/testing
+        $configuredPassword = trim((string) env('SUPERSTAFF_INITIAL_PASSWORD', ''));
+        $password = $configuredPassword !== ''
+            ? $configuredPassword
+            : ('Ss!' . bin2hex(random_bytes(12)) . '9');
         
         // Check if the superstaff user already exists
         $existingUser = db_connect()->table('users')
@@ -96,13 +99,12 @@ class SuperStaffSeeder extends Seeder
             echo "User ID:  {$userId}\n";
             echo "Username: {$username}\n";
             echo "Email:    {$email}\n";
-            echo "Password: {$password}\n";
             echo "Groups:   superstaff\n";
+            if ($configuredPassword === '') {
+                echo "Generated One-Time Password: {$password}\n";
+            }
             echo "\n";
-            echo "⚠️  SECURITY NOTICE:\n";
-            echo "   Password: 12345678 (simple for development)\n";
-            echo "   This account has elevated departmental permissions.\n";
-            echo "   Use a strong password in production environments.\n";
+            echo "SECURITY NOTICE: Store this credential securely and rotate after first sign-in.\n";
             echo "========================================\n";
             
         } catch (\Throwable $exception) {

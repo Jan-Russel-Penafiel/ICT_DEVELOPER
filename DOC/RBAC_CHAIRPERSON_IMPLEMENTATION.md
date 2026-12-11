@@ -2,15 +2,15 @@
 
 ## Overview
 
-This document describes the Triads-first request assignment flow and department-level visibility for MIT and MIS chairpersons.
+This document describes the Triads-first request assignment flow and supervisor-role visibility for MIT and MIS chiefs.
 
 ## Current Request Flow
 
 1. Triads (ICT In-charge) review ID requests, Lost-ID replacements, password resets, and ICT service requests from the single `/staff/triads/requests` workspace.
 2. Triads route each request to an active MIT or MIS Chairperson as its supervisor; this does not assign the work to staff.
 3. The routed request appears in the chairperson's request queue with the staff assignee shown as **Unassigned**.
-4. The chairperson assigns the work to an active staff member in their own department. Only that staff assignment appears in the staff member's task list.
-5. Requests without a Triads supervisor route remain hidden from chairpersons.
+4. The chief assigns the work to an active staff member supervised by that chief.
+5. Unassigned Low Risk requests are also visible in chief request queues.
 
 The Triads role does not use the individual queue pages; its navigation and `/staff` landing page lead to the tabbed request workspace.
 
@@ -24,10 +24,10 @@ Previously, chairpersons could only see:
 - All requests (same as admins) - too broad, OR
 - Only their personally assigned requests - too narrow
 
-**Current behavior**: Chairpersons see:
-1. Requests routed to their chairperson account by Triads; the work assignee is **Unassigned** until they select staff
-2. Requests assigned to staff members in their department
-3. No requests that have not been routed by Triads
+**Current behavior**: Chiefs see:
+1. Requests routed to their chief account by Triads; the work assignee is **Unassigned** until they select staff
+2. Requests assigned to staff members they supervise
+3. Unassigned Low Risk requests
 
 This allows chairpersons to:
 - Monitor their team's workload
@@ -62,20 +62,18 @@ The RBAC implementation applies to these pages:
 
 ### 1. Helper Functions (`app/Helpers/staff_helper.php`)
 
-#### `staff_get_department_staff_ids(): ?array`
+#### `staff_get_supervised_staff_ids(): ?array`
 
-Returns an array of user IDs for staff members in the chairperson's department.
+Returns the current chief and the user IDs of staff profiles linked to that chief.
 
 ```php
-// For MIT Chairperson: Returns [5, 12, 18, 23] (MIT staff user IDs)
-// For MIS Chairperson: Returns [7, 9, 15, 20] (MIS staff user IDs)
-// For non-chairpersons: Returns null
+// For a chief: Returns [chief user ID, ...supervised staff user IDs]
+// For users without a chief supervision scope: Returns null
 ```
 
 **Logic**:
-1. Check if user is MIT or MIS chairperson
-2. Determine department based on role
-3. Query `staff_profiles` table for staff in that department
+1. Check if user is an MIT or MIS chief
+2. Query `staff_profiles` for profiles with that user's ID as `supervisor_user_id`
 4. Return array of user IDs
 
 #### `is_chairperson(): bool`
@@ -89,7 +87,7 @@ Simple check to determine if current user is a chairperson.
 
 ### 2. Database Query Logic
 
-All models have been updated with an optional `$departmentStaffIds` parameter.
+Request models accept an optional `$supervisedStaffIds` parameter.
 
 #### Query Behavior
 
@@ -99,11 +97,14 @@ All models have been updated with an optional `$departmentStaffIds` parameter.
 WHERE ta.assigned_to_user_id = 5  -- staff member's ID
 ```
 
-**For Chairpersons**:
+**For Chiefs**:
 ```sql
 -- Worker assignment is separate from supervisor routing
-WHERE staff_assignment.assigned_to_user_id IN (5, 12, 18, 23)
-   OR supervisor_assignment.assigned_to_user_id IN (5, 12, 18, 23)
+WHERE staff_assignment.assigned_to_user_id IN (chief_id, supervised_staff_ids...)
+   OR supervisor_assignment.assigned_to_user_id = chief_id
+   OR (staff_assignment.assigned_to_user_id IS NULL
+       AND supervisor_assignment.assigned_to_user_id IS NULL
+       AND request.risk_level = 'low')
 ```
 
 **For Admins/Directors**:
@@ -121,14 +122,14 @@ public function accessibleRequests(
     bool $registrarReleaseQueueOnly = false, 
     ?string $type = null, 
     ?int $filterByAssignedUserId = null, 
-    ?array $departmentStaffIds = null  // NEW PARAMETER
+    ?array $supervisedStaffIds = null
 ): array
 ```
 
 **Query Logic**:
-- If `$departmentStaffIds` is null → No filtering (admin view)
-- If `$departmentStaffIds` is empty array → No requests
-- If `$departmentStaffIds` has IDs → Only requests assigned to those IDs
+- If `$supervisedStaffIds` is null → No supervisor-scope filtering
+- If `$supervisedStaffIds` is empty → No staff assignments match the scope
+- Otherwise, staff assignments are limited to the scoped user IDs
 
 #### `RepairRequestModel.php`
 
@@ -145,22 +146,22 @@ Same pattern as IdRequestModel.
 ```php
 public function index(): string 
 { 
-    $departmentStaffIds = is_chairperson() 
-        ? staff_get_department_staff_ids() 
+    $supervisedStaffIds = is_chairperson()
+        ? staff_get_supervised_staff_ids()
         : null;
     
     return view('staff/ids', $this->ids->queueData(
         staff_campus_id(), 
         $this->registrarOnly(), 
         staff_filter_user_id(),
-        $departmentStaffIds  // NEW PARAMETER
+        $supervisedStaffIds
     )); 
 }
 ```
 
 **Logic Flow**:
 1. Check if user is chairperson
-2. If yes, get their department staff IDs
+2. If yes, get their supervised staff IDs
 3. If no, pass null (existing admin/staff behavior)
 4. Pass to service layer
 
@@ -181,7 +182,7 @@ public function queueData(
     ?int $campusId, 
     bool $registrarReleaseQueueOnly, 
     ?int $filterByAssignedUserId = null,
-    ?array $departmentStaffIds = null  // NEW PARAMETER
+    ?array $supervisedStaffIds = null
 ): array
 ```
 
@@ -202,14 +203,13 @@ CREATE TABLE staff_profiles (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     campus_id INT NULL,
-    department ENUM('MIT', 'MIS') NULL,
     supervisor_user_id INT NULL,
     created_at DATETIME NULL,
     updated_at DATETIME NULL,
     deleted_at DATETIME NULL,
     
     UNIQUE KEY (user_id),
-    INDEX idx_staff_profiles_supervisor_dept (supervisor_user_id, department)
+    INDEX idx_staff_profiles_supervisor (supervisor_user_id)
 );
 ```
 
@@ -382,13 +382,11 @@ IDR-005      Sarah Brown     Verified    [Unassigned]     ❌ Hidden (unassigned
 
 ### Scalability
 
-To add a new department (e.g., "NETWORK"):
+To add another supervised team:
 
-1. Update `staff_profiles.department` ENUM: Add 'NETWORK'
-2. Create user group: `network_chairperson`
-3. Update `staff_get_department_staff_ids()`: Add NETWORK case
-4. Update `is_chairperson()`: Add network_chairperson group
-5. No changes needed in models, controllers, or services (they're department-agnostic)
+1. Define a supervisor role for the new team
+2. Update the supervisor-role allowlist in `StaffProfileModel`
+3. Update the staff roster filters and assignment authorization to recognize the role
 
 ## Maintenance Notes
 
@@ -396,18 +394,18 @@ To add a new department (e.g., "NETWORK"):
 
 If you add a new request type page:
 
-1. Add department filtering parameter to the model
-2. Update the controller to call `staff_get_department_staff_ids()`
-3. Update the service to accept `$departmentStaffIds`
+1. Add the supervisor-scope parameter to the model
+2. Update the controller to call `staff_get_supervised_staff_ids()`
+3. Update the service to accept `$supervisedStaffIds`
 4. Follow the same pattern as existing request types
 
-### When Modifying Department Structure
+### When Modifying Supervisor Roles
 
-If departments change:
+If supervisor roles change:
 
-1. Update `staff_profiles` table
-2. Update `staff_get_department_staff_ids()` logic
-3. Update `is_chairperson()` if new chairperson groups are added
+1. Update the allowed role list in `StaffProfileModel`
+2. Update `staff_get_supervised_staff_ids()` logic as needed
+3. Update `is_chairperson()` if new chief groups are added
 4. Update this documentation
 
 ## Security Considerations
@@ -444,7 +442,9 @@ If departments change:
 **Solution**:
 ```sql
 -- Check department staff
-SELECT * FROM staff_profiles WHERE department = 'MIT';
+SELECT sp.* FROM staff_profiles sp
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id
+WHERE chief.group = 'chief_ict';
 
 -- Check user groups
 SELECT * FROM auth_groups_users WHERE user_id = <chairperson_user_id>;
@@ -463,7 +463,10 @@ SELECT sp.*, u.username, agu.group
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
 JOIN auth_groups_users agu ON agu.user_id = u.id
-WHERE sp.department = 'MIT';
+WHERE EXISTS (
+    SELECT 1 FROM auth_groups_users chief
+    WHERE chief.user_id = sp.supervisor_user_id AND chief.group = 'chief_ict'
+);
 ```
 
 ### Chairperson Cannot See an Unassigned Request

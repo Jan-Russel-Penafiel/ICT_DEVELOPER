@@ -78,36 +78,6 @@ final class TaskAssignmentModel extends BaseIctModel
     }
 
     /**
-     * Get assignments with staff member details for a department
-     */
-    public function getAssignmentsForDepartment(string $department): array
-    {
-        $repairAssignments = $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.status, u.username as assigned_to_username')
-            ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
-            ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
-            ->join('staff_profiles sp', 'sp.user_id = u.id')
-            ->where('task_assignments.request_type', 'repair_request')
-            ->where('sp.department', $department)
-            ->where('task_assignments.assignment_stage', 'staff')
-            ->orderBy('task_assignments.assigned_at', 'DESC')
-            ->findAll();
-        $emailAssignments = $this->select('task_assignments.*, ier.request_no, ier.client_name, ier.status, u.username as assigned_to_username')
-            ->join('institutional_email_requests ier', 'ier.id = task_assignments.request_id AND task_assignments.request_type = "institutional_email_request"')
-            ->join('users u', 'u.id = task_assignments.assigned_to_user_id')
-            ->join('staff_profiles sp', 'sp.user_id = u.id')
-            ->where('task_assignments.request_type', 'institutional_email_request')
-            ->where('sp.department', $department)
-            ->where('task_assignments.assignment_stage', 'staff')
-            ->orderBy('task_assignments.assigned_at', 'DESC')
-            ->findAll();
-
-        $assignments = array_merge($repairAssignments, $emailAssignments);
-        usort($assignments, static fn (array $a, array $b): int => strcmp((string) $b['assigned_at'], (string) $a['assigned_at']));
-
-        return $assignments;
-    }
-
-    /**
      * Create a new assignment within a transaction
      */
     public function assignTask(array $data): int|false
@@ -132,29 +102,63 @@ final class TaskAssignmentModel extends BaseIctModel
     }
 
     /**
-     * Get status count by status for a staff member
+     * Get current active, in-progress, completed, and total task counts for staff.
      */
     public function getStatusCounts(int $userId): array
     {
-        $repairResults = $this->select('rr.status, COUNT(*) as count')
-            ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
-            ->where('task_assignments.assigned_to_user_id', $userId)
-            ->where('task_assignments.request_type', 'repair_request')
-            ->where('task_assignments.assignment_stage', 'staff')
-            ->groupBy('rr.status')
-            ->findAll();
+        $requestTables = [
+            'repair_request' => ['table' => 'repair_requests', 'terminal' => ['completed', 'rejected', 'cancelled']],
+            'institutional_email_request' => ['table' => 'institutional_email_requests', 'terminal' => ['completed', 'rejected', 'cancelled']],
+            'id_request' => ['table' => 'id_requests', 'terminal' => ['released', 'rejected', 'cancelled']],
+            'replacement' => ['table' => 'id_requests', 'terminal' => ['released', 'rejected', 'cancelled']],
+            'reset' => ['table' => 'reset_requests', 'terminal' => ['closed', 'rejected']],
+        ];
+        $assignments = [];
 
-        $emailResults = $this->select('ier.status, COUNT(*) as count')
-            ->join('institutional_email_requests ier', 'ier.id = task_assignments.request_id AND task_assignments.request_type = "institutional_email_request"')
-            ->where('task_assignments.assigned_to_user_id', $userId)
-            ->where('task_assignments.request_type', 'institutional_email_request')
-            ->where('task_assignments.assignment_stage', 'staff')
-            ->groupBy('ier.status')
-            ->findAll();
+        foreach ($requestTables as $requestType => $details) {
+            $query = $this->db->table('task_assignments ta')
+                ->select('ta.request_type, ta.request_id, request.status, ta.assigned_at')
+                ->join($details['table'] . ' request', 'request.id = ta.request_id')
+                ->where('ta.assigned_to_user_id', $userId)
+                ->where('ta.request_type', $requestType)
+                ->where('ta.assignment_stage', 'staff')
+                ->where('ta.deleted_at', null)
+                ->where('request.deleted_at', null)
+                ->orderBy('ta.assigned_at', 'DESC');
 
-        $counts = [];
-        foreach (array_merge($repairResults, $emailResults) as $row) {
-            $counts[$row['status']] = ($counts[$row['status']] ?? 0) + (int) $row['count'];
+            if ($requestType === 'id_request') {
+                $query->where('request.type !=', 'replacement');
+            } elseif ($requestType === 'replacement') {
+                $query->where('request.type', 'replacement');
+            }
+
+            foreach ($query->get()->getResultArray() as $assignment) {
+                $key = $assignment['request_type'] . ':' . $assignment['request_id'];
+                if (! isset($assignments[$key])) {
+                    $assignments[$key] = [
+                        'request_type' => $requestType,
+                        'status' => strtolower((string) $assignment['status']),
+                    ];
+                }
+            }
+        }
+
+        $counts = [
+            'active' => 0,
+            'in_progress' => 0,
+            'completed' => 0,
+            'total' => \count($assignments),
+        ];
+        foreach ($assignments as $assignment) {
+            $status = $assignment['status'];
+            if (\in_array($status, $requestTables[$assignment['request_type']]['terminal'], true)) {
+                $counts['completed']++;
+            } else {
+                $counts['active']++;
+            }
+            if ($status === 'in_progress') {
+                $counts['in_progress']++;
+            }
         }
 
         return $counts;

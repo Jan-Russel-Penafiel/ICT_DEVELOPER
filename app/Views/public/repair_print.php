@@ -12,7 +12,7 @@ if (!empty($request['service_type_others'])) {
 ?>
 <title>Service Request <?= esc($request['request_no'] ?? '') ?></title>
 <link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
-<style>
+<style <?= csp_style_nonce() ?>>
     body {
         color: #111;
         font: 14px Arial, sans-serif;
@@ -347,7 +347,7 @@ if (!empty($request['service_type_others'])) {
 </div>
 <?php endif; ?>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 window.addEventListener('afterprint', function () {
     window.location.replace(<?= json_encode(site_url('repair-request')) ?>);
 }, { once: true });

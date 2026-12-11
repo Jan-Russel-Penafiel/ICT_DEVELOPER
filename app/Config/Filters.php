@@ -41,6 +41,8 @@ class Filters extends BaseFilters
         'taskmanager'   => \App\Filters\TaskManagerAuthFilter::class,
         'activitylog'   => \App\Filters\ActivityLogFilter::class,
         'staffonly'     => \App\Filters\StaffOnlyFilter::class,
+        'securityheaders' => \App\Filters\SecurityHeadersFilter::class,
+        'throttle'      => \App\Filters\RateLimitFilter::class,
     ];
 
     /**
@@ -80,12 +82,12 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
+            'invalidchars',
             'csrf',
-            // 'invalidchars',
         ],
         'after' => [
             // 'honeypot',
-            // 'secureheaders',
+            'securityheaders',
             'activitylog',
         ],
     ];
@@ -114,5 +116,35 @@ class Filters extends BaseFilters
      *
      * @var array<string, array<string, list<string>>>
      */
-    public array $filters = [];
+    public array $filters = [
+        'throttle:8,60,auth_login' => [
+            'before' => [
+                'login',
+                'login/*',
+                'auth/google',
+                'auth/google/*',
+            ],
+        ],
+        'throttle:15,60,public_portal' => [
+            'before' => [
+                'register/*',
+                'reset-request',
+                'replacement-request',
+                'institutional-email-request',
+                'repair-request',
+            ],
+        ],
+        'throttle:30,60,public_lookup' => [
+            'before' => [
+                'track',
+                'repair-request/*/print',
+            ],
+        ],
+        'throttle:5,60,email_test' => [
+            'before' => [
+                'staff/email-test/send',
+                'staff/email-diagnostics/test-all',
+            ],
+        ],
+    ];
 }

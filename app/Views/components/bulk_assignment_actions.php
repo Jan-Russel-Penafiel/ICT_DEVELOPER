@@ -27,7 +27,7 @@ if ($tableId === '' || $formId === '' || $requestType === '') {
     <small class="error" data-bulk-assignment-error role="status" hidden></small>
     <button class="button small" type="submit" disabled>Apply assignment</button>
 </form>
-<script>
+<script <?= csp_script_nonce() ?>>
 (() => {
     const form = document.getElementById('<?= esc($formId) ?>');
     const initialize = () => {

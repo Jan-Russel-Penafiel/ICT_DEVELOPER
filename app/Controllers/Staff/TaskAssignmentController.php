@@ -51,9 +51,6 @@ final class TaskAssignmentController extends BaseController
                 ->getResultArray();
 
             foreach ($chairpersons as $chairperson) {
-                $chairperson['department_label'] = $chairperson['role'] === 'chief_ict'
-                    ? 'Chief - Information Communication Technology'
-                    : 'Chief - Management Information System';
                 $allStaff[] = $chairperson;
             }
 
@@ -69,44 +66,22 @@ final class TaskAssignmentController extends BaseController
                     ->getResultArray();
 
                 foreach ($superusers as $su) {
-                    $su['department_label'] = 'Superuser';
                     $allStaff[] = $su;
                 }
             }
         } elseif ($user->inGroup('superstaff') || $user->inGroup('ict_director')) {
-            // SuperStaff and ICT Director can assign to both MIT and MIS departments
-            $mitStaff = $this->taskService->getStaffForDepartment('MIT');
-            $misStaff = $this->taskService->getStaffForDepartment('MIS');
-            
-            // Add department label to each staff member
-            foreach ($mitStaff as $member) {
-                $member['department_label'] = 'MIT';
-                $allStaff[] = $member;
-            }
-            
-            foreach ($misStaff as $member) {
-                $member['department_label'] = 'MIS';
-                $allStaff[] = $member;
-            }
-            
+            $allStaff = array_merge(
+                $this->profileModel->getStaffBySupervisorRole('chief_ict'),
+                $this->profileModel->getStaffBySupervisorRole('chief_mis')
+            );
         } elseif ($user->inGroup('chief_ict')) {
-            $allStaff = $this->taskService->getStaffForDepartment('MIT');
-            // Add department label
-            foreach ($allStaff as &$member) {
-                $member['department_label'] = 'Chief - Information Communication Technology';
-            }
-            
+            $allStaff = $this->profileModel->getStaffBySupervisor((int) $user->id);
         } elseif ($user->inGroup('chief_mis')) {
-            $allStaff = $this->taskService->getStaffForDepartment('MIS');
-            // Add department label
-            foreach ($allStaff as &$member) {
-                $member['department_label'] = 'Chief - Management Information System';
-            }
-            
+            $allStaff = $this->profileModel->getStaffBySupervisor((int) $user->id);
         } else {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Unable to determine department',
+                'message' => 'Unable to determine the staff supervision scope.',
             ])->setStatusCode(403);
         }
 
@@ -135,7 +110,6 @@ final class TaskAssignmentController extends BaseController
                 ->getResultArray();
 
             foreach ($superusers as $su) {
-                $su['department_label'] = 'Admin';
                 $allStaff[] = $su;
             }
         }
@@ -148,7 +122,6 @@ final class TaskAssignmentController extends BaseController
             $userId = (int) $member['user_id'];
             if (!in_array($userId, $seenIds, true)) {
                 $username = $member['username'];
-                $department = $member['department_label'] ?? 'Unknown';
                 $displayName = staff_account_label($member);
                 
                 $uniqueStaff[] = [
@@ -156,18 +129,12 @@ final class TaskAssignmentController extends BaseController
                     'username' => $username,
                     'full_name' => $member['full_name'] ?? $username,
                     'display_name' => $displayName,
-                    'department' => $department,
                 ];
                 $seenIds[] = $userId;
             }
         }
         
-        // Sort by department then username
-        usort($uniqueStaff, function($a, $b) {
-            $deptCompare = strcmp($a['department'], $b['department']);
-            if ($deptCompare !== 0) {
-                return $deptCompare;
-            }
+        usort($uniqueStaff, static function (array $a, array $b): int {
             return strcmp($a['username'], $b['username']);
         });
 
@@ -307,12 +274,25 @@ final class TaskAssignmentController extends BaseController
     public function assign(): \CodeIgniter\HTTP\ResponseInterface
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        if (! is_array($data)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Invalid assignment request.',
+            ])->setStatusCode(400);
+        }
 
         // Log incoming data for debugging
         log_message('debug', 'Task Assignment Request Data: ' . json_encode($data));
 
         // Map request type to internal format if needed
+        $hasRequestType = isset($data['request_type']);
         if (isset($data['request_type'])) {
+            if (! is_string($data['request_type'])) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Invalid request type.',
+                ])->setStatusCode(400);
+            }
             $typeMap = [
                 'id' => 'id_request',
                 'repair' => 'repair_request',
@@ -342,6 +322,51 @@ final class TaskAssignmentController extends BaseController
         $riskLevel = isset($data['risk_level']) && in_array($data['risk_level'], ['high', 'low'], true)
             ? $data['risk_level']
             : null;
+        $user = auth()->user();
+
+        if ($action === 'assign_staff') {
+            if ($user === null || ! $user->inGroup('chief_ict', 'chief_mis')) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Only MIT and MIS chiefs can assign requests to staff.',
+                ])->setStatusCode(403);
+            }
+            if (! $hasRequestType) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'A request type is required.',
+                ])->setStatusCode(400);
+            }
+            if (
+                ! is_array($data)
+                || ! isset($data['request_id'], $data['assigned_to_user_id'])
+                || ! is_scalar($data['request_id'])
+                || ! is_scalar($data['assigned_to_user_id'])
+                || ! ctype_digit((string) $data['request_id'])
+                || ! ctype_digit((string) $data['assigned_to_user_id'])
+            ) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'A valid request and staff member must be selected.',
+                ])->setStatusCode(400);
+            }
+
+            $notes = $data['assignment_notes'] ?? '';
+            if (! is_string($notes) || mb_strlen($notes) > 1000) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Assignment notes must be 1,000 characters or fewer.',
+                ])->setStatusCode(400);
+            }
+
+            return $this->assignRequestToSupervisedStaff(
+                (int) $data['request_id'],
+                (int) $data['assigned_to_user_id'],
+                trim($notes),
+                (string) $requestType,
+                (int) $user->id
+            );
+        }
 
         if (! $riskLevel) {
             return $this->response->setJSON([
@@ -350,7 +375,6 @@ final class TaskAssignmentController extends BaseController
             ])->setStatusCode(400);
         }
 
-        $user = auth()->user();
         $db = db_connect();
         $isTriads = $user->inGroup('triads');
 
@@ -398,8 +422,8 @@ final class TaskAssignmentController extends BaseController
             ])->setStatusCode(409);
         }
 
-        // High Risk: eligible groups are the department chiefs, superuser, and admin.
-        $eligibleGroups = ['chief_ict', 'chief_mis', 'superuser', 'admin'];
+        // High Risk: eligible groups are the chiefs, superuser, and admin.
+        $eligibleGroups = ['chief_ict', 'chief_mis', 'superadmin', 'superuser', 'admin'];
 
         $isEligibleSupervisor = $db->table('users')
             ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
@@ -441,8 +465,10 @@ final class TaskAssignmentController extends BaseController
             );
         }
 
-        // Also persist risk_level='high' on the request table itself
-        $this->setRequestRiskLevel($requestType, $requestId, 'high');
+        // Only persist risk_level='high' on the request table when assignment succeeded
+        if (! empty($result['success'])) {
+            $this->setRequestRiskLevel($requestType, $requestId, 'high');
+        }
 
         $statusCode = $result['success'] ? 200 : 500;
 
@@ -450,6 +476,100 @@ final class TaskAssignmentController extends BaseController
             'success' => $result['success'],
             'action' => 'assign_supervisor',
             'message' => $result['message'] ?? 'Supervisor assigned.',
+            'assignment_id' => $result['assignment_id'] ?? null,
+        ])->setStatusCode($statusCode);
+    }
+
+    /**
+     * Assign an unassigned request to a staff member supervised by the chief.
+     */
+    private function assignRequestToSupervisedStaff(
+        int $requestId,
+        int $assignedToUserId,
+        string $notes,
+        string $requestType,
+        int $assignedByUserId
+    ): \CodeIgniter\HTTP\ResponseInterface {
+        $tables = [
+            'id_request' => ['table' => 'id_requests', 'terminal' => ['released', 'rejected', 'cancelled']],
+            'replacement' => ['table' => 'id_requests', 'terminal' => ['completed', 'cancelled', 'closed', 'rejected', 'released']],
+            'reset' => ['table' => 'reset_requests', 'terminal' => ['closed', 'rejected']],
+            'repair_request' => ['table' => 'repair_requests', 'terminal' => ['completed', 'rejected', 'cancelled']],
+            'institutional_email_request' => ['table' => 'institutional_email_requests', 'terminal' => ['completed', 'rejected', 'cancelled']],
+        ];
+        if ($requestId < 1 || $assignedToUserId < 1 || ! isset($tables[$requestType])) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'The request type or assignment details are invalid.',
+            ])->setStatusCode(400);
+        }
+
+        $db = db_connect();
+        $eligibleStaff = $db->table('staff_profiles')
+            ->join('users', 'users.id = staff_profiles.user_id')
+            ->where('staff_profiles.user_id', $assignedToUserId)
+            ->where('staff_profiles.supervisor_user_id', $assignedByUserId)
+            ->where('staff_profiles.deleted_at', null)
+            ->where('users.active', 1)
+            ->where('users.deleted_at', null)
+            ->countAllResults() > 0;
+        $hasIneligibleRole = $db->table('auth_groups_users')
+            ->where('user_id', $assignedToUserId)
+            ->whereIn('group', ['chief_ict', 'chief_mis', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
+            ->countAllResults() > 0;
+        if (! $eligibleStaff || $hasIneligibleRole) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'The selected staff member is not active under your supervision.',
+            ])->setStatusCode(403);
+        }
+
+        $request = $db->table($tables[$requestType]['table'])
+            ->where('id', $requestId)
+            ->where('deleted_at', null)
+            ->get()
+            ->getRowArray();
+        if (
+            $request === null
+            || ($requestType === 'id_request' && ($request['type'] ?? null) === 'replacement')
+            || ($requestType === 'replacement' && ($request['type'] ?? null) !== 'replacement')
+        ) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'The selected request could not be found.',
+            ])->setStatusCode(404);
+        }
+        if (in_array(strtolower((string) ($request['status'] ?? '')), $tables[$requestType]['terminal'], true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'This request is already complete and cannot be assigned.',
+            ])->setStatusCode(409);
+        }
+        if ($this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff') !== null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'This request has already been assigned to staff.',
+            ])->setStatusCode(409);
+        }
+
+        $riskLevel = in_array($request['risk_level'] ?? null, ['high', 'low'], true)
+            ? $request['risk_level']
+            : null;
+        $result = $this->taskService->assignTask(
+            $requestId,
+            $assignedToUserId,
+            $assignedByUserId,
+            $notes,
+            $requestType,
+            'staff',
+            $riskLevel
+        );
+        $statusCode = $result['success'] ? 200 : 422;
+
+        return $this->response->setJSON([
+            'success' => $result['success'],
+            'action' => 'assign_staff',
+            'message' => $result['message'] ?? 'Task assignment failed.',
             'assignment_id' => $result['assignment_id'] ?? null,
         ])->setStatusCode($statusCode);
     }

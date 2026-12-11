@@ -56,6 +56,21 @@ class Cookie extends BaseConfig
      */
     public bool $secure = ENVIRONMENT === 'production';
 
+    public function __construct()
+    {
+        parent::__construct();
+
+        $https = $_SERVER['HTTPS'] ?? '';
+        $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        if (
+            ENVIRONMENT === 'production'
+            || ($https !== '' && strtolower((string) $https) !== 'off')
+            || $forwardedProto === 'https'
+        ) {
+            $this->secure = true;
+        }
+    }
+
     /**
      * --------------------------------------------------------------------------
      * Cookie HTTPOnly

@@ -14,7 +14,7 @@
                 <div class="card-body">
                     <?php if (session()->has('success')): ?>
                         <div class="alert alert-success alert-dismissible fade show">
-                            <i class="bi bi-check-circle"></i> <?= session('success') ?>
+                            <i class="bi bi-check-circle"></i> <?= esc((string) session('success')) ?>
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
                         </div>
                     <?php endif; ?>
@@ -22,7 +22,7 @@
                     <?php if (session()->has('error')): ?>
                         <div class="alert alert-danger alert-dismissible fade show">
                             <i class="bi bi-exclamation-triangle"></i> 
-                            <pre class="mb-0" style="white-space: pre-wrap;"><?= session('error') ?></pre>
+                            <pre class="mb-0" style="white-space: pre-wrap;"><?= esc((string) session('error')) ?></pre>
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
                         </div>
                     <?php endif; ?>

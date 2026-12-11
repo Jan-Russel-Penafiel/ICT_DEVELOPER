@@ -26,8 +26,10 @@ final class AccountsController extends BaseController
 
     public function index(): string
     {
+        $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
+
         return view('staff/accounts', [
-            'requests' => $this->institutionalEmailRequests->newestFirst((int) auth()->id()),
+            'requests' => $this->institutionalEmailRequests->newestFirst(staff_filter_user_id(), $supervisedStaffIds),
         ]);
     }
 
@@ -218,10 +220,15 @@ final class AccountsController extends BaseController
     public function downloadSource(int $id)
     {
         $source = $this->accountService->sourceFilePath($id);
-        return $this->response
-            ->setHeader('Content-Type', mime_content_type($source['path']) ?: 'application/octet-stream')
-            ->setHeader('Content-Disposition', 'attachment; filename="' . str_replace('"', '', $source['name']) . '"')
-            ->setBody((string) file_get_contents($source['path']));
+        $download = $this->response->download($source['path'], null);
+        if ($download === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        return $download
+            ->setFileName($source['name'])
+            ->setHeader('Content-Type', 'application/octet-stream')
+            ->setHeader('X-Content-Type-Options', 'nosniff');
     }
 
     public function updateBatch(int $id)
@@ -252,8 +259,8 @@ final class AccountsController extends BaseController
     }
 
     public function resets(): string { 
-        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
-        return view('staff/resets', ['requests' => $this->resetService->all(staff_filter_user_id(), $departmentStaffIds)]); 
+        $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
+        return view('staff/resets', ['requests' => $this->resetService->all(staff_filter_user_id(), $supervisedStaffIds)]);
     }
 
     public function updateReset(int $id)

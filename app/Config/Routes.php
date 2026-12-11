@@ -5,14 +5,16 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 $routes->get('id', 'Home::id');
+$routes->get('profile', 'ProfileController::index', ['filter' => 'auth']);
+$routes->post('profile', 'ProfileController::update', ['filter' => 'auth']);
 $routes->get('privacy-policy', 'PolicyController::privacy');
 $routes->get('terms-and-conditions', 'PolicyController::terms');
 $routes->get('cookie-policy', 'PolicyController::cookies');
 $routes->get('refund-policy', 'PolicyController::refunds');
 
-// Keep Shield's named magic-link route available for compatibility with any
-// cached/overridden login view. The Auth config keeps it hidden by default.
-service('auth')->routes($routes, ['except' => ['register']]);
+// Keep Shield's login routes while excluding open registration, magic-link, and GET logout.
+service('auth')->routes($routes, ['except' => ['register', 'magic-link', 'logout']]);
+$routes->post('logout', '\CodeIgniter\Shield\Controllers\LoginController::logoutAction', ['as' => 'logout']);
 
 $routes->get('auth/google', 'GoogleAuth::redirectToGoogle');
 $routes->get('auth/google/callback', 'GoogleAuth::callback');
@@ -53,17 +55,17 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->post('ids/(:num)/edit', 'Staff\IdController::updateRequest/$1', ['filter' => 'group:admin,ict']);
     $routes->post('ids/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:admin']);
     $routes->get('ids/export', 'Staff\IdController::export', ['filter' => 'group:admin,ict']);
-    $routes->get('replacements', 'Staff\IdController::replacements', ['filter' => 'group:superuser,admin,ict,id_staff,cashier,chief_ict,chief_mis,superstaff,ict_director,information_system_analyst,technical_staff_ict']);
-    $routes->post('replacements', 'Staff\IdController::recordReplacement', ['filter' => 'group:superuser,admin,cashier']);
-    $routes->post('replacements/(:num)/mark-paid', 'Staff\IdController::markReplacementPaid/$1', ['filter' => 'group:superuser,admin,ict,cashier,chief_ict,chief_mis,mit_chairperson,mis_chairperson,superstaff,ict_director']);
-    $routes->get('replacements/(:num)/receipt', 'Staff\IdController::printReplacementReceipt/$1', ['filter' => 'group:superuser,admin,ict,cashier,chief_ict,chief_mis,mit_chairperson,mis_chairperson,superstaff,ict_director']);
-    $routes->post('replacements/(:num)/edit', 'Staff\IdController::updateReplacement/$1', ['filter' => 'group:superuser,admin,cashier']);
-    $routes->post('replacements/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:superuser,admin']);
-    $routes->get('accounts', 'Staff\AccountsController::index');
-    $routes->post('accounts/institutional-email', 'Staff\AccountsController::createInstitutionalEmailRequest', ['filter' => 'group:admin,ict']);
-    $routes->post('accounts/institutional-email/(:num)/edit', 'Staff\AccountsController::updateInstitutionalEmailRequest/$1', ['filter' => 'group:admin,ict']);
-    $routes->post('accounts/institutional-email/(:num)/status', 'Staff\AccountsController::changeInstitutionalEmailStatus/$1');
-    $routes->post('accounts/institutional-email/(:num)/delete', 'Staff\AccountsController::deleteInstitutionalEmailRequest/$1', ['filter' => 'group:admin']);
+    $routes->get('replacements', 'Staff\IdController::replacements', ['filter' => 'group:superadmin,superuser,admin,ict,id_staff,cashier,chief_ict,chief_mis,superstaff,ict_director,information_system_analyst,technical_staff_ict']);
+    $routes->post('replacements', 'Staff\IdController::recordReplacement', ['filter' => 'group:superadmin,superuser,admin,cashier']);
+    $routes->post('replacements/(:num)/mark-paid', 'Staff\IdController::markReplacementPaid/$1', ['filter' => 'group:superadmin,superuser,admin,cashier']);
+    $routes->get('replacements/(:num)/receipt', 'Staff\IdController::printReplacementReceipt/$1', ['filter' => 'group:superadmin,superuser,admin,ict,cashier,chief_ict,chief_mis,superstaff,ict_director']);
+    $routes->post('replacements/(:num)/edit', 'Staff\IdController::updateReplacement/$1', ['filter' => 'group:superadmin,superuser,admin,cashier']);
+    $routes->post('replacements/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:superadmin,superuser,admin']);
+    $routes->get('accounts', 'Staff\AccountsController::index', ['filter' => 'group:superadmin,admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->post('accounts/institutional-email', 'Staff\AccountsController::createInstitutionalEmailRequest', ['filter' => 'group:superadmin,admin,ict']);
+    $routes->post('accounts/institutional-email/(:num)/edit', 'Staff\AccountsController::updateInstitutionalEmailRequest/$1', ['filter' => 'group:superadmin,admin,ict']);
+    $routes->post('accounts/institutional-email/(:num)/status', 'Staff\AccountsController::changeInstitutionalEmailStatus/$1', ['filter' => 'group:superadmin,admin,ict,chief_ict,chief_mis,superstaff,ict_director,information_system_analyst,technical_staff_ict']);
+    $routes->post('accounts/institutional-email/(:num)/delete', 'Staff\AccountsController::deleteInstitutionalEmailRequest/$1', ['filter' => 'group:superadmin,admin']);
     $routes->post('accounts/individual', 'Staff\AccountsController::createIndividual', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/individual/(:num)/edit', 'Staff\AccountsController::updateIndividual/$1', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/individual/(:num)/delete', 'Staff\AccountsController::deleteIndividual/$1', ['filter' => 'group:admin']);
@@ -75,10 +77,10 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->post('accounts/(:num)/edit', 'Staff\AccountsController::updateBatch/$1', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/(:num)/status', 'Staff\AccountsController::changeBatchStatus/$1', ['filter' => 'group:admin,ict']);
     $routes->post('accounts/(:num)/delete', 'Staff\AccountsController::deleteBatch/$1', ['filter' => 'group:admin']);
-    $routes->get('users', 'Staff\StaffAccountsController::index', ['filter' => 'group:admin,ict_director,chief_ict,chief_mis,superstaff']);
-    $routes->post('users', 'Staff\StaffAccountsController::create', ['filter' => 'group:admin,ict_director,chief_ict,chief_mis,superstaff']);
-    $routes->post('users/(:num)/edit', 'Staff\StaffAccountsController::update/$1', ['filter' => 'group:admin,ict_director,chief_ict,chief_mis,superstaff']);
-    $routes->post('users/(:num)/delete', 'Staff\StaffAccountsController::delete/$1', ['filter' => 'group:admin,ict_director,chief_ict,chief_mis,superstaff']);
+    $routes->get('users', 'Staff\StaffAccountsController::index', ['filter' => 'group:superadmin,admin,ict_director']);
+    $routes->post('users', 'Staff\StaffAccountsController::create', ['filter' => 'group:superadmin,admin,ict_director']);
+    $routes->post('users/(:num)/edit', 'Staff\StaffAccountsController::update/$1', ['filter' => 'group:superadmin,admin,ict_director']);
+    $routes->post('users/(:num)/delete', 'Staff\StaffAccountsController::delete/$1', ['filter' => 'group:superadmin,admin,ict_director']);
     $routes->get('resets', 'Staff\AccountsController::resets', ['filter' => 'group:admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,information_system_analyst,technical_staff_ict']);
     $routes->post('resets/(:num)/status', 'Staff\AccountsController::changeReset/$1', ['filter' => 'group:admin,ict,chief_ict,chief_mis,information_system_analyst,technical_staff_ict']);
     $routes->post('resets/(:num)/edit', 'Staff\AccountsController::updateReset/$1', ['filter' => 'group:admin,ict']);
@@ -106,12 +108,12 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->post('my-staff/(:num)/remove', 'Staff\StaffManagementController::removeStaff/$1', ['filter' => 'group:ict_director,chief_ict,chief_mis,superstaff']);
     $routes->get('my-staff/(:num)/details', 'Staff\StaffManagementController::getStaffDetails/$1', ['filter' => 'group:ict_director,chief_ict,chief_mis,superstaff']);
 
-    // My Task routes for Staff Members (accessible to all authenticated staff)
-    $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'auth']);
-    $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'auth']);
-    $routes->post('my-task/take', 'Staff\MyTaskController::takeTask', ['filter' => 'auth']);
-    $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'auth']);
-    $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'auth']);
+    // My Task routes for operational Staff Members (excludes cashier/registrar)
+    $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'group:superadmin,admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'group:superadmin,admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->post('my-task/take', 'Staff\MyTaskController::takeTask', ['filter' => 'group:superadmin,admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'group:superadmin,admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'group:superadmin,admin,ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
 
     // Accomplished Reports for ICT Director
     $routes->get('accomplished-reports', 'Staff\AccomplishedReportsController::index', ['filter' => 'group:ict_director']);
@@ -125,15 +127,15 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->get('notifications/recent', 'Staff\NotificationsController::getRecent', ['filter' => 'auth']);
     $routes->post('notifications/(:num)/mark-read', 'Staff\NotificationsController::markAsRead/$1', ['filter' => 'auth']);
     $routes->post('notifications/mark-all-read', 'Staff\NotificationsController::markAllAsRead', ['filter' => 'auth']);
-    $routes->get('notifications/cleanup', 'Staff\NotificationsController::cleanup', ['filter' => 'group:superadmin,ict_director']);
+    $routes->post('notifications/cleanup', 'Staff\NotificationsController::cleanup', ['filter' => 'group:superadmin,admin,ict_director']);
     
-    // Email Test routes (accessible to all authenticated staff)
-    $routes->get('email-test', 'Staff\EmailTestController::index', ['filter' => 'auth']);
-    $routes->post('email-test/send', 'Staff\EmailTestController::sendTest', ['filter' => 'auth']);
+    // Email Test routes (restricted to administrators)
+    $routes->get('email-test', 'Staff\EmailTestController::index', ['filter' => 'group:superadmin,admin,ict_director']);
+    $routes->post('email-test/send', 'Staff\EmailTestController::sendTest', ['filter' => 'group:superadmin,admin,ict_director']);
     
-    // Email Diagnostics routes (accessible to all authenticated staff)
-    $routes->get('email-diagnostics', 'Staff\EmailDiagnosticsController::index', ['filter' => 'auth']);
-    $routes->post('email-diagnostics/test-all', 'Staff\EmailDiagnosticsController::testAllNotifications', ['filter' => 'auth']);
+    // Email Diagnostics routes (restricted to administrators)
+    $routes->get('email-diagnostics', 'Staff\EmailDiagnosticsController::index', ['filter' => 'group:superadmin,admin,ict_director']);
+    $routes->post('email-diagnostics/test-all', 'Staff\EmailDiagnosticsController::testAllNotifications', ['filter' => 'group:superadmin,admin,ict_director']);
     
     // Activity Logs routes (accessible to all authenticated staff)
     $routes->get('activity-logs', 'Staff\ActivityLogsController::index', ['filter' => 'auth']);

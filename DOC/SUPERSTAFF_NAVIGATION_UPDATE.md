@@ -159,7 +159,7 @@ When logged in as `superstaff`, the following navigation items are visible:
 
 ## Testing Checklist
 
-After logging in as `superstaff` (password: `12345678`), verify:
+After logging in as `superstaff` (password: `<REDACTED_USE_SPARK_RESET_COMMAND>`), verify:
 
 ### Navigation Visibility
 - [ ] Overview link appears

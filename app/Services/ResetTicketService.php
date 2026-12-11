@@ -12,7 +12,7 @@ final class ResetTicketService
 {
     public function __construct(private readonly ResetRequestModel $requests = new ResetRequestModel()) {}
 
-    public function all(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array { return $this->requests->newestFirst($filterByAssignedUserId, $departmentStaffIds); }
+    public function all(?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array { return $this->requests->newestFirst($filterByAssignedUserId, $supervisedStaffIds); }
 
     public function update(int $id, array $data): void
     {
@@ -118,45 +118,28 @@ final class ResetTicketService
     }
     
     /**
-     * Notify chairpersons (MIT/MIS) when their department staff updates reset ticket status
+     * Notify the supervising chief when their staff member updates a reset ticket.
      */
     private function notifyChairpersonsForResetUpdate(int $staffId, int $requestId, array $notificationData, $notificationModel): void
     {
         try {
-            // Get staff member's department
+            // Resolve the staff member's supervising chief.
             $staffProfileModel = new \App\Models\StaffProfileModel();
-            $staffProfile = $staffProfileModel->where('user_id', $staffId)->first();
-            
-            if (!$staffProfile || empty($staffProfile['department'])) {
+            $supervisorId = $staffProfileModel->getSupervisorForUser($staffId);
+            if ($supervisorId === null || $supervisorId === $staffId) {
                 return;
             }
-            
-            $department = $staffProfile['department'];
-            $userModel = auth()->getProvider();
-            
-            // Determine which chairperson group to notify based on department
-            $chairpersonGroup = null;
-            if (strtoupper($department) === 'MIT') {
-                $chairpersonGroup = 'chief_ict';
-            } elseif (strtoupper($department) === 'MIS') {
-                $chairpersonGroup = 'chief_mis';
-            }
-            
-            if ($chairpersonGroup === null) {
+
+            $supervisor = auth()->getProvider()->findById($supervisorId);
+            if (
+                $supervisor === null
+                || ! $supervisor->active
+                || ! ($supervisor->inGroup('chief_ict') || $supervisor->inGroup('chief_mis'))
+            ) {
                 return;
             }
-            
-            // Get all users in the chairperson group
-            $db = db_connect();
-            $chairpersons = $db->table('users')
-                ->select('users.id')
-                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                ->where('auth_groups_users.group', $chairpersonGroup)
-                ->where('users.active', 1)
-                ->get()
-                ->getResultArray();
-            
-            // Notify each chairperson
+
+            $chairpersons = [['id' => $supervisorId]];
             foreach ($chairpersons as $chairperson) {
                 $chairpersonId = (int) $chairperson['id'];
                 

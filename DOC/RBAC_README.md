@@ -53,18 +53,17 @@ php -l app/Controllers/Staff/IdController.php
 Run the SQL queries from `RBAC_SETUP_SQL.sql` to:
 
 1. Check current staff profiles
-2. Assign staff to departments (MIT or MIS)
+2. Link staff profiles to an MIT or MIS chief
 3. Verify task assignments
 
 ```sql
--- Example: Assign staff to MIT
-UPDATE staff_profiles 
-SET department = 'MIT' 
+-- Replace each placeholder with an active chief's user ID.
+UPDATE staff_profiles
+SET supervisor_user_id = <mit_chief_user_id>
 WHERE user_id IN (5, 12, 18, 23);
 
--- Example: Assign staff to MIS
-UPDATE staff_profiles 
-SET department = 'MIS' 
+UPDATE staff_profiles
+SET supervisor_user_id = <mis_chief_user_id>
 WHERE user_id IN (7, 9, 15, 20);
 ```
 
@@ -189,35 +188,38 @@ WHERE assigned_to_user_id = 5               -- Only own ID
 
 ## 🛠️ Troubleshooting
 
-### Issue: Chairperson sees no tasks
+### Issue: Chief sees no tasks
 
 **Possible Causes:**
-1. No staff assigned to their department
-2. User not in chairperson group
-3. All tasks assigned to other departments
+1. No staff are linked to the chief's user ID
+2. User is not in the appropriate chief group
+3. All tasks are assigned outside the chief's supervision
 
 **Solution:**
 ```sql
--- Check department staff
-SELECT * FROM staff_profiles WHERE department = 'MIT';
+-- Check staff linked to the MIT chief role
+SELECT sp.* FROM staff_profiles sp
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id
+WHERE chief.group = 'chief_ict';
 
 -- Check user groups
-SELECT * FROM auth_groups_users WHERE user_id = <chairperson_id>;
+SELECT * FROM auth_groups_users WHERE user_id = <chief_user_id>;
 ```
 
-### Issue: Chairperson sees wrong department's tasks
+### Issue: Chief sees another team's tasks
 
 **Possible Causes:**
-1. Staff assigned to wrong department
+1. Staff linked to the wrong supervisor
 2. Multiple group assignments
 
 **Solution:**
 ```sql
--- Verify staff departments
-SELECT u.username, sp.department 
+-- Verify staff supervisor roles
+SELECT u.username, chief.group AS supervisor_role
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
-WHERE sp.department IN ('MIT', 'MIS');
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id
+WHERE chief.group IN ('chief_ict', 'chief_mis');
 ```
 
 ### Issue: Staff member sees unassigned tasks
@@ -245,17 +247,17 @@ SELECT group FROM auth_groups_users WHERE user_id = <staff_id>;
 
 ### Common Questions
 
-**Q: Can a staff member be in both departments?**  
-A: No, each staff member should be assigned to only one department (MIT or MIS).
+**Q: Can a staff member belong to both chief teams?**
+A: No, each staff profile has one `supervisor_user_id`.
 
-**Q: Can chairpersons assign tasks to other departments?**  
-A: No, they can only assign to staff in their own department.
+**Q: Can chiefs assign tasks to another chief's staff?**
+A: No, they can assign only to staff linked to their own user ID.
 
-**Q: Do admins need department assignments?**  
-A: No, admins bypass department filtering and see everything.
+**Q: Do admins need a supervisor assignment?**
+A: No, admins bypass team filtering and see everything.
 
-**Q: Can I add more departments?**  
-A: Yes! The system is designed to be scalable. See the implementation documentation for details.
+**Q: Can I add more supervisory teams?**
+A: Yes, but the supervisor-role allowlist and staff access rules must be updated.
 
 ## 📋 Implementation Status
 

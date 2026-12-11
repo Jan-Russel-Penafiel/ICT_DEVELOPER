@@ -62,7 +62,7 @@ if (! function_exists('staff_can')) {
 if (! function_exists('staff_should_filter_by_assignment')) {
     /**
      * Check whether queue pages should apply the regular staff assignment filter.
-     * Chairpersons use the department assignment scope instead.
+     * Chiefs use their supervised staff scope instead.
      * Regular staff members can only see their assigned tasks
      */
     function staff_should_filter_by_assignment(): bool
@@ -95,22 +95,29 @@ if (! function_exists('staff_filter_user_id')) {
     }
 }
 
-if (! function_exists('staff_get_department_staff_ids')) {
+if (! function_exists('staff_get_supervised_staff_ids')) {
     /**
-     * Get the assignment scope for a chairperson's request pages.
-     * Chairpersons see only requests assigned to them, including supervisor assignments.
+     * Get the assignment scope for a chief's request pages.
      */
-    function staff_get_department_staff_ids(): ?array
+    function staff_get_supervised_staff_ids(): ?array
     {
         $user = auth()->user();
         if ($user === null) return null;
         
-        // Only chairpersons and superstaff need department filtering
+        // Only chairpersons and superstaff need assignment filtering.
         if (!$user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) {
             return null;
         }
-        
-        return [(int) $user->id];
+
+        $userIds = [(int) $user->id];
+        if ($user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson')) {
+            $userIds = array_merge(
+                $userIds,
+                (new StaffProfileModel())->getUserIdsBySupervisor((int) $user->id)
+            );
+        }
+
+        return array_values(array_unique($userIds));
     }
 }
 

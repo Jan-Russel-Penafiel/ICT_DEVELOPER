@@ -1,0 +1,1024 @@
+/* ==========================================================================
+   SKSU-IOMS Landing Page — Repeatable Scroll Transitions, 3D Stages & Campus Map
+   ========================================================================== */
+
+:root {
+    --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --lp-ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+    --lp-emerald-700: #056237;
+    --lp-emerald-600: #087b43;
+    --lp-emerald-500: #10a35c;
+    --lp-emerald-400: #34d399;
+    --lp-emerald-300: #6ee7a0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+/* ---------- Landing Header Scroll & Hover Transitions ---------- */
+.is-landing-page .site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    transition:
+        border-color 0.38s var(--lp-ease-out),
+        box-shadow 0.38s var(--lp-ease-out),
+        transform 0.38s var(--lp-ease-out);
+}
+
+/* Pseudo-element holds backdrop-filter so mobile fixed drawer isn't trapped */
+.is-landing-page .site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgba(3, 25, 16, 0);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+    transition:
+        background-color 0.38s var(--lp-ease-out),
+        backdrop-filter 0.38s var(--lp-ease-out),
+        -webkit-backdrop-filter 0.38s var(--lp-ease-out);
+    pointer-events: none;
+}
+
+.is-landing-page.is-header-scrolled .site-header {
+    border-bottom-color: rgba(110, 231, 160, 0.18);
+    box-shadow: 0 12px 34px rgba(2, 20, 12, 0.32);
+}
+
+.is-landing-page.is-header-scrolled .site-header::before {
+    background: rgba(4, 31, 20, 0.88);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+.is-landing-page .site-header .brand {
+    transition: transform 0.28s var(--lp-ease-out), opacity 0.28s ease;
+}
+
+.is-landing-page .site-header .brand:hover {
+    transform: translateY(-1px);
+}
+
+.is-landing-page .site-header .brand img {
+    transition: transform 0.4s var(--lp-ease-spring), filter 0.3s ease;
+}
+
+.is-landing-page .site-header .brand:hover img {
+    transform: rotate(-6deg) scale(1.08);
+    filter: drop-shadow(0 4px 10px rgba(110, 231, 160, 0.35));
+}
+
+.is-landing-page .site-header .site-nav a {
+    position: relative;
+    transition:
+        background-color 0.25s var(--lp-ease-out),
+        color 0.25s ease,
+        transform 0.25s var(--lp-ease-out),
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.is-landing-page .site-header .site-nav a:hover {
+    transform: translateY(-1px);
+}
+
+/* ---------- Landing Page Base ---------- */
+.landing-page {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-height: 100vh;
+    max-width: 100%;
+    margin: 0;
+    overflow-x: clip;
+    background: #f6faf7;
+    color: #12261c;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+
+.landing-shell {
+    width: min(1180px, calc(100% - 40px));
+    margin-inline: auto;
+}
+
+#available-services {
+    scroll-margin-top: 76px;
+}
+
+/* ---------- Repeatable Bidirectional & Continuous Scroll Animations ---------- */
+html.js-anim-ready [data-animate] {
+    --scroll-shift: 0px;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition:
+        opacity 0.5s var(--lp-ease-out) 0ms,
+        transform 0.55s var(--lp-ease-out) 0ms;
+}
+
+html.js-anim-ready [data-animate="fade-up"] {
+    transform: translate3d(0, 40px, 0) scale(0.98);
+}
+
+html.js-anim-ready [data-animate="fade-up"].is-above {
+    transform: translate3d(0, -32px, 0) scale(0.98);
+}
+
+html.js-anim-ready [data-animate="fade-right"] {
+    transform: translate3d(-36px, 0, 0) scale(0.98);
+}
+
+html.js-anim-ready [data-animate="fade-right"].is-above {
+    transform: translate3d(-28px, -18px, 0) scale(0.98);
+}
+
+html.js-anim-ready [data-animate="fade-left"] {
+    transform: translate3d(36px, 0, 0) scale(0.98);
+}
+
+html.js-anim-ready [data-animate="fade-left"].is-above {
+    transform: translate3d(28px, -18px, 0) scale(0.98);
+}
+
+html.js-anim-ready [data-animate="scale-in"] {
+    transform: translate3d(0, 32px, 0) scale(0.94);
+}
+
+html.js-anim-ready [data-animate="scale-in"].is-above {
+    transform: translate3d(0, -26px, 0) scale(0.94);
+}
+
+html.js-anim-ready [data-animate].is-visible {
+    opacity: 1;
+    transform: translate3d(0, var(--scroll-shift, 0px), 0) scale(1);
+}
+
+html.js-anim-ready [data-animate][data-anim-delay="0"].is-visible { transition-delay: 0ms; }
+html.js-anim-ready [data-animate][data-anim-delay="60"].is-visible { transition-delay: 60ms; }
+html.js-anim-ready [data-animate][data-anim-delay="70"].is-visible { transition-delay: 70ms; }
+html.js-anim-ready [data-animate][data-anim-delay="90"].is-visible { transition-delay: 90ms; }
+html.js-anim-ready [data-animate][data-anim-delay="100"].is-visible { transition-delay: 100ms; }
+html.js-anim-ready [data-animate][data-anim-delay="120"].is-visible { transition-delay: 120ms; }
+html.js-anim-ready [data-animate][data-anim-delay="140"].is-visible { transition-delay: 140ms; }
+html.js-anim-ready [data-animate][data-anim-delay="150"].is-visible { transition-delay: 150ms; }
+html.js-anim-ready [data-animate][data-anim-delay="180"].is-visible { transition-delay: 180ms; }
+html.js-anim-ready [data-animate][data-anim-delay="210"].is-visible { transition-delay: 210ms; }
+html.js-anim-ready [data-animate][data-anim-delay="240"].is-visible { transition-delay: 240ms; }
+html.js-anim-ready [data-animate][data-anim-delay="280"].is-visible { transition-delay: 280ms; }
+html.js-anim-ready [data-animate][data-anim-delay="350"].is-visible { transition-delay: 350ms; }
+}
+
+/* While actively scrolling, remove transform delay on visible elements so continuous parallax is instant & silky */
+html.js-anim-ready body.is-scrolling [data-animate].is-visible:not(.landing-service) {
+    transition:
+        opacity 0.55s var(--lp-ease-out) 0ms,
+        transform 0.18s ease-out 0ms;
+}
+
+/* ---------- Local Scoped 3D Canvases (Always Transparent, Never Fullscreen) ---------- */
+.slot-3d-canvas,
+#hero-3d-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: transparent !important;
+    pointer-events: none;
+}
+
+/* ---------- HERO SECTION ---------- */
+.landing-hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 100vh;
+    padding: clamp(80px, 10vh, 112px) 0 clamp(48px, 7vh, 76px);
+    background:
+        radial-gradient(980px 540px at 85% 12%, rgba(52, 211, 153, 0.28), transparent 62%),
+        radial-gradient(880px 580px at -8% 110%, rgba(16, 163, 92, 0.48), transparent 58%),
+        linear-gradient(135deg, #041f14 0%, #065f36 52%, #087b43 100%);
+    color: #fff;
+    overflow: hidden;
+}
+
+.landing-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(110, 231, 160, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(110, 231, 160, 0.055) 1px, transparent 1px);
+    background-size: 52px 52px;
+    pointer-events: none;
+}
+
+.landing-hero::after {
+    content: "";
+    position: absolute;
+    right: -8vw;
+    bottom: -16vw;
+    width: min(48vw, 640px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(74, 222, 128, 0.22), transparent 66%);
+    animation: heroOrbPulse 9s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+@keyframes heroOrbPulse {
+    from { transform: translate3d(0, 0, 0) scale(1); opacity: 0.75; }
+    to { transform: translate3d(-24px, -18px, 0) scale(1.08); opacity: 1; }
+}
+
+.landing-hero-inner {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: clamp(32px, 4.5vw, 64px);
+    align-items: center;
+}
+
+.hero-copy {
+    display: grid;
+    justify-items: start;
+    max-width: 610px;
+}
+
+.hero-copy h1 {
+    margin: 0;
+    font-size: clamp(38px, 5.3vw, 64px);
+    font-weight: 850;
+    line-height: 1.07;
+    letter-spacing: -0.04em;
+    color: #fff;
+    text-shadow: 0 6px 28px rgba(2, 30, 15, 0.45);
+}
+
+.hero-copy h1 .hl {
+    background: linear-gradient(120deg, #ffffff 0%, #a7f3d0 45%, #4ade80 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding: 0 0.04em;
+}
+
+.hero-lede {
+    max-width: 520px;
+    margin: 22px 0 0;
+    color: #d3efdf;
+    font-size: clamp(15px, 1.5vw, 17.5px);
+    line-height: 1.7;
+}
+
+/* Hero CTA Buttons */
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+}
+
+.landing-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 50px;
+    padding: 13px 24px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        transform 0.28s var(--lp-ease-spring),
+        box-shadow 0.28s var(--lp-ease-out),
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        color 0.25s ease;
+}
+
+.landing-btn::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -110%;
+    width: 75%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.36), transparent);
+    transform: skewX(-22deg);
+    transition: left 0.65s var(--lp-ease-out);
+    pointer-events: none;
+}
+
+.landing-btn:hover::before {
+    left: 145%;
+}
+
+.landing-btn:active {
+    transform: translateY(0) scale(0.97) !important;
+}
+
+.landing-btn-arrow {
+    display: inline-block;
+    transition: transform 0.28s var(--lp-ease-spring);
+}
+
+.landing-btn:hover .landing-btn-arrow {
+    transform: translateX(4px);
+}
+
+.landing-primary {
+    background: #ffffff;
+    border: 1px solid #ffffff;
+    color: #055a32;
+    box-shadow: 0 14px 32px rgba(2, 28, 14, 0.38);
+}
+
+.landing-primary:hover {
+    background: #e6fbf0;
+    border-color: #e6fbf0;
+    color: #044626;
+    transform: translateY(-3px);
+    box-shadow: 0 20px 38px rgba(2, 28, 14, 0.48), 0 0 0 4px rgba(110, 231, 160, 0.2);
+}
+
+.landing-secondary {
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.landing-secondary:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(167, 243, 208, 0.65);
+    color: #ffffff;
+    transform: translateY(-3px);
+    box-shadow: 0 14px 28px rgba(2, 28, 14, 0.28);
+}
+
+/* ---------- HERO THREE.JS 3D ICT COIN-TOSS STAGE ---------- */
+.hero-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    margin-top: -64px;
+}
+
+.hero-3d-stage {
+    position: relative;
+    width: 100%;
+    max-width: 540px;
+    aspect-ratio: 1 / 1.05;
+    min-height: 410px;
+    border-radius: 32px;
+    border: 0;
+    background: radial-gradient(circle at 50% 54%, rgba(74, 222, 128, 0.22) 0%, rgba(16, 163, 92, 0.08) 44%, transparent 72%);
+    overflow: visible;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+}
+
+.hero-3d-stage:active {
+    cursor: grabbing;
+}
+
+#hero-3d-canvas {
+    z-index: 2;
+    pointer-events: none;
+}
+
+.hero-3d-fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    padding: 40px;
+    transition: opacity 0.45s var(--lp-ease-out), transform 0.45s var(--lp-ease-out);
+}
+
+body.webgl-ready .hero-3d-fallback {
+    opacity: 0;
+    transform: scale(0.88);
+    pointer-events: none;
+}
+
+.hero-visual-logo {
+    width: min(230px, 65%);
+    height: auto;
+    filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.35));
+}
+
+/* ---------- INTRO SECTION ---------- */
+.landing-section {
+    padding: clamp(68px, 8vw, 108px) 0;
+}
+
+.landing-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(260px, 0.95fr);
+    gap: clamp(36px, 7vw, 96px);
+    align-items: center;
+}
+
+.landing-intro h2,
+.landing-steps h2,
+.landing-campus-map h2 {
+    max-width: 620px;
+    margin: 0;
+    font-size: clamp(28px, 3.6vw, 44px);
+    font-weight: 850;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+    color: #0e2a1c;
+}
+
+.landing-copy {
+    color: #4b6156;
+    font-size: 16px;
+    line-height: 1.75;
+}
+
+.landing-copy p:last-child {
+    margin-bottom: 0;
+}
+
+/* ---------- SERVICES GRID WITH 3D UI MODELS & TILT TRANSITIONS ---------- */
+.landing-services-wrap {
+    padding-bottom: clamp(68px, 8vw, 108px);
+}
+
+.landing-services {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    width: min(1180px, calc(100% - 40px));
+    margin: 0 auto;
+    perspective: 1200px;
+}
+
+.landing-service {
+    --spot-x: 50%;
+    --spot-y: 50%;
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 272px;
+    padding: 24px 24px 26px;
+    border: 1px solid #dce9e1;
+    border-radius: 22px;
+    background: #ffffff;
+    color: inherit;
+    text-decoration: none;
+    box-shadow: 0 10px 28px rgba(15, 38, 26, 0.05);
+    overflow: hidden;
+    transition:
+        transform 0.45s var(--lp-ease-out),
+        opacity 0.65s var(--lp-ease-out),
+        box-shadow 0.35s var(--lp-ease-out),
+        border-color 0.3s ease;
+}
+
+html.js-anim-ready .landing-service.is-visible {
+    transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, var(--scroll-shift, 0px), 0) scale(1);
+}
+
+.landing-service.is-tilting {
+    transition:
+        transform 0.1s linear,
+        opacity 0.4s ease,
+        box-shadow 0.35s var(--lp-ease-out),
+        border-color 0.3s ease;
+}
+
+.landing-service::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        380px circle at var(--spot-x) var(--spot-y),
+        rgba(16, 163, 92, 0.10),
+        transparent 65%
+    );
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+}
+
+.landing-service::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, #087b43, #34d399, #056237);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.42s var(--lp-ease-out);
+    pointer-events: none;
+}
+
+.landing-service:hover,
+.landing-service:focus-visible {
+    transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, -7px, 0) !important;
+    border-color: #10a35c;
+    box-shadow:
+        0 22px 46px rgba(8, 123, 67, 0.15),
+        0 4px 12px rgba(8, 123, 67, 0.07);
+    outline: 0;
+}
+
+.landing-service:hover::before,
+.landing-service:focus-visible::before {
+    opacity: 1;
+}
+
+.landing-service:hover::after,
+.landing-service:focus-visible::after {
+    transform: scaleX(1);
+}
+
+.landing-service-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.landing-service-number {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #e7f6ec;
+    color: #056237;
+    font-size: 13px;
+    font-weight: 850;
+    letter-spacing: 0.05em;
+    transition:
+        background-color 0.3s var(--lp-ease-out),
+        color 0.3s ease,
+        transform 0.35s var(--lp-ease-spring),
+        box-shadow 0.3s ease;
+}
+
+.landing-service:hover .landing-service-number,
+.landing-service:focus-visible .landing-service-number {
+    background: var(--lp-emerald-600);
+    color: #ffffff;
+    transform: scale(1.08) rotate(-4deg);
+    box-shadow: 0 8px 18px rgba(8, 123, 67, 0.28);
+}
+
+/* Local 3D Viewport inside each Service Card */
+.service-3d-slot {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    margin: -8px -6px 0 0;
+    border-radius: 18px;
+    background: radial-gradient(circle at 50% 54%, rgba(16, 163, 92, 0.13), rgba(231, 246, 236, 0.35) 62%, transparent 76%);
+    display: grid;
+    place-items: center;
+    flex: 0 0 88px;
+    overflow: hidden;
+    transition: transform 0.38s var(--lp-ease-spring);
+}
+
+.landing-service:hover .service-3d-slot,
+.landing-service:focus-visible .service-3d-slot {
+    transform: scale(1.08);
+}
+
+.service-3d-fallback {
+    width: 34px;
+    height: 34px;
+    color: #087b43;
+    opacity: 0.85;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.webgl-ready .service-3d-fallback {
+    opacity: 0;
+    transform: scale(0.7);
+}
+
+.landing-service h3 {
+    position: relative;
+    margin: 0 0 8px;
+    font-size: 19px;
+    font-weight: 850;
+    letter-spacing: -0.025em;
+    color: #0e2a1c;
+    transition: color 0.25s ease;
+}
+
+.landing-service:hover h3 {
+    color: #056237;
+}
+
+.landing-service p {
+    position: relative;
+    margin: 0;
+    color: #586c62;
+    font-size: 13.75px;
+    line-height: 1.62;
+}
+
+.landing-service-cta {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 20px;
+    color: #056237;
+    font-size: 13px;
+    font-weight: 850;
+}
+
+.landing-service-cta-arrow {
+    display: inline-block;
+    transition: transform 0.3s var(--lp-ease-spring);
+}
+
+.landing-service:hover .landing-service-cta-arrow,
+.landing-service:focus-visible .landing-service-cta-arrow {
+    transform: translateX(6px);
+}
+
+/* ---------- PROCESS / WORKFLOW STEPS + 3D PIPELINE STAGE ---------- */
+.landing-steps {
+    position: relative;
+    background: linear-gradient(180deg, #ecf7f0 0%, #e1f1e7 100%);
+    overflow: hidden;
+}
+
+.landing-steps-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.92fr) minmax(0, 1.08fr);
+    gap: clamp(32px, 6vw, 84px);
+    align-items: center;
+}
+
+.workflow-3d-panel {
+    position: relative;
+    margin-top: 26px;
+    padding: 18px;
+    border-radius: 22px;
+    border: 1px solid #c6e0d0;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(235, 249, 240, 0.78));
+    box-shadow: 0 18px 42px rgba(12, 42, 26, 0.08);
+    transition: box-shadow 0.35s var(--lp-ease-out), border-color 0.35s ease;
+}
+
+.workflow-3d-panel:hover {
+    border-color: #8fd2ab;
+    box-shadow: 0 22px 50px rgba(8, 123, 67, 0.13);
+}
+
+.workflow-3d-slot {
+    position: relative;
+    width: 100%;
+    height: 230px;
+    border-radius: 16px;
+    background:
+        radial-gradient(circle at 50% 50%, rgba(16, 163, 92, 0.14), transparent 70%),
+        linear-gradient(180deg, #f4fbf7 0%, #e7f5ec 100%);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.workflow-3d-fallback {
+    width: 56px;
+    height: 56px;
+    color: #087b43;
+    opacity: 0.7;
+    transition: opacity 0.35s ease;
+}
+
+body.webgl-ready .workflow-3d-fallback {
+    opacity: 0;
+}
+
+.workflow-3d-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 4px 6px 0;
+    font-size: 12px;
+    color: #3f5c4d;
+}
+
+.workflow-3d-caption strong {
+    color: #056237;
+    font-weight: 800;
+}
+
+.workflow-stage-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #daf3e4;
+    color: #056237;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.landing-process {
+    position: relative;
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.landing-process li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 16px;
+    padding: 22px 24px;
+    border: 1px solid #d0e5d7;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 6px 18px rgba(18, 38, 28, 0.04);
+    cursor: pointer;
+    transition:
+        transform 0.45s var(--lp-ease-out),
+        opacity 0.65s var(--lp-ease-out),
+        background-color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.32s var(--lp-ease-out);
+}
+
+.landing-process li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 16px;
+    bottom: 16px;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--lp-emerald-600);
+    transform: scaleY(0);
+    transition: transform 0.32s var(--lp-ease-out);
+}
+
+.landing-process li:hover,
+.landing-process li.is-active {
+    background: #ffffff;
+    border-color: #55b982;
+    box-shadow: 0 16px 34px rgba(8, 123, 67, 0.12);
+}
+
+html.js-anim-ready .landing-process li.is-visible:hover,
+html.js-anim-ready .landing-process li.is-visible.is-active {
+    transform: translate3d(6px, 0, 0);
+}
+
+.landing-process li.is-active::before,
+.landing-process li:hover::before {
+    transform: scaleY(1);
+}
+
+.landing-process strong {
+    align-self: start;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #e4f5eb;
+    color: #056237;
+    font-size: 13px;
+    font-weight: 850;
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        transform 0.35s var(--lp-ease-spring),
+        box-shadow 0.3s ease;
+}
+
+.landing-process li.is-active strong,
+.landing-process li:hover strong {
+    background: #087b43;
+    color: #ffffff;
+    transform: scale(1.08);
+    box-shadow: 0 8px 18px rgba(8, 123, 67, 0.28);
+}
+
+.landing-process h3 {
+    margin: 0 0 5px;
+    font-size: 16.5px;
+    font-weight: 850;
+    color: #0e2a1c;
+}
+
+.landing-process p {
+    margin: 0;
+    color: #52675c;
+    font-size: 13.75px;
+    line-height: 1.62;
+}
+
+/* ---------- SULTAN KUDARAT STATE UNIVERSITY ACCESS CAMPUS MAP SECTION ---------- */
+.landing-campus-map {
+    position: relative;
+    padding: clamp(68px, 9vw, 108px) 0;
+    background:
+        radial-gradient(820px 420px at 15% 0%, rgba(46, 204, 113, 0.22), transparent 62%),
+        radial-gradient(640px 380px at 90% 100%, rgba(16, 163, 92, 0.20), transparent 60%),
+        #0a2115;
+    color: #ffffff;
+    overflow: hidden;
+}
+
+.campus-map-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.campus-map-title-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.map-pin-3d-slot {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    flex: 0 0 72px;
+    border-radius: 18px;
+    border: 1px solid rgba(110, 231, 160, 0.24);
+    background: radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.24), rgba(255, 255, 255, 0.04) 72%);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.map-pin-3d-fallback {
+    width: 30px;
+    height: 30px;
+    color: #6ee7a0;
+    transition: opacity 0.35s ease;
+}
+
+body.webgl-ready .map-pin-3d-fallback {
+    opacity: 0;
+}
+
+.landing-campus-map h2 {
+    color: #ffffff;
+    max-width: none;
+    font-size: clamp(24px, 3vw, 36px);
+}
+
+.campus-map-address {
+    margin: 6px 0 0;
+    color: #bfe3cd;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.campus-map-card {
+    width: min(100%, 860px);
+    margin-inline: auto;
+    position: relative;
+    padding: 10px;
+    border-radius: 24px;
+    border: 1px solid rgba(110, 231, 160, 0.24);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 26px 64px rgba(1, 14, 8, 0.45);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition:
+        transform 0.55s var(--lp-ease-out),
+        opacity 0.68s var(--lp-ease-out),
+        border-color 0.35s ease,
+        box-shadow 0.35s ease;
+}
+
+.campus-map-card:hover {
+    border-color: rgba(110, 231, 160, 0.5);
+    box-shadow: 0 30px 72px rgba(1, 14, 8, 0.55), 0 0 32px rgba(52, 211, 153, 0.14);
+}
+
+.campus-map-iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    height: auto;
+    border: 0;
+    border-radius: 16px;
+    background: #e8f2ec;
+}
+
+/* ---------- RESPONSIVE BREAKPOINTS ---------- */
+@media (max-width: 920px) {
+    .landing-hero-inner {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-visual {
+        margin-top: 0;
+    }
+
+    .hero-copy {
+        max-width: 100%;
+    }
+
+    .hero-3d-stage {
+        max-width: 480px;
+        min-height: 330px;
+    }
+
+    .landing-intro,
+    .landing-steps-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .landing-services {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .landing-shell,
+    .landing-services {
+        width: calc(100% - 28px);
+    }
+
+    .landing-hero {
+        padding-top: 80px;
+    }
+
+    .hero-3d-stage {
+        min-height: 290px;
+        border-radius: 22px;
+    }
+
+    .landing-services {
+        grid-template-columns: 1fr;
+    }
+
+    .landing-service {
+        min-height: auto;
+    }
+
+    .campus-map-title-group {
+        align-items: flex-start;
+    }
+}
+
+/* ---------- REDUCED MOTION ACCESSIBILITY ---------- */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    html.js-anim-ready [data-animate] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .landing-hero::after {
+        animation: none !important;
+    }
+
+    .landing-service,
+    .landing-btn,
+    .landing-btn::before,
+    .landing-process li {
+        transition: none !important;
+    }
+}

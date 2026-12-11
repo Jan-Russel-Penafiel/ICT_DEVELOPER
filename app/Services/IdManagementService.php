@@ -23,10 +23,10 @@ final class IdManagementService
     ) {
     }
 
-    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null, ?string $type = null): array
+    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null, ?string $type = null): array
     {
         return [
-            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, $type, $filterByAssignedUserId, $departmentStaffIds),
+            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, $type, $filterByAssignedUserId, $supervisedStaffIds),
             'campuses' => $this->campuses->alphabetical(),
         ];
     }
@@ -129,16 +129,36 @@ final class IdManagementService
             throw new RuntimeException('Only the assigned staff member can update this request status.');
         }
 
-        $flow = [
-            'submitted' => ['verified', 'needs_correction', 'rejected'],
-            'needs_correction' => ['verified', 'rejected'],
-            'verified' => ['printed'],
-            'paid' => ['printed'],
-            'printed' => ['released'],
-        ];
+        $isReplacement = $request['type'] === 'replacement';
+        $flow = $isReplacement
+            ? [
+                'submitted'        => ['needs_correction', 'rejected'],
+                'needs_correction' => ['rejected'],
+                'paid'             => ['verified', 'printed', 'needs_correction', 'rejected'],
+                'verified'         => ['printed'],
+                'printed'          => ['released'],
+            ]
+            : [
+                'submitted'        => ['verified', 'needs_correction', 'rejected'],
+                'needs_correction' => ['verified', 'rejected'],
+                'verified'         => ['printed'],
+                'paid'             => ['printed'],
+                'printed'          => ['released'],
+            ];
 
         if (! in_array($toStatus, $flow[$request['status']] ?? [], true)) {
+            if ($isReplacement && in_array($toStatus, ['verified', 'printed', 'released'], true) && trim((string) ($request['or_number'] ?? '')) === '') {
+                throw new RuntimeException('Lost-ID replacement payment must be recorded before verification, printing, or release.');
+            }
             throw new RuntimeException('That status change is not allowed for this request.');
+        }
+
+        if (
+            $isReplacement
+            && in_array($toStatus, ['verified', 'printed', 'released'], true)
+            && (trim((string) ($request['or_number'] ?? '')) === '' || empty($request['paid_at']))
+        ) {
+            throw new RuntimeException('Lost-ID replacement payment must be recorded before verification, printing, or release.');
         }
 
         $allowedStatuses = $registrarOnly
@@ -186,9 +206,9 @@ final class IdManagementService
         );
     }
 
-    public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
+    public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
     {
-        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement', $filterByAssignedUserId, $departmentStaffIds)];
+        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement', $filterByAssignedUserId, $supervisedStaffIds)];
     }
 
     public function replacementReceiptForPrint(int $id, ?int $campusId): array
@@ -211,33 +231,44 @@ final class IdManagementService
         $now = date('Y-m-d H:i:s');
         $orNumber = $this->generateOfficialReceiptNumber();
         $db = db_connect();
-        $db->transStart();
-        $request = $this->requests->where('student_id', $student['id'])
-            ->where('type', 'replacement')
-            ->whereIn('status', ['submitted', 'processing'])
-            ->first();
-        if ($request !== null) {
-            $id = (int) $request['id'];
-            $this->requests->update($id, [
-                'status' => 'paid',
-                'or_number' => $orNumber,
-                'paid_at' => $now,
-            ]);
-        } else {
-            $id = $this->requests->insert([
-                'student_id' => $student['id'],
-                'reference_no' => 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8))),
-                'type' => 'replacement',
-                'status' => 'paid',
-                'or_number' => $orNumber,
-                'paid_at' => $now,
-            ], true);
-        }
-        $this->statusLogs->record('id_request', (int) $id, 'paid', $request['status'] ?? null, $userId);
-        $db->transComplete();
-
-        if (! $db->transStatus()) {
-            throw new RuntimeException('Replacement payment could not be recorded.');
+        $db->transBegin();
+        try {
+            $db->query('SELECT id FROM students WHERE id = ? FOR UPDATE', [(int) $student['id']]);
+            $request = $this->requests->where('student_id', $student['id'])
+                ->where('type', 'replacement')
+                ->whereIn('status', ['submitted', 'processing'])
+                ->first();
+            if ($request !== null) {
+                $id = (int) $request['id'];
+                $this->requests->update($id, [
+                    'status' => 'paid',
+                    'or_number' => $orNumber,
+                    'paid_at' => $now,
+                ]);
+            } else {
+                $activePaid = $this->requests->where('student_id', $student['id'])
+                    ->where('type', 'replacement')
+                    ->whereIn('status', ['paid', 'verified', 'printed'])
+                    ->first();
+                if ($activePaid !== null) {
+                    throw new RuntimeException('An active paid replacement request is already in production for this student.');
+                }
+                $id = $this->requests->insert([
+                    'student_id' => $student['id'],
+                    'reference_no' => 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8))),
+                    'type' => 'replacement',
+                    'status' => 'paid',
+                    'or_number' => $orNumber,
+                    'paid_at' => $now,
+                ], true);
+            }
+            $this->statusLogs->record('id_request', (int) $id, 'paid', $request['status'] ?? null, $userId);
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new RuntimeException('Replacement payment could not be recorded.');
+            }
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            throw $exception;
         }
 
         if ($request !== null) {
@@ -254,40 +285,47 @@ final class IdManagementService
     public function markReplacementAsPaid(int $id, ?int $campusId, ?int $userId): void
     {
         $request = $this->findRequest($id, $campusId, 'replacement');
-        
-        // Check if already paid
-        if (strtolower($request['status']) === 'paid' || !empty($request['or_number'])) {
-            throw new RuntimeException('This replacement has already been marked as paid.');
-        }
 
         $now = date('Y-m-d H:i:s');
         $orNumber = $this->generateOfficialReceiptNumber();
-        
-        $db = db_connect();
-        $db->transStart();
-        
-        // Update the request with paid status and OR number
-        $this->requests->update($id, [
-            'status' => 'paid',
-            'or_number' => $orNumber,
-            'paid_at' => $now,
-        ]);
-        
-        // Log the status change
-        $this->statusLogs->record('id_request', $id, 'paid', $request['status'], $userId);
-        
-        $db->transComplete();
 
-        if (! $db->transStatus()) {
-            throw new RuntimeException('Replacement payment could not be recorded.');
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            $locked = $db->query('SELECT id, status, or_number FROM id_requests WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id])->getRowArray();
+            if ($locked === null) {
+                throw new RuntimeException('Replacement request not found.');
+            }
+            $currentStatus = strtolower((string) ($locked['status'] ?? ''));
+            if ($currentStatus === 'paid' || ! empty($locked['or_number'])) {
+                throw new RuntimeException('This replacement has already been marked as paid.');
+            }
+            if (! in_array($currentStatus, ['submitted', 'processing', 'needs_correction'], true)) {
+                throw new RuntimeException('Only pending replacement requests can be marked as paid.');
+            }
+
+            $this->requests->update($id, [
+                'status' => 'paid',
+                'or_number' => $orNumber,
+                'paid_at' => $now,
+            ]);
+
+            $this->statusLogs->record('id_request', $id, 'paid', (string) $locked['status'], $userId);
+
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new RuntimeException('Replacement payment could not be recorded.');
+            }
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            throw $exception;
         }
 
-        $this->notifyRequesterOnStatusUpdate($id, $request, 'replacement', (string) $request['status'], 'paid');
+        $this->notifyRequesterOnStatusUpdate($id, $request, 'replacement', (string) $locked['status'], 'paid');
 
         (new RequestStatusEmailNotifier())->notify(
             'replacement',
             $request,
-            (string) $request['status'],
+            (string) $locked['status'],
             'paid'
         );
     }
@@ -470,45 +508,28 @@ final class IdManagementService
     }
     
     /**
-     * Notify chairpersons (MIT/MIS) when their department staff updates ID request status
+     * Notify the supervising chief when their staff member updates an ID request.
      */
     private function notifyChairpersonsForIdUpdate(int $staffId, int $requestId, array $notificationData, string $requestType, $notificationModel): void
     {
         try {
-            // Get staff member's department
+            // Resolve the staff member's supervising chief.
             $staffProfileModel = new \App\Models\StaffProfileModel();
-            $staffProfile = $staffProfileModel->where('user_id', $staffId)->first();
-            
-            if (!$staffProfile || empty($staffProfile['department'])) {
+            $supervisorId = $staffProfileModel->getSupervisorForUser($staffId);
+            if ($supervisorId === null || $supervisorId === $staffId) {
                 return;
             }
-            
-            $department = $staffProfile['department'];
-            $userModel = auth()->getProvider();
-            
-            // Determine which chairperson group to notify based on department
-            $chairpersonGroup = null;
-            if (strtoupper($department) === 'MIT') {
-                $chairpersonGroup = 'chief_ict';
-            } elseif (strtoupper($department) === 'MIS') {
-                $chairpersonGroup = 'chief_mis';
-            }
-            
-            if ($chairpersonGroup === null) {
+
+            $supervisor = auth()->getProvider()->findById($supervisorId);
+            if (
+                $supervisor === null
+                || ! $supervisor->active
+                || ! ($supervisor->inGroup('chief_ict') || $supervisor->inGroup('chief_mis'))
+            ) {
                 return;
             }
-            
-            // Get all users in the chairperson group
-            $db = db_connect();
-            $chairpersons = $db->table('users')
-                ->select('users.id')
-                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                ->where('auth_groups_users.group', $chairpersonGroup)
-                ->where('users.active', 1)
-                ->get()
-                ->getResultArray();
-            
-            // Notify each chairperson
+
+            $chairpersons = [['id' => $supervisorId]];
             foreach ($chairpersons as $chairperson) {
                 $chairpersonId = (int) $chairperson['id'];
                 

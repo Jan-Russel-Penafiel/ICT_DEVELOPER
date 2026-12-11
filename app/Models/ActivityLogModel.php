@@ -153,12 +153,13 @@ final class ActivityLogModel extends Model
         }
 
         if (!empty($filters['search'])) {
+            $searchTerm = mb_substr(trim((string) $filters['search']), 0, 100);
             $builder->groupStart()
-                ->like('activity_logs.description', $filters['search'])
-                ->orLike('auth_identities.secret', $filters['search'])
-                ->orLike('users.username', $filters['search'])
-                ->orLike('users.full_name', $filters['search'])
-                ->orLike('auth_groups_users.group', $filters['search'])
+                ->like('activity_logs.description', $searchTerm)
+                ->orLike('auth_identities.secret', $searchTerm)
+                ->orLike('users.username', $searchTerm)
+                ->orLike('users.full_name', $searchTerm)
+                ->orLike('auth_groups_users.group', $searchTerm)
                 ->groupEnd();
         }
 
@@ -201,12 +202,13 @@ final class ActivityLogModel extends Model
         }
 
         if (!empty($filters['search'])) {
+            $searchTerm = mb_substr(trim((string) $filters['search']), 0, 100);
             $builder->groupStart()
-                ->like('activity_logs.description', $filters['search'])
-                ->orLike('auth_identities.secret', $filters['search'])
-                ->orLike('users.username', $filters['search'])
-                ->orLike('users.full_name', $filters['search'])
-                ->orLike('auth_groups_users.group', $filters['search'])
+                ->like('activity_logs.description', $searchTerm)
+                ->orLike('auth_identities.secret', $searchTerm)
+                ->orLike('users.username', $searchTerm)
+                ->orLike('users.full_name', $searchTerm)
+                ->orLike('auth_groups_users.group', $searchTerm)
                 ->groupEnd();
         }
 

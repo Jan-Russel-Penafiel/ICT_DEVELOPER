@@ -5,7 +5,7 @@
 ### 1. Change Default Password
 - [ ] Login to system at: `http://localhost/ict/login`
 - [ ] Username: `superstaff`
-- [ ] Password: `12345678`
+- [ ] Password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 - [ ] Navigate to profile/settings
 - [ ] **Optional**: Change to a stronger password for production
 - [ ] Save new password in secure password manager (if changed)

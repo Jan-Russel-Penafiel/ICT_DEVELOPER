@@ -237,12 +237,6 @@ class RbacManage extends BaseCommand
         }
         CLI::newLine();
 
-        // Department info
-        $department = $rbac->getUserDepartment($user);
-        if ($department !== null) {
-            CLI::write("Department: {$department}", 'cyan');
-        }
-
         // Special flags
         if ($rbac->isManager($user)) {
             CLI::write("Manager: Yes", 'cyan');

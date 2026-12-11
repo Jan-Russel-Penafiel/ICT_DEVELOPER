@@ -2,7 +2,7 @@
 <?php $receipt = $receipt ?? []; ?>
 <title>Official Receipt <?= esc($receipt['or_number'] ?? '') ?></title>
 <link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
-<style>
+<style <?= csp_style_nonce() ?>>
     body {
         color: #0f172a;
         font: 14px system-ui;

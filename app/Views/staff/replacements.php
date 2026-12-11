@@ -80,6 +80,7 @@ $replacementStatusTransitions = [
                     <th>Status</th>
                     <th>Risk Level</th>
                     <th>Assigned To</th>
+                    <th>Date</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -104,7 +105,7 @@ $replacementStatusTransitions = [
                         <td>
                             <?php if ($hasStaffAssignee): ?>
                                 <strong>Assigned: <?= esc(staff_account_label($item)) ?></strong>
-                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= esc(format_manila_datetime($item['assigned_at'])) ?></small><?php endif; ?>
                             <?php endif; ?>
                             <?php if ($hasSupervisorAssignee): ?>
                                 <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?> <?= esc(staff_account_label($item, 'supervisor_')) ?></strong>
@@ -113,6 +114,7 @@ $replacementStatusTransitions = [
                                 <span class="muted">Unassigned</span>
                             <?php endif; ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td>
                             <div class="row-actions"><?php if ($item['or_number'] !== null && trim((string) $item['or_number']) !== ''): ?><a class="button small outline" href="<?= site_url('staff/replacements/' . $item['id'] . '/receipt') ?>" target="_blank" rel="noopener">Print Official Receipt</a><?php endif ?>
                                 <?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="replacement-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
@@ -131,7 +133,7 @@ $replacementStatusTransitions = [
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['reference_no'],
                                             'requestType' => 'replacement',
-                                            'isAssigned' => !empty($item['assigned_to_username']),
+                                            'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
                                             'assignmentLabel' => 'Staff',
                                         ]) ?>
                                     <?php endif; ?>
@@ -140,7 +142,7 @@ $replacementStatusTransitions = [
                                 <?php if (staff_can('superuser', 'admin')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
-                            <td colspan="<?= $bulkActions !== [] ? '8' : '7' ?>">No replacement requests found.</td>
+                            <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No replacement requests found.</td>
                     </tr><?php endif ?></tbody>
         </table>
     </div>

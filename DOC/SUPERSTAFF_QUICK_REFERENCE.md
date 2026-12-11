@@ -5,7 +5,7 @@
 ```
 Username: superstaff
 Email:    superstaff@sksu.edu.ph
-Password: 12345678  (⚠️ Simple password - for development/testing)
+Password: <REDACTED_USE_SPARK_RESET_COMMAND>  (⚠️ Simple password - for development/testing)
 ```
 
 ## Quick Commands
@@ -84,7 +84,7 @@ php spark migrate:status
 
 ## Security Checklist
 
-- [ ] Password is set to `12345678` (development default)
+- [ ] Password is set to `<REDACTED_USE_SPARK_RESET_COMMAND>` (development default)
 - [ ] For production: Change to a strong password (12+ chars, mixed case, numbers, symbols)
 - [ ] Account credentials are stored securely
 - [ ] Only authorized personnel have access

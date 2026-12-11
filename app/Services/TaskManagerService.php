@@ -9,7 +9,6 @@ use App\Models\NotificationModel;
 use App\Models\AssignmentHistoryModel;
 use App\Models\InstitutionalEmailRequestModel;
 use App\Models\RepairRequestModel;
-use App\Models\StaffProfileModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
@@ -23,7 +22,6 @@ final class TaskManagerService
     private AssignmentHistoryModel $historyModel;
     private RepairRequestModel $requestModel;
     private InstitutionalEmailRequestModel $institutionalEmailRequestModel;
-    private StaffProfileModel $profileModel;
 
     public function __construct()
     {
@@ -32,7 +30,6 @@ final class TaskManagerService
         $this->historyModel = new AssignmentHistoryModel();
         $this->requestModel = new RepairRequestModel();
         $this->institutionalEmailRequestModel = new InstitutionalEmailRequestModel();
-        $this->profileModel = new StaffProfileModel();
     }
 
     /**
@@ -91,6 +88,24 @@ final class TaskManagerService
         
         try {
             $db->transBegin();
+
+            $lockTables = [
+                'id_request'                  => 'id_requests',
+                'replacement'                 => 'id_requests',
+                'reset'                       => 'reset_requests',
+                'institutional_email_request' => 'institutional_email_requests',
+                'repair_request'              => 'repair_requests',
+            ];
+            $lockTable = $lockTables[$requestType] ?? 'repair_requests';
+            if (strtolower($db->DBDriver) === 'mysqli') {
+                $db->query("SELECT id FROM `{$lockTable}` WHERE id = ? FOR UPDATE", [$requestId]);
+            }
+
+            // Prevent duplicate active assignments under concurrent requests
+            $existingActive = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, $assignmentStage);
+            if ($existingActive !== null) {
+                throw new \RuntimeException('This request already has an active assignment for this stage.');
+            }
             
             // Get request details based on type
             $request = null;
@@ -266,6 +281,18 @@ final class TaskManagerService
         
         try {
             $db->transBegin();
+
+            $lockTables = [
+                'id_request'                  => 'id_requests',
+                'replacement'                 => 'id_requests',
+                'reset'                       => 'reset_requests',
+                'institutional_email_request' => 'institutional_email_requests',
+                'repair_request'              => 'repair_requests',
+            ];
+            $lockTable = $lockTables[$requestType] ?? 'repair_requests';
+            if (strtolower($db->DBDriver) === 'mysqli') {
+                $db->query("SELECT id FROM `{$lockTable}` WHERE id = ? FOR UPDATE", [$requestId]);
+            }
             
             // Get current assignment
             $currentAssignment = $this->assignmentModel->getCurrentAssignment(
@@ -458,6 +485,18 @@ final class TaskManagerService
             return ['success' => false, 'message' => 'Request not found'];
         }
 
+        // Verify caller is the assigned staff member or a system administrator
+        $currentAssignment = $this->assignmentModel->getCurrentAssignment($requestId, 'repair_request', 'staff')
+            ?? $this->assignmentModel->getCurrentAssignment($requestId);
+        $actor = auth()->getProvider()->findById($userId);
+        $isAdminActor = $actor !== null && $actor->inGroup('superadmin', 'admin', 'ict_director');
+        if (! $isAdminActor && ($currentAssignment === null || (int) ($currentAssignment['assigned_to_user_id'] ?? 0) !== $userId)) {
+            return [
+                'success' => false,
+                'message' => 'Only the assigned staff member can update this task status.',
+            ];
+        }
+
         $currentStatus = $request['status'];
 
         if (! $this->isValidStatusTransition($currentStatus, $newStatus)) {
@@ -479,6 +518,10 @@ final class TaskManagerService
         
         try {
             $db->transBegin();
+
+            if (strtolower($db->DBDriver) === 'mysqli') {
+                $db->query('SELECT id FROM `repair_requests` WHERE id = ? FOR UPDATE', [$requestId]);
+            }
             
             // Update request status
             $updated = $this->requestModel->update($requestId, ['status' => $newStatus]);
@@ -548,10 +591,11 @@ final class TaskManagerService
             ];
         } catch (\Exception $e) {
             $db->transRollback();
+            log_message('error', 'TaskManagerService::updateTaskStatus failed: {message}', ['message' => $e->getMessage()]);
 
             return [
                 'success' => false,
-                'message' => 'Status update failed: ' . $e->getMessage(),
+                'message' => 'Status update failed. Please try again.',
             ];
         }
     }
@@ -570,11 +614,4 @@ final class TaskManagerService
         return isset($validTransitions[$fromStatus]) && in_array($toStatus, $validTransitions[$fromStatus], true);
     }
 
-    /**
-     * Get staff members for department
-     */
-    public function getStaffForDepartment(string $department): array
-    {
-        return $this->profileModel->getStaffByDepartment($department);
-    }
 }

@@ -45,7 +45,7 @@ Created a specialized SuperStaff account with combined MIT and MIS Chairperson p
 User ID:      20
 Username:     superstaff
 Email:        superstaff@sksu.edu.ph
-Password:     12345678  ⚠️ Simple password for development
+Password:     <REDACTED_USE_SPARK_RESET_COMMAND>  ⚠️ Simple password for development
 Role:         superstaff
 Status:       Active
 Campus:       All Campuses (no restriction)
@@ -214,7 +214,7 @@ SELECT * FROM staff_profiles WHERE user_id = 20;
 ## Next Steps
 
 ### For System Administrator
-1. Login with credentials: `superstaff` / `12345678`
+1. Login with credentials: `superstaff` / `<REDACTED_USE_SPARK_RESET_COMMAND>`
 2. Test login and verify access
 3. **Optional**: Change password for production use
 4. Verify permissions by accessing key features:
@@ -317,7 +317,7 @@ The SuperStaff account has been successfully created and configured with:
 
 **Login**: http://localhost/ict/login  
 **Username**: superstaff  
-**Password**: 12345678
+**Password**: <REDACTED_USE_SPARK_RESET_COMMAND>
 
 ---
 

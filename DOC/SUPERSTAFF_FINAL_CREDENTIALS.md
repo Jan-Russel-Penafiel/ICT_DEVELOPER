@@ -16,7 +16,7 @@ http://localhost/ict/login
 ### Credentials
 ```
 Username: superstaff
-Password: 12345678
+Password: <REDACTED_USE_SPARK_RESET_COMMAND>
 ```
 
 ### Account Details
@@ -38,7 +38,7 @@ http://localhost/ict/login
 
 # Enter:
 Username: superstaff
-Password: 12345678
+Password: <REDACTED_USE_SPARK_RESET_COMMAND>
 ```
 
 ### 2. Verify Access
@@ -63,7 +63,7 @@ Try these actions to confirm everything works:
 ## Password Information
 
 ### Current Password
-The password is set to **`12345678`** for easy access during development and testing.
+The password is set to **`<REDACTED_USE_SPARK_RESET_COMMAND>`** for easy access during development and testing.
 
 ### Production Usage
 If deploying to production, consider changing to a stronger password:
@@ -112,7 +112,7 @@ Ensures the account has the superstaff group assigned.
 ```bash
 php spark db:seed SuperStaffSeeder
 ```
-Recreates the account if needed (will use default password: 12345678).
+Recreates the account if needed (will use default password: <REDACTED_USE_SPARK_RESET_COMMAND>).
 
 ---
 
@@ -158,7 +158,7 @@ All documentation is in the `DOC/` folder.
 ## Security Notes
 
 ### Development/Testing
-The current password (`12345678`) is intentionally simple for:
+The current password (`<REDACTED_USE_SPARK_RESET_COMMAND>`) is intentionally simple for:
 - Easy development access
 - Quick testing
 - Demo purposes
@@ -190,10 +190,10 @@ php spark superstaff:verify
 
 # 2. Double-check credentials
 Username: superstaff  (all lowercase)
-Password: 12345678    (no spaces)
+Password: <REDACTED_USE_SPARK_RESET_COMMAND>    (no spaces)
 
 # 3. Reset password if needed
-php spark superstaff:reset-password 12345678
+php spark superstaff:reset-password <REDACTED_USE_SPARK_RESET_COMMAND>
 ```
 
 ### Missing Permissions?
@@ -249,7 +249,7 @@ A: Yes, it's stored in the database. Regular database backups will include this 
 
 Login URL: http://localhost/ict/login
 Username:  superstaff
-Password:  12345678
+Password:  <REDACTED_USE_SPARK_RESET_COMMAND>
 
 User ID:   20
 Role:      superstaff (18 permissions)
@@ -276,7 +276,7 @@ Documentation: DOC/SUPERSTAFF_*.md
 
 ### Immediate Actions
 - [x] Account created (User ID: 20)
-- [x] Password set to: 12345678
+- [x] Password set to: <REDACTED_USE_SPARK_RESET_COMMAND>
 - [x] Groups assigned: superstaff
 - [x] Permissions configured: 18 total
 - [x] Commands working: verified

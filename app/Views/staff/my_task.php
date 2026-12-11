@@ -156,7 +156,7 @@ $taskRequestPages = [
                     <th>Client / Student</th>
                     <th>Office / Campus</th>
                     <th>Status</th>
-                    <th>Assigned Date</th>
+                    <th>Date</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -212,7 +212,7 @@ $taskRequestPages = [
                     <td><?= esc($task['office']) ?></td>
                     <td><span class="chip chip-<?= esc(strtolower($task['status'])) ?>"><?= esc(ucfirst($task['status'])) ?></span></td>
                     <td>
-                        <?= date('M d, Y', strtotime($task['assigned_at'])) ?>
+                        <?= esc(format_manila_datetime($task['assigned_at'])) ?>
                         <?php if (!empty($task['assigned_by_username'])): ?>
                             <span class="row-detail">By: <?= esc(staff_account_label($task, 'assigned_by_')) ?><?= $task['assignment_stage'] === 'supervisor' ? ' (Triads - ICT In-charge)' : '' ?></span>
                         <?php endif; ?>
@@ -328,6 +328,7 @@ $taskRequestPages = [
                     <th>Risk</th>
                     <th>Status</th>
                     <th>Assigned To</th>
+                    <th>Date</th>
                     <th>Action</th>
                 </tr>
             </thead>
@@ -369,6 +370,7 @@ $taskRequestPages = [
                             <span class="muted small">Unassigned</span>
                         <?php endif; ?>
                     </td>
+                    <td><?= esc(format_manila_datetime($request['created_at'] ?? null)) ?></td>
                     <td>
                         <?php if ($request['can_take']): ?>
                             <button type="button" 
@@ -387,7 +389,7 @@ $taskRequestPages = [
                 </tr>
             <?php endforeach; ?>
             <?php if (empty($unassignedRequests)): ?>
-                <tr class="empty-row"><td colspan="8">No visible requests available in this category.</td></tr>
+                <tr class="empty-row"><td colspan="9">No visible requests available in this category.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>
@@ -395,7 +397,7 @@ $taskRequestPages = [
 </section>
 <?php endif; ?>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 /* Staff-Visible Requests - Take button emphasis */
 .take-task-btn{
     background:var(--forest);
@@ -520,7 +522,7 @@ $taskRequestPages = [
 <?php endif; ?>
 <?php endforeach; ?>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 /* Completed Tasks Controls */
 .completed-tasks-controls {
     display: flex;
@@ -759,12 +761,12 @@ $taskRequestPages = [
 /* Task Type Badges */
 .task-type-badge {
     display: inline-flex;
-    padding: 4px 10px;
+    padding: 3px 8px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: normal;
 }
 
 .task-type-repair_request {
@@ -1120,7 +1122,7 @@ $taskRequestPages = [
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',
     '<': '&lt;',

@@ -288,7 +288,7 @@ public function newestFirst(?int $filterByAssignedUserId = null,
 
 #### Test 1: ID Queue
 ```
-Login: superstaff / 12345678
+Login: superstaff / <REDACTED_USE_SPARK_RESET_COMMAND>
 Navigate: staff/ids
 Expected:
   ✓ See unassigned ID requests
@@ -299,7 +299,7 @@ Expected:
 
 #### Test 2: Repairs
 ```
-Login: superstaff / 12345678
+Login: superstaff / <REDACTED_USE_SPARK_RESET_COMMAND>
 Navigate: staff/repairs
 Expected:
   ✓ See unassigned repair requests
@@ -311,7 +311,7 @@ Expected:
 
 #### Test 3: Replacements
 ```
-Login: superstaff / 12345678
+Login: superstaff / <REDACTED_USE_SPARK_RESET_COMMAND>
 Navigate: staff/replacements
 Expected:
   ✓ See all replacement requests
@@ -322,7 +322,7 @@ Expected:
 
 #### Test 4: Password Resets
 ```
-Login: superstaff / 12345678
+Login: superstaff / <REDACTED_USE_SPARK_RESET_COMMAND>
 Navigate: staff/resets
 Expected:
   ✓ See unassigned reset requests
@@ -333,7 +333,7 @@ Expected:
 
 #### Test 5: Accounts
 ```
-Login: superstaff / 12345678
+Login: superstaff / <REDACTED_USE_SPARK_RESET_COMMAND>
 Navigate: staff/accounts
 Expected:
   ✓ See all account batches

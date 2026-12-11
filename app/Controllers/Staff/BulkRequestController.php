@@ -45,8 +45,11 @@ final class BulkRequestController extends BaseController
         if ($action === 'archive' && ! $this->canArchive($type)) {
             return redirect()->back()->with('error', 'You do not have permission to archive these requests.');
         }
-        if ($action === 'mark_paid' && ($type !== 'replacement' || ! staff_can('superuser', 'admin', 'cashier'))) {
+        if ($action === 'mark_paid' && ($type !== 'replacement' || ! staff_can('superadmin', 'superuser', 'admin', 'cashier'))) {
             return redirect()->back()->with('error', 'You do not have permission to record these replacement payments.');
+        }
+        if ($action === 'status' && ! $this->canChangeStatus($type)) {
+            return redirect()->back()->with('error', 'You do not have permission to update the status of these requests.');
         }
 
         $status = $this->postString($data, 'status');
@@ -150,8 +153,27 @@ final class BulkRequestController extends BaseController
     {
         return match ($type) {
             'repair' => $this->can('repairs.delete'),
-            'replacement' => staff_can('superuser', 'admin'),
-            'id_request', 'reset', 'institutional_email_request' => staff_can('admin'),
+            'replacement' => staff_can('superadmin', 'superuser', 'admin'),
+            'id_request', 'reset', 'institutional_email_request' => staff_can('superadmin', 'admin'),
+            default => false,
+        };
+    }
+
+    private function canChangeStatus(string $type): bool
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return false;
+        }
+
+        return match ($type) {
+            'id_request' => staff_can('superadmin', 'admin', 'ict', 'registrar', 'id_staff')
+                || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
+            'replacement' => staff_can('superadmin', 'admin', 'ict', 'id_staff')
+                || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
+            'reset', 'institutional_email_request' => staff_can('superadmin', 'admin', 'ict')
+                || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
+            'repair' => $this->can('repairs.update'),
             default => false,
         };
     }

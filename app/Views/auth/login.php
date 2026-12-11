@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/base') ?>
 
 <?= $this->section('content') ?>
-<style>
+<style <?= csp_style_nonce() ?>>
     main.wrap{width:100%;margin:0}
     body{background:#ffffff}
 
@@ -12,22 +12,9 @@
         display:grid;
         place-items:center;
         padding:28px 16px;
-        background:
-            radial-gradient(ellipse 80% 50% at 50% -10%, rgba(16,185,129,.08) 0%, transparent 70%),
-            radial-gradient(ellipse 60% 40% at 100% 100%, rgba(5,150,105,.06) 0%, transparent 60%),
-            radial-gradient(ellipse 50% 30% at 0% 0%, rgba(10,159,84,.05) 0%, transparent 50%),
-            linear-gradient(160deg,#ecfdf5 0%,#ffffff 55%,#d1fae5 100%);
+        background:#fff;
         position:relative;
         overflow:hidden;
-    }
-    .login-page::before{
-        content:"";
-        position:absolute;
-        inset:0;
-        background-image:
-            url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0L60 30L30 60L0 30Z' fill='none' stroke='%2310b981' stroke-width='0.5' opacity='0.04'/%3E%3C/svg%3E");
-        background-size:60px 60px;
-        pointer-events:none;
     }
 
     .login-card{
@@ -409,7 +396,7 @@
     </div>
 </section>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 // Password visibility toggle
 (function() {
     const toggleBtn = document.querySelector('[data-toggle-password]');

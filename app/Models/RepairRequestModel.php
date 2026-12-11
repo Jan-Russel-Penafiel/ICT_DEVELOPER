@@ -42,7 +42,7 @@ final class RepairRequestModel extends BaseIctModel
         'status'
     ];
 
-    public function newestFirst(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
+    public function newestFirst(?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
     {
         $query = $this->select('repair_requests.*, 
                             received_staff.username as received_by_name,
@@ -83,15 +83,20 @@ final class RepairRequestModel extends BaseIctModel
             $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
         }
         
-        // Chairpersons can see requests routed to their role or assigned to their department staff.
-        if ($departmentStaffIds !== null) {
-            $departmentIds = $departmentStaffIds === [] ? [-1] : $departmentStaffIds;
-            $query->groupStart()->whereIn('ta.assigned_to_user_id', $departmentIds);
+        // Chiefs also see unassigned Low Risk requests from the shared queue.
+        if ($supervisedStaffIds !== null) {
+            $supervisedIds = $supervisedStaffIds === [] ? [-1] : $supervisedStaffIds;
+            $query->groupStart()->whereIn('ta.assigned_to_user_id', $supervisedIds);
             $user = auth()->user();
             if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
                 $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
+                $query->orGroupStart()
+                    ->where('ta.assigned_to_user_id', null)
+                    ->where('supervisor_assignment.assigned_to_user_id', null)
+                    ->where('repair_requests.risk_level', 'low')
+                    ->groupEnd();
             } else {
-                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $departmentIds);
+                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $supervisedIds);
             }
             $query->groupEnd();
         }

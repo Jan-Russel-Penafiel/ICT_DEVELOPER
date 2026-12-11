@@ -38,17 +38,15 @@ final class ActivityLogsController extends BaseController
         $page = max(1, (int) ($this->request->getGet('page') ?? 1));
         $perPage = 50;
 
-        // Determine access level
+        // Determine access level: only top-level administrators view all system audit logs
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff');
+        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director');
 
         // Get logs based on user role
         if ($isAdminLevel) {
-            // Admin-level users can view logs from every account, including accounts
-            // that do not currently belong to a configured group.
             $data = $this->activityLogService->getFiltered($filters, $page, $perPage);
         } else {
-            // Regular staff see only their own logs
+            // Non-admin staff and supervisors see only their own activity logs unless supervisor-scoped.
             $filters['user_id'] = (string) auth()->id();
             $data = $this->activityLogService->getFiltered($filters, $page, $perPage);
         }
@@ -97,7 +95,7 @@ final class ActivityLogsController extends BaseController
         $filters = array_filter($filters, fn($value) => $value !== '');
 
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff');
+        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director');
         if (!$isAdminLevel) {
             $filters['user_id'] = (string) $user->id;
         }

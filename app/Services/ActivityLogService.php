@@ -148,30 +148,26 @@ final class ActivityLogService
     public function exportCsv(array $filters = []): string
     {
         $logs = $this->model->getFiltered($filters, 10000, 0);
-        
-        $csv = "ID,User,Action,Module,Description,IP Address,Date/Time\n";
-        
-        foreach ($logs as $log) {
-            $csv .= sprintf(
-                "%d,%s,%s,%s,%s,%s,%s\n",
-                $log['id'],
-                $this->escapeCsv(staff_account_label($log)),
-                $this->escapeCsv($log['action']),
-                $this->escapeCsv($log['module']),
-                $this->escapeCsv($log['description']),
-                $this->escapeCsv($log['ip_address'] ?? ''),
-                $log['created_at']
-            );
-        }
-        
-        return $csv;
-    }
 
-    private function escapeCsv(string $value): string
-    {
-        if (str_contains($value, ',') || str_contains($value, '"') || str_contains($value, "\n")) {
-            return '"' . str_replace('"', '""', $value) . '"';
+        $output = fopen('php://temp', 'r+');
+        fputcsv($output, ['ID', 'User', 'Action', 'Module', 'Description', 'IP Address', 'Date/Time']);
+
+        foreach ($logs as $log) {
+            fputcsv($output, sanitize_csv_row([
+                (int) ($log['id'] ?? 0),
+                staff_account_label($log),
+                $log['action'] ?? '',
+                $log['module'] ?? '',
+                $log['description'] ?? '',
+                $log['ip_address'] ?? '',
+                $log['created_at'] ?? '',
+            ]));
         }
-        return $value;
+
+        rewind($output);
+        $csv = (string) stream_get_contents($output);
+        fclose($output);
+
+        return $csv;
     }
 }

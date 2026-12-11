@@ -1,134 +1,133 @@
 -- ========================================
 -- RBAC Setup SQL Script
--- For MIT and MIS Chairperson Department Assignment
+-- For MIT and MIS chief supervision assignments
 -- ========================================
 
 -- ========================================
 -- 1. CHECK CURRENT STAFF PROFILES
 -- ========================================
--- See all staff members and their current department assignments
+-- See staff and their supervising chief role
 SELECT 
     sp.id,
     sp.user_id,
     u.username,
-    sp.department,
+    sp.supervisor_user_id,
+    supervisor_role.group as supervisor_role,
     sp.campus_id,
     agu.group as user_group
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
 LEFT JOIN auth_groups_users agu ON agu.user_id = u.id
-ORDER BY sp.department, u.username;
+LEFT JOIN auth_groups_users supervisor_role ON supervisor_role.user_id = sp.supervisor_user_id
+    AND supervisor_role.group IN ('chief_ict', 'chief_mis')
+ORDER BY supervisor_role.group, u.username;
 
 -- ========================================
 -- 2. CHECK CHAIRPERSONS
 -- ========================================
--- Verify who is assigned as chairperson
+-- Verify active MIT and MIS chiefs
 SELECT 
     u.id as user_id,
     u.username,
-    agu.group as role,
-    sp.department
+    agu.group as role
 FROM users u
 JOIN auth_groups_users agu ON agu.user_id = u.id
-LEFT JOIN staff_profiles sp ON sp.user_id = u.id
-WHERE agu.group IN ('mit_chairperson', 'mis_chairperson', 'ict_director')
+WHERE agu.group IN ('chief_ict', 'chief_mis', 'ict_director')
 ORDER BY agu.group;
 
 -- ========================================
 -- 3. CHECK TASK ASSIGNMENTS
 -- ========================================
--- See current task assignments by department
+-- See current task assignments and the assignee's supervising chief role
 SELECT 
     ta.request_type,
     ta.request_id,
     ta.assigned_to_user_id,
     u.username as assigned_to,
-    sp.department,
+    supervisor_role.group as supervisor_role,
     ta.assigned_at
 FROM task_assignments ta
 JOIN users u ON u.id = ta.assigned_to_user_id
 LEFT JOIN staff_profiles sp ON sp.user_id = u.id
+LEFT JOIN auth_groups_users supervisor_role ON supervisor_role.user_id = sp.supervisor_user_id
+    AND supervisor_role.group IN ('chief_ict', 'chief_mis')
 WHERE ta.deleted_at IS NULL
-ORDER BY sp.department, ta.request_type, ta.assigned_at DESC;
+ORDER BY supervisor_role.group, ta.request_type, ta.assigned_at DESC;
 
 -- ========================================
--- 4. EXAMPLE: ASSIGN STAFF TO MIT DEPARTMENT
+-- 4. EXAMPLE: ASSIGN STAFF TO AN MIT CHIEF
 -- ========================================
 -- Replace the user_id values with actual staff member IDs
 
--- Update existing staff profiles
-UPDATE staff_profiles 
-SET department = 'MIT' 
-WHERE user_id IN (
-    -- Replace these with actual MIT staff user IDs
-    5, 12, 18, 23
-);
+-- Replace <mit_chief_user_id> with an active user ID in the chief_ict group.
+-- UPDATE staff_profiles SET supervisor_user_id = <mit_chief_user_id> WHERE user_id IN (5, 12, 18, 23);
 
 -- Insert new staff profiles for MIT staff who don't have a profile yet
 -- (Uncomment and modify as needed)
 /*
-INSERT INTO staff_profiles (user_id, department, created_at, updated_at)
+INSERT INTO staff_profiles (user_id, supervisor_user_id, created_at, updated_at)
 VALUES 
-    (5, 'MIT', NOW(), NOW()),
-    (12, 'MIT', NOW(), NOW()),
-    (18, 'MIT', NOW(), NOW()),
-    (23, 'MIT', NOW(), NOW())
+    (5, <mit_chief_user_id>, NOW(), NOW()),
+    (12, <mit_chief_user_id>, NOW(), NOW()),
+    (18, <mit_chief_user_id>, NOW(), NOW()),
+    (23, <mit_chief_user_id>, NOW(), NOW())
 ON DUPLICATE KEY UPDATE 
-    department = VALUES(department),
+    supervisor_user_id = VALUES(supervisor_user_id),
     updated_at = NOW();
 */
 
 -- ========================================
--- 5. EXAMPLE: ASSIGN STAFF TO MIS DEPARTMENT
+-- 5. EXAMPLE: ASSIGN STAFF TO AN MIS CHIEF
 -- ========================================
 -- Replace the user_id values with actual staff member IDs
 
-UPDATE staff_profiles 
-SET department = 'MIS' 
-WHERE user_id IN (
-    -- Replace these with actual MIS staff user IDs
-    7, 9, 15, 20
-);
+-- UPDATE staff_profiles SET supervisor_user_id = <mis_chief_user_id> WHERE user_id IN (7, 9, 15, 20);
 
 -- Insert new staff profiles for MIS staff who don't have a profile yet
 -- (Uncomment and modify as needed)
 /*
-INSERT INTO staff_profiles (user_id, department, created_at, updated_at)
+INSERT INTO staff_profiles (user_id, supervisor_user_id, created_at, updated_at)
 VALUES 
-    (7, 'MIS', NOW(), NOW()),
-    (9, 'MIS', NOW(), NOW()),
-    (15, 'MIS', NOW(), NOW()),
-    (20, 'MIS', NOW(), NOW())
+    (7, <mis_chief_user_id>, NOW(), NOW()),
+    (9, <mis_chief_user_id>, NOW(), NOW()),
+    (15, <mis_chief_user_id>, NOW(), NOW()),
+    (20, <mis_chief_user_id>, NOW(), NOW())
 ON DUPLICATE KEY UPDATE 
-    department = VALUES(department),
+    supervisor_user_id = VALUES(supervisor_user_id),
     updated_at = NOW();
 */
 
 -- ========================================
--- 6. VERIFY DEPARTMENT ASSIGNMENTS
+-- 6. VERIFY TEAM ASSIGNMENTS
 -- ========================================
 -- Check MIT department staff
 SELECT 
     sp.user_id,
     u.username,
-    sp.department,
+    sp.supervisor_user_id,
     agu.group as role
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
 LEFT JOIN auth_groups_users agu ON agu.user_id = u.id
-WHERE sp.department = 'MIT'
+WHERE EXISTS (
+    SELECT 1 FROM auth_groups_users chief
+    WHERE chief.user_id = sp.supervisor_user_id AND chief.group = 'chief_ict'
+)
 ORDER BY u.username;
 
 -- Check MIS department staff
 SELECT 
     sp.user_id,
     u.username,
-    sp.department,
+    sp.supervisor_user_id,
     agu.group as role
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
 LEFT JOIN auth_groups_users agu ON agu.user_id = u.id
-WHERE sp.department = 'MIS'
+WHERE EXISTS (
+    SELECT 1 FROM auth_groups_users chief
+    WHERE chief.user_id = sp.supervisor_user_id AND chief.group = 'chief_mis'
+)
 ORDER BY u.username;
 
 -- ========================================
@@ -242,13 +241,13 @@ ORDER BY rr.created_at DESC;
 -- ========================================
 -- Check if indexes exist for optimal performance
 
-SHOW INDEX FROM staff_profiles WHERE Key_name = 'idx_staff_profiles_supervisor_dept';
+SHOW INDEX FROM staff_profiles WHERE Key_name = 'idx_staff_profiles_supervisor';
 SHOW INDEX FROM task_assignments;
 
 -- If the index doesn't exist, create it:
 /*
-CREATE INDEX idx_staff_profiles_supervisor_dept 
-ON staff_profiles (supervisor_user_id, department);
+CREATE INDEX idx_staff_profiles_supervisor
+ON staff_profiles (supervisor_user_id);
 
 CREATE INDEX idx_task_assignments_request 
 ON task_assignments (request_id, request_type, deleted_at);
@@ -258,19 +257,6 @@ ON task_assignments (assigned_to_user_id, deleted_at);
 */
 
 -- ========================================
--- 11. CLEAN UP NULL DEPARTMENTS (Optional)
--- ========================================
--- If you want to assign a default department to staff without one
-/*
-UPDATE staff_profiles 
-SET department = 'MIT' 
-WHERE department IS NULL 
-  AND user_id IN (
-    SELECT user_id FROM auth_groups_users WHERE group = 'ict_staff'
-  )
-LIMIT 10;
-*/
-
 -- ========================================
 -- 12. SUMMARY REPORT
 -- ========================================
@@ -285,26 +271,28 @@ WHERE deleted_at IS NULL
 UNION ALL
 
 SELECT 
-    'MIT Staff' as metric,
+    'MIT Chief-Supervised Staff' as metric,
     COUNT(*) as count
-FROM staff_profiles
-WHERE department = 'MIT' AND deleted_at IS NULL
+FROM staff_profiles sp
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id AND chief.group = 'chief_ict'
+WHERE sp.deleted_at IS NULL
 
 UNION ALL
 
 SELECT 
-    'MIS Staff' as metric,
+    'MIS Chief-Supervised Staff' as metric,
     COUNT(*) as count
-FROM staff_profiles
-WHERE department = 'MIS' AND deleted_at IS NULL
+FROM staff_profiles sp
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id AND chief.group = 'chief_mis'
+WHERE sp.deleted_at IS NULL
 
 UNION ALL
 
 SELECT 
-    'Unassigned Department' as metric,
+    'Staff Without Chief Supervisor' as metric,
     COUNT(*) as count
 FROM staff_profiles
-WHERE department IS NULL AND deleted_at IS NULL
+WHERE supervisor_user_id IS NULL AND deleted_at IS NULL
 
 UNION ALL
 

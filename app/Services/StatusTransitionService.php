@@ -17,28 +17,70 @@ final class StatusTransitionService
     {
     }
 
+    private const ALLOWED_TABLES = [
+        'id_requests',
+        'repair_requests',
+        'institutional_email_requests',
+        'reset_requests',
+        'account_batches',
+    ];
+
     /** @param list<string> $allowed */
     public function transition(string $table, int $id, string $to, array $allowed, string $entityType, array $extra = []): void
     {
-        if (! in_array($to, $allowed, true)) throw new DomainException('Unsupported status transition.');
-        $this->db->transStart();
-        $row = $this->db->table($table)->where('id', $id)->get()->getRowArray();
-        if ($row === null) throw new DomainException('Ticket not found.');
-        $from = (string) $row['status'];
-        if ($from === $to) { $this->db->transComplete(); return; }
-        $this->db->table($table)->where('id', $id)->update(array_merge($extra, ['status' => $to, 'updated_at' => date('Y-m-d H:i:s')]));
-        
-        // Log status change
-        (new StatusLogModel())->insert([
-            'entity_type' => $entityType, 'entity_id' => $id, 'from_status' => $from, 'to_status' => $to,
-            'user_id' => auth()->id(), 'created_at' => date('Y-m-d H:i:s'),
-        ]);
-        
-        // Create notification for supervisor/chairperson when staff updates status
-        $this->notifySupervisorOnStatusUpdate($id, $entityType, $from, $to, $row);
-        
-        $this->db->transComplete();
-        if (! $this->db->transStatus()) throw new DomainException('Could not record status change.');
+        if (! in_array($table, self::ALLOWED_TABLES, true)) {
+            throw new DomainException('Unsupported entity table.');
+        }
+        if (! in_array($to, $allowed, true)) {
+            throw new DomainException('Unsupported status transition.');
+        }
+
+        $this->db->transBegin();
+        try {
+            if (strtolower($this->db->DBDriver) === 'mysqli') {
+                $row = $this->db->query("SELECT * FROM `{$table}` WHERE id = ? FOR UPDATE", [$id])->getRowArray();
+            } else {
+                $row = $this->db->table($table)->where('id', $id)->get()->getRowArray();
+            }
+
+            if ($row === null) {
+                throw new DomainException('Ticket not found.');
+            }
+            $from = (string) $row['status'];
+            if ($from === $to) {
+                $this->db->transCommit();
+                return;
+            }
+
+            $this->db->table($table)
+                ->where('id', $id)
+                ->where('status', $from)
+                ->update(array_merge($extra, ['status' => $to, 'updated_at' => date('Y-m-d H:i:s')]));
+
+            if ($this->db->affectedRows() === 0) {
+                throw new DomainException('Concurrent status modification detected. Please refresh and try again.');
+            }
+
+            // Log status change
+            (new StatusLogModel())->insert([
+                'entity_type' => $entityType,
+                'entity_id'   => $id,
+                'from_status' => $from,
+                'to_status'   => $to,
+                'user_id'     => auth()->id(),
+                'created_at'  => date('Y-m-d H:i:s'),
+            ]);
+
+            // Create notification for supervisor/chairperson when staff updates status
+            $this->notifySupervisorOnStatusUpdate($id, $entityType, $from, $to, $row);
+
+            if (! $this->db->transStatus() || ! $this->db->transCommit()) {
+                throw new DomainException('Could not record status change.');
+            }
+        } catch (\Throwable $exception) {
+            $this->db->transRollback();
+            throw $exception;
+        }
 
         if (in_array($entityType, ['repair_request', 'institutional_email_request', 'reset_request', 'id_request'], true)) {
             (new RequestStatusEmailNotifier())->notify($entityType, $row, $from, $to);
@@ -153,55 +195,32 @@ final class StatusTransitionService
     }
     
     /**
-     * Notify chairpersons (MIT/MIS) when their department staff updates task status
+     * Notify the supervising chief when their staff member updates task status.
      */
     private function notifyChairpersonsOnStatusUpdate(int $staffId, int $requestId, array $notificationData, string $requestType, NotificationModel $notificationModel): void
     {
         try {
             log_message('debug', "Attempting to notify chairpersons for staff ID: {$staffId}, request ID: {$requestId}, type: {$requestType}");
             
-            // Get staff member's department
+            // Resolve the staff member's supervising chief.
             $staffProfileModel = new \App\Models\StaffProfileModel();
-            $staffProfile = $staffProfileModel->where('user_id', $staffId)->first();
-            
-            log_message('debug', "Staff profile found: " . json_encode($staffProfile));
-            
-            if (!$staffProfile || empty($staffProfile['department'])) {
-                log_message('info', "No staff profile or department found for user ID: {$staffId}");
+            $supervisorId = $staffProfileModel->getSupervisorForUser($staffId);
+            if ($supervisorId === null || $supervisorId === $staffId) {
+                log_message('info', "No supervisor found for staff user ID: {$staffId}");
                 return;
             }
-            
-            $department = $staffProfile['department'];
-            $userModel = auth()->getProvider();
-            
-            log_message('debug', "Staff department: {$department}");
-            
-            // Determine which chairperson group to notify based on department
-            $chairpersonGroup = null;
-            if (strtoupper($department) === 'MIT') {
-                $chairpersonGroup = 'chief_ict';
-            } elseif (strtoupper($department) === 'MIS') {
-                $chairpersonGroup = 'chief_mis';
-            }
-            
-            log_message('debug', "Chairperson group determined: " . ($chairpersonGroup ?? 'NONE'));
-            
-            if ($chairpersonGroup === null) {
-                log_message('info', "No chairperson group found for department: {$department}");
+
+            $supervisor = auth()->getProvider()->findById($supervisorId);
+            if (
+                $supervisor === null
+                || ! $supervisor->active
+                || ! ($supervisor->inGroup('chief_ict') || $supervisor->inGroup('chief_mis'))
+            ) {
+                log_message('info', "Staff user ID {$staffId} is not supervised by an active MIT or MIS chief.");
                 return;
             }
-            
-            // Get all users in the chairperson group
-            $db = db_connect();
-            $chairpersons = $db->table('users')
-                ->select('users.id')
-                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                ->where('auth_groups_users.group', $chairpersonGroup)
-                ->where('users.active', 1)
-                ->get()
-                ->getResultArray();
-            
-            log_message('debug', "Found " . count($chairpersons) . " chairpersons to notify");
+
+            $chairpersons = [['id' => $supervisorId]];
             
             // Notify each chairperson
             foreach ($chairpersons as $chairperson) {

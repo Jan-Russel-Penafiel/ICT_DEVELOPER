@@ -8,7 +8,7 @@ final class StaffProfileModel extends BaseIctModel
 {
     protected $table = 'staff_profiles';
     protected $useSoftDeletes = true;
-    protected $allowedFields = ['user_id', 'campus_id', 'department', 'supervisor_user_id', 'deleted_at'];
+    protected $allowedFields = ['user_id', 'campus_id', 'supervisor_user_id', 'deleted_at'];
 
     public function replaceCampusAssignment(int $userId, ?int $campusId): void
     {
@@ -60,33 +60,36 @@ final class StaffProfileModel extends BaseIctModel
     }
 
     /**
-     * Get staff members for a specific department
+     * Get active staff assigned to supervisors with the specified chief role.
      */
-    public function getStaffByDepartment(string $department): array
+    public function getStaffBySupervisorRole(string $supervisorRole): array
     {
-        $result = $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
+        if (! \in_array($supervisorRole, ['chief_ict', 'chief_mis'], true)) {
+            return [];
+        }
+
+        return $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
             ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'registrar', 'cashier', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
             ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
-            ->where('staff_profiles.department', $department)
+            ->where(
+                'staff_profiles.supervisor_user_id IN (SELECT user_id FROM auth_groups_users WHERE `group` = '
+                    . $this->db->escape($supervisorRole) . ')',
+                null,
+                false
+            )
             ->where('users.active', 1)
             ->where('users.deleted_at', null)
             ->findAll();
-            
-        // Log for debugging
-        if (empty($result)) {
-            log_message('info', "No staff found for department: {$department}");
-        }
-        
-        return $result;
     }
 
     /**
-     * Get staff members for a specific supervisor
+     * Get active staff assigned to a supervisor.
      */
     public function getStaffBySupervisor(int $supervisorUserId): array
     {
         return $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
+            ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'registrar', 'cashier', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
             ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
             ->where('staff_profiles.supervisor_user_id', $supervisorUserId)
@@ -96,13 +99,17 @@ final class StaffProfileModel extends BaseIctModel
     }
 
     /**
-     * Get department for a user
+     * Get user IDs for all profiles assigned to a supervisor, including inactive accounts.
+     *
+     * @return list<int>
      */
-    public function getDepartmentForUser(int $userId): ?string
+    public function getUserIdsBySupervisor(int $supervisorUserId): array
     {
-        $profile = $this->select('department')->where('user_id', $userId)->first();
+        $profiles = $this->select('user_id')
+            ->where('supervisor_user_id', $supervisorUserId)
+            ->findAll();
 
-        return $profile['department'] ?? null;
+        return array_map(static fn (array $profile): int => (int) $profile['user_id'], $profiles);
     }
 
     /**
@@ -112,41 +119,26 @@ final class StaffProfileModel extends BaseIctModel
     {
         $profile = $this->select('supervisor_user_id')->where('user_id', $userId)->first();
 
-        return $profile === null ? null : (int) $profile['supervisor_user_id'];
+        if ($profile === null || empty($profile['supervisor_user_id'])) {
+            return null;
+        }
+
+        return (int) $profile['supervisor_user_id'];
     }
 
-    /**
-     * Update staff department and supervisor
-     */
-    public function updateDepartmentAssignment(
-        int $userId,
-        string $department,
-        int $supervisorUserId
-    ): bool {
+    public function updateSupervisorAssignment(int $userId, ?int $supervisorUserId): bool
+    {
         $profile = $this->where('user_id', $userId)->first();
 
         if ($profile === null) {
-            // Create new profile if doesn't exist
             return $this->insert([
                 'user_id' => $userId,
-                'department' => $department,
                 'supervisor_user_id' => $supervisorUserId,
             ]) !== false;
         }
 
         return $this->update((int) $profile['id'], [
-            'department' => $department,
             'supervisor_user_id' => $supervisorUserId,
         ]);
-    }
-
-    /**
-     * Check if user belongs to department
-     */
-    public function isUserInDepartment(int $userId, string $department): bool
-    {
-        return $this->where('user_id', $userId)
-            ->where('department', $department)
-            ->countAllResults() > 0;
     }
 }

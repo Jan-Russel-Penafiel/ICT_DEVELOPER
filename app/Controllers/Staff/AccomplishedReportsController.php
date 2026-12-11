@@ -108,8 +108,8 @@ final class AccomplishedReportsController extends BaseController
             if ($assignment['request_type'] === 'repair_request') {
                 $repairRequest = $this->repairModel
                     ->select('repair_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles, assigned_to.username as assigned_to_username, COALESCE(NULLIF(assigned_to.full_name, \'\'), assigned_to.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_to.id) as assigned_to_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
-                    ->join('users assigned_to', 'assigned_to.id = ' . $assignment['assigned_to_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
+                    ->join('users assigned_to', 'assigned_to.id = ' . (int) ($assignment['assigned_to_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
                 
                 if ($repairRequest) {
@@ -143,8 +143,8 @@ final class AccomplishedReportsController extends BaseController
             } elseif ($assignment['request_type'] === 'institutional_email_request') {
                 $emailRequest = $this->institutionalEmailModel
                     ->select('institutional_email_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles, assigned_to.username as assigned_to_username, COALESCE(NULLIF(assigned_to.full_name, \'\'), assigned_to.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_to.id) as assigned_to_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
-                    ->join('users assigned_to', 'assigned_to.id = ' . $assignment['assigned_to_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
+                    ->join('users assigned_to', 'assigned_to.id = ' . (int) ($assignment['assigned_to_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
 
                 if ($emailRequest) {
@@ -174,8 +174,8 @@ final class AccomplishedReportsController extends BaseController
                     ->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.campus_id, campuses.name as campus, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles, assigned_to.username as assigned_to_username, COALESCE(NULLIF(assigned_to.full_name, \'\'), assigned_to.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_to.id) as assigned_to_roles')
                     ->join('students', 'students.id = id_requests.student_id')
                     ->join('campuses', 'campuses.id = students.campus_id')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
-                    ->join('users assigned_to', 'assigned_to.id = ' . $assignment['assigned_to_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
+                    ->join('users assigned_to', 'assigned_to.id = ' . (int) ($assignment['assigned_to_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
                 
                 if ($idRequest) {

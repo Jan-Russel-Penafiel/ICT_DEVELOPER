@@ -42,7 +42,7 @@
 │ │ Reference    Type      Assigned To    Client     Status    ││
 │ │ ──────────────────────────────────────────────────────────││
 │ │ REQ-2024-001 [ICT]     John Doe      Alice Wong  Completed││
-│ │ Service: Hardware                    09123456789           ││
+│ │ Service: Hardware                    09<REDACTED_USE_SPARK_RESET_COMMAND>9           ││
 │ │                                                             ││
 │ │ ID-2024-0123 [ID Req]  Jane Smith    Bob Chen    Released ││
 │ │ New ID: Student                      2024-12345            ││

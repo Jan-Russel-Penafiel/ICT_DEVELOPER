@@ -232,7 +232,7 @@ class RbacService
     }
 
     /**
-     * Check if user can manage staff (for their department)
+     * Check if user can manage staff.
      */
     public function canManageStaff(User $user): bool
     {
@@ -242,43 +242,6 @@ class RbacService
             'chief_mis',
             'admin'
         ]);
-    }
-
-    /**
-     * Get user's department (MIT, MIS, or null if not applicable)
-     */
-    public function getUserDepartment(User $user): ?string
-    {
-        if ($user->inGroup('chief_ict')) {
-            return 'MIT';
-        }
-        
-        if ($user->inGroup('chief_mis')) {
-            return 'MIS';
-        }
-
-        // Check staff profile for staff members
-        if ($user->inGroup('staff')) {
-            $profileModel = new \App\Models\StaffProfileModel();
-            return $profileModel->getDepartmentForUser((int) $user->id);
-        }
-
-        return null;
-    }
-
-    /**
-     * Check if user can access department resources
-     */
-    public function canAccessDepartment(User $user, string $department): bool
-    {
-        // Admin and ICT Director can access all departments
-        if ($this->hasAnyRole($user, ['admin', 'ict_director'])) {
-            return true;
-        }
-
-        // Check if user belongs to the department
-        $userDepartment = $this->getUserDepartment($user);
-        return $userDepartment === $department;
     }
 
     /**
@@ -295,15 +258,9 @@ class RbacService
             return true;
         }
 
-        // Chairpersons can only assign to their department staff
+        // Chiefs can only assign to staff directly supervised by them.
         $profileModel = new \App\Models\StaffProfileModel();
-        $targetDepartment = $profileModel->getDepartmentForUser($targetUserId);
-        
-        if ($targetDepartment === null) {
-            return false;
-        }
-
-        return $this->canAccessDepartment($user, $targetDepartment);
+        return $profileModel->getSupervisorForUser($targetUserId) === (int) $user->id;
     }
 
     /**
@@ -367,7 +324,6 @@ class RbacService
             'user' => $user,
             'roles' => $this->getUserRoles($user),
             'permissions' => $this->getUserPermissions($user),
-            'department' => $this->getUserDepartment($user),
             'is_manager' => $this->isManager($user),
             'is_staff' => $this->isStaffMember($user),
             'can_assign_tasks' => $this->canAssignTasks($user),

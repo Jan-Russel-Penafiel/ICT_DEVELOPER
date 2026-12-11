@@ -48,7 +48,7 @@ php spark superstaff:verify
 ```
 Username: superstaff
 Email:    superstaff@sksu.edu.ph
-Password: 12345678
+Password: <REDACTED_USE_SPARK_RESET_COMMAND>
 ```
 
 **Note**: This is a simple password suitable for development and testing. For production environments, change it to a strong password.
@@ -181,7 +181,7 @@ php spark superstaff:update-group
    php spark superstaff:verify
    ```
 
-2. Try password: `12345678`
+2. Try password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 
 3. If password was changed and forgotten:
    ```bash
@@ -209,7 +209,7 @@ php spark superstaff:verify
 - Use for administrative tasks only, not daily operations
 
 ### Password Policy
-- Default password: `12345678`
+- Default password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 - For production: minimum 12 characters recommended
 - Include uppercase, lowercase, numbers, and symbols
 - Change every 90 days (production)

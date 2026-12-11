@@ -42,7 +42,7 @@ if ($tableId === '' || $requestType === '' || $actions === []) {
     <?php endforeach; ?>
     <button class="button small" type="submit" disabled>Apply</button>
 </form>
-<script>
+<script <?= csp_script_nonce() ?>>
 (() => {
     const form = document.currentScript.previousElementSibling;
     const initialize = () => {

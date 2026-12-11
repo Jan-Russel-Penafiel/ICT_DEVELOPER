@@ -98,7 +98,7 @@ final class MyTaskController extends BaseController
             if ($assignment['request_type'] === 'repair_request') {
                 $repairRequest = $this->repairModel
                     ->select('repair_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
                 
                 if ($repairRequest) {
@@ -129,7 +129,7 @@ final class MyTaskController extends BaseController
             } elseif ($assignment['request_type'] === 'institutional_email_request') {
                 $emailRequest = $this->institutionalEmailModel
                     ->select('institutional_email_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
 
                 if ($emailRequest) {
@@ -158,7 +158,7 @@ final class MyTaskController extends BaseController
                     ->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.campus_id, campuses.name as campus, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
                     ->join('students', 'students.id = id_requests.student_id')
                     ->join('campuses', 'campuses.id = students.campus_id')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
                 
                 if ($idRequest) {
@@ -185,7 +185,7 @@ final class MyTaskController extends BaseController
             } elseif ($assignment['request_type'] === 'reset') {
                 $resetRequest = (new \App\Models\ResetRequestModel())
                     ->select('reset_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . $assignment['assigned_by_user_id'], 'left')
+                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
                     ->find($assignment['request_id']);
 
                 if ($resetRequest) {
@@ -318,105 +318,119 @@ final class MyTaskController extends BaseController
             ];
         };
 
-        // --- ID requests & Lost-ID replacements ---
-        $idRows = $db->table('id_requests ir')
-            ->select('ir.id, ir.reference_no, ir.type, ir.status, ir.risk_level, ir.created_at,
-                      s.student_no, s.first_name, s.last_name, c.name as campus,
-                      ta.assigned_to_user_id, u.username as assigned_to_username,
-                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
-                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
-            ->join('students s', 's.id = ir.student_id')
-            ->join('campuses c', 'c.id = s.campus_id')
-            ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
-            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
-            ->where('ir.deleted_at', null)
-            ->where('ir.risk_level', $riskLevel)
-            ->orderBy('ir.created_at', 'DESC')
-            ->get()
-            ->getResultArray();
+        $currentUser = auth()->user();
+        $campusScopeId = staff_campus_id();
 
-        foreach ($idRows as $row) {
-            $assignment = $row['assigned_to_user_id'] ? [
-                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
-                'assigned_to_username' => $row['assigned_to_username'],
-                'assigned_to_full_name' => $row['assigned_to_full_name'],
-                'assigned_to_roles' => $row['assigned_to_roles'],
-            ] : null;
-            $visible[] = $normalize($row,
-                $row['type'] === 'replacement' ? 'replacement' : 'id_request',
-                $assignment);
+        // --- ID requests & Lost-ID replacements ---
+        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'id_request')) {
+            $idBuilder = $db->table('id_requests ir')
+                ->select('ir.id, ir.reference_no, ir.type, ir.status, ir.risk_level, ir.created_at,
+                          s.student_no, s.first_name, s.last_name, c.name as campus,
+                          ta.assigned_to_user_id, u.username as assigned_to_username,
+                          COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                          (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
+                ->join('students s', 's.id = ir.student_id')
+                ->join('campuses c', 'c.id = s.campus_id')
+                ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+                ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+                ->where('ir.deleted_at', null)
+                ->where('ir.risk_level', $riskLevel);
+
+            if ($campusScopeId !== null) {
+                $idBuilder->where('s.campus_id', $campusScopeId);
+            }
+
+            $idRows = $idBuilder->orderBy('ir.created_at', 'DESC')->get()->getResultArray();
+
+            foreach ($idRows as $row) {
+                $assignment = $row['assigned_to_user_id'] ? [
+                    'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                    'assigned_to_username' => $row['assigned_to_username'],
+                    'assigned_to_full_name' => $row['assigned_to_full_name'],
+                    'assigned_to_roles' => $row['assigned_to_roles'],
+                ] : null;
+                $visible[] = $normalize($row,
+                    $row['type'] === 'replacement' ? 'replacement' : 'id_request',
+                    $assignment);
+            }
         }
 
         // --- Repair / ICT Service Requests ---
-        $repairRows = $db->table('repair_requests rr')
-            ->select('rr.id, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
-                      ta.assigned_to_user_id, u.username as assigned_to_username,
-                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
-                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
-            ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
-            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
-            ->where('rr.deleted_at', null)
-            ->where('rr.risk_level', $riskLevel)
-            ->orderBy('rr.created_at', 'DESC')
-            ->get()
-            ->getResultArray();
+        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'repair_request')) {
+            $repairRows = $db->table('repair_requests rr')
+                ->select('rr.id, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
+                          ta.assigned_to_user_id, u.username as assigned_to_username,
+                          COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                          (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
+                ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "repair_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+                ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+                ->where('rr.deleted_at', null)
+                ->where('rr.risk_level', $riskLevel)
+                ->orderBy('rr.created_at', 'DESC')
+                ->get()
+                ->getResultArray();
 
-        foreach ($repairRows as $row) {
-            $assignment = $row['assigned_to_user_id'] ? [
-                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
-                'assigned_to_username' => $row['assigned_to_username'],
-                'assigned_to_full_name' => $row['assigned_to_full_name'],
-                'assigned_to_roles' => $row['assigned_to_roles'],
-            ] : null;
-            $visible[] = $normalize($row, 'repair_request', $assignment);
+            foreach ($repairRows as $row) {
+                $assignment = $row['assigned_to_user_id'] ? [
+                    'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                    'assigned_to_username' => $row['assigned_to_username'],
+                    'assigned_to_full_name' => $row['assigned_to_full_name'],
+                    'assigned_to_roles' => $row['assigned_to_roles'],
+                ] : null;
+                $visible[] = $normalize($row, 'repair_request', $assignment);
+            }
         }
 
         // --- Institutional email repair requests ---
-        $emailRows = $db->table('institutional_email_requests ier')
-            ->select('ier.id, ier.request_no, ier.client_name, ier.contact_number, ier.office, ier.institutional_email,
-                      ier.status, ier.risk_level, ier.created_at, ta.assigned_to_user_id, u.username as assigned_to_username,
-                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
-                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
-            ->join('task_assignments ta', new RawSql('ta.request_id = ier.id AND ta.request_type = "institutional_email_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
-            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
-            ->where('ier.deleted_at', null)
-            ->where('ier.risk_level', $riskLevel)
-            ->orderBy('ier.created_at', 'DESC')
-            ->get()
-            ->getResultArray();
+        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'institutional_email_request')) {
+            $emailRows = $db->table('institutional_email_requests ier')
+                ->select('ier.id, ier.request_no, ier.client_name, ier.contact_number, ier.office, ier.institutional_email,
+                          ier.status, ier.risk_level, ier.created_at, ta.assigned_to_user_id, u.username as assigned_to_username,
+                          COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                          (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
+                ->join('task_assignments ta', new RawSql('ta.request_id = ier.id AND ta.request_type = "institutional_email_request" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+                ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+                ->where('ier.deleted_at', null)
+                ->where('ier.risk_level', $riskLevel)
+                ->orderBy('ier.created_at', 'DESC')
+                ->get()
+                ->getResultArray();
 
-        foreach ($emailRows as $row) {
-            $assignment = $row['assigned_to_user_id'] ? [
-                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
-                'assigned_to_username' => $row['assigned_to_username'],
-                'assigned_to_full_name' => $row['assigned_to_full_name'],
-                'assigned_to_roles' => $row['assigned_to_roles'],
-            ] : null;
-            $visible[] = $normalize($row, 'institutional_email_request', $assignment);
+            foreach ($emailRows as $row) {
+                $assignment = $row['assigned_to_user_id'] ? [
+                    'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                    'assigned_to_username' => $row['assigned_to_username'],
+                    'assigned_to_full_name' => $row['assigned_to_full_name'],
+                    'assigned_to_roles' => $row['assigned_to_roles'],
+                ] : null;
+                $visible[] = $normalize($row, 'institutional_email_request', $assignment);
+            }
         }
 
         // --- Password reset tickets ---
-        $resetRows = $db->table('reset_requests rr')
-            ->select('rr.id, rr.ref_no, rr.requester_name, rr.student_no, rr.channel, rr.status, rr.risk_level, rr.created_at,
-                      ta.assigned_to_user_id, u.username as assigned_to_username,
-                      COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
-                      (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
-            ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
-            ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
-            ->where('rr.deleted_at', null)
-            ->where('rr.risk_level', $riskLevel)
-            ->orderBy('rr.created_at', 'DESC')
-            ->get()
-            ->getResultArray();
+        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'reset')) {
+            $resetRows = $db->table('reset_requests rr')
+                ->select('rr.id, rr.ref_no, rr.requester_name, rr.student_no, rr.channel, rr.status, rr.risk_level, rr.created_at,
+                          ta.assigned_to_user_id, u.username as assigned_to_username,
+                          COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
+                          (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
+                ->join('task_assignments ta', new RawSql('ta.request_id = rr.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
+                ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
+                ->where('rr.deleted_at', null)
+                ->where('rr.risk_level', $riskLevel)
+                ->orderBy('rr.created_at', 'DESC')
+                ->get()
+                ->getResultArray();
 
-        foreach ($resetRows as $row) {
-            $assignment = $row['assigned_to_user_id'] ? [
-                'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
-                'assigned_to_username' => $row['assigned_to_username'],
-                'assigned_to_full_name' => $row['assigned_to_full_name'],
-                'assigned_to_roles' => $row['assigned_to_roles'],
-            ] : null;
-            $visible[] = $normalize($row, 'reset', $assignment);
+            foreach ($resetRows as $row) {
+                $assignment = $row['assigned_to_user_id'] ? [
+                    'assigned_to_user_id' => (int) $row['assigned_to_user_id'],
+                    'assigned_to_username' => $row['assigned_to_username'],
+                    'assigned_to_full_name' => $row['assigned_to_full_name'],
+                    'assigned_to_roles' => $row['assigned_to_roles'],
+                ] : null;
+                $visible[] = $normalize($row, 'reset', $assignment);
+            }
         }
 
         usort($visible, function (array $a, array $b): int {
@@ -433,6 +447,19 @@ final class MyTaskController extends BaseController
         return auth()->user()->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')
             ? 'high'
             : 'low';
+    }
+
+    private function canAccessRequestType(\CodeIgniter\Shield\Entities\User $user, string $requestType): bool
+    {
+        if ($user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'superstaff', 'chief_ict', 'chief_mis', 'ict', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff')) {
+            return true;
+        }
+
+        if ($user->inGroup('id_staff')) {
+            return in_array($requestType, ['id_request', 'replacement'], true);
+        }
+
+        return false;
     }
 
     /**
@@ -474,101 +501,123 @@ final class MyTaskController extends BaseController
             ])->setStatusCode(403);
         }
 
-        // Verify the request exists and has no active staff-stage assignment.
-        $existing = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
-        if ($existing !== null) {
+        if (! $this->canAccessRequestType($user, $requestType)) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'This request has already been assigned to a staff member.',
-            ])->setStatusCode(409);
-        }
-
-        $request = null;
-        if ($requestType === 'id_request' || $requestType === 'replacement') {
-            $idModel = new \App\Models\IdRequestModel();
-            $request = $idModel->find($requestId);
-        } elseif ($requestType === 'repair_request') {
-            $request = $this->repairModel->find($requestId);
-        } elseif ($requestType === 'institutional_email_request') {
-            $request = $this->institutionalEmailModel->find($requestId);
-        } elseif ($requestType === 'reset') {
-            $resetModel = new \App\Models\ResetRequestModel();
-            $request = $resetModel->find($requestId);
-        }
-
-        if ($request === null) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Request not found.',
-            ])->setStatusCode(404);
-        }
-
-        if (strtolower((string) ($request['risk_level'] ?? '')) !== $this->visibleRiskLevel()) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'This request is not available for your role.',
+                'message' => 'Your role is not authorized to take this request type.',
             ])->setStatusCode(403);
         }
 
+        $tableByType = [
+            'id_request'                  => 'id_requests',
+            'replacement'                 => 'id_requests',
+            'repair_request'              => 'repair_requests',
+            'institutional_email_request' => 'institutional_email_requests',
+            'reset'                       => 'reset_requests',
+        ];
+        $targetTable = $tableByType[$requestType] ?? null;
+        if ($targetTable === null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Unsupported request type.',
+            ])->setStatusCode(400);
+        }
+
         $db = db_connect();
-        $db->transStart();
+        $db->transBegin();
 
-        $assignmentId = $this->assignmentModel->insert([
-            'request_id' => $requestId,
-            'request_type' => $requestType,
-            'assignment_stage' => 'staff',
-            'assigned_to_user_id' => $userId,
-            'assigned_by_user_id' => $userId,
-            'assignment_notes' => 'Self-assigned from unassigned queue.',
-            'assigned_at' => date('Y-m-d H:i:s'),
-        ]);
+        try {
+            // Lock the request row inside the transaction to prevent TOCTOU double-claiming
+            if (strtolower($db->DBDriver) === 'mysqli') {
+                $request = $db->query("SELECT * FROM `{$targetTable}` WHERE id = ? AND deleted_at IS NULL FOR UPDATE", [$requestId])->getRowArray();
+            } else {
+                $request = $db->table($targetTable)->where('id', $requestId)->where('deleted_at', null)->get()->getRowArray();
+            }
 
-        if ($assignmentId === false) {
+            if ($request === null) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Request not found.',
+                ])->setStatusCode(404);
+            }
+
+            if (in_array($requestType, ['id_request', 'replacement'], true)) {
+                $campusScopeId = staff_campus_id();
+                if ($campusScopeId !== null) {
+                    $studentRow = $db->table('students')->select('campus_id')->where('id', (int) ($request['student_id'] ?? 0))->get()->getRowArray();
+                    if ((int) ($studentRow['campus_id'] ?? 0) !== $campusScopeId) {
+                        $db->transRollback();
+                        return $this->response->setJSON([
+                            'success' => false,
+                            'message' => 'You can only claim ID requests belonging to your assigned campus.',
+                        ])->setStatusCode(403);
+                    }
+                }
+            }
+
+            if (strtolower((string) ($request['risk_level'] ?? '')) !== $this->visibleRiskLevel()) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'This request is not available for your role.',
+                ])->setStatusCode(403);
+            }
+
+            $existing = $this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff');
+            if ($existing !== null) {
+                $db->transRollback();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'This request has already been assigned to a staff member.',
+                ])->setStatusCode(409);
+            }
+
+            $assignmentId = $this->assignmentModel->insert([
+                'request_id' => $requestId,
+                'request_type' => $requestType,
+                'assignment_stage' => 'staff',
+                'assigned_to_user_id' => $userId,
+                'assigned_by_user_id' => $userId,
+                'assignment_notes' => 'Self-assigned from unassigned queue.',
+                'assigned_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            if ($assignmentId === false) {
+                throw new \RuntimeException('Failed to take request.');
+            }
+
+            if ($requestType === 'repair_request') {
+                $updated = $this->repairModel->update($requestId, [
+                    'status' => 'received',
+                    'received_by_staff_id' => $userId,
+                    'received_at' => date('Y-m-d H:i:s'),
+                ]);
+                if (! $updated) {
+                    throw new \RuntimeException('Failed to update request status.');
+                }
+            } elseif ($requestType === 'institutional_email_request') {
+                $updated = $this->institutionalEmailModel->update($requestId, [
+                    'status' => 'received',
+                    'received_by_staff_id' => $userId,
+                    'received_at' => date('Y-m-d H:i:s'),
+                ]);
+                if (! $updated) {
+                    throw new \RuntimeException('Failed to update institutional email request status.');
+                }
+            }
+
+            $this->historyModel->recordAssignment($requestId, $userId, $userId, 'Self-assigned from unassigned queue.', $requestType);
+
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new \RuntimeException('Failed to take request.');
+            }
+        } catch (\Throwable $e) {
             $db->transRollback();
+            log_message('error', 'takeTask failed: {message}', ['message' => $e->getMessage()]);
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Failed to take request: ' . implode(', ', $this->assignmentModel->errors()),
-            ])->setStatusCode(500);
-        }
-
-        // For repair requests, mark as received so work can begin.
-        if ($requestType === 'repair_request') {
-            $updated = $this->repairModel->update($requestId, [
-                'status' => 'received',
-                'received_by_staff_id' => $userId,
-                'received_at' => date('Y-m-d H:i:s'),
-            ]);
-            if (! $updated) {
-                $db->transRollback();
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Failed to update request status: ' . implode(', ', $this->repairModel->errors()),
-                ])->setStatusCode(500);
-            }
-        } elseif ($requestType === 'institutional_email_request') {
-            $updated = $this->institutionalEmailModel->update($requestId, [
-                'status' => 'received',
-                'received_by_staff_id' => $userId,
-                'received_at' => date('Y-m-d H:i:s'),
-            ]);
-            if (! $updated) {
-                $db->transRollback();
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Failed to update institutional email request status: '
-                        . implode(', ', $this->institutionalEmailModel->errors()),
-                ])->setStatusCode(500);
-            }
-        }
-
-        $this->historyModel->recordAssignment($requestId, $userId, $userId, 'Self-assigned from unassigned queue.', $requestType);
-
-        $db->transComplete();
-
-        if ($db->transStatus() === false) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Failed to take request.',
+                'message' => 'Failed to take request. Please refresh and try again.',
             ])->setStatusCode(500);
         }
 
@@ -697,7 +746,7 @@ final class MyTaskController extends BaseController
         }
 
         $targetStaff = db_connect()->table('staff_profiles')
-            ->select('staff_profiles.user_id, staff_profiles.department')
+            ->select('staff_profiles.user_id')
             ->join('users', 'users.id = staff_profiles.user_id')
             ->where('staff_profiles.user_id', $routeToUserId)
             ->where('staff_profiles.supervisor_user_id', $supervisorUserId)
@@ -823,7 +872,45 @@ final class MyTaskController extends BaseController
      */
     public function getRoutingHistory(int $requestId): \CodeIgniter\HTTP\ResponseInterface
     {
-        $requestType = $this->request->getGet('request_type') ?? 'repair_request';
+        $requestType = (string) ($this->request->getGet('request_type') ?? 'repair_request');
+        if (! in_array($requestType, ['id_request', 'replacement', 'repair_request', 'institutional_email_request', 'reset'], true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Unsupported request type.',
+            ])->setStatusCode(400);
+        }
+
+        $user = auth()->user();
+        $userId = (int) ($user?->id ?? 0);
+        $isSupervisorOrAdmin = $user !== null && $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'superstaff', 'chief_ict', 'chief_mis');
+
+        if (! $isSupervisorOrAdmin) {
+            $db = db_connect();
+            $participatedInAssignments = $db->table('task_assignments')
+                ->where('request_id', $requestId)
+                ->where('request_type', $requestType)
+                ->groupStart()
+                    ->where('assigned_to_user_id', $userId)
+                    ->orWhere('assigned_by_user_id', $userId)
+                ->groupEnd()
+                ->countAllResults() > 0;
+
+            $participatedInHistory = $participatedInAssignments || ($db->table('assignment_history')
+                ->where('request_id', $requestId)
+                ->where('request_type', $requestType)
+                ->groupStart()
+                    ->where('from_user_id', $userId)
+                    ->orWhere('to_user_id', $userId)
+                ->groupEnd()
+                ->countAllResults() > 0);
+
+            if (! $participatedInHistory) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to view routing history for this task.',
+                ])->setStatusCode(403);
+            }
+        }
 
         $history = $this->historyModel
             ->select("assignment_history.*,

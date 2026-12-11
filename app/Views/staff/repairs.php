@@ -82,6 +82,7 @@ $repairStatusTransitions = [
                     <th>Risk Level</th>
                     <th>Priority</th>
                     <th>Assigned To</th>
+                    <th>Date</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -123,7 +124,7 @@ $repairStatusTransitions = [
                     <td>
                         <?php if ($hasStaffAssignee): ?>
                             <strong>Assigned:</strong> <?= esc(staff_account_label($item)) ?>
-                            <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                            <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= esc(format_manila_datetime($item['assigned_at'])) ?></small><?php endif; ?>
                         <?php endif; ?>
                         <?php if ($hasSupervisorAssignee): ?>
                             <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?></strong> <?= esc(staff_account_label($item, 'supervisor_')) ?>
@@ -132,6 +133,7 @@ $repairStatusTransitions = [
                             <span class="muted">Unassigned</span>
                         <?php endif; ?>
                     </td>
+                    <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                     <td>
                         <div class="row-actions">
                             <button type="button" class="button small outline" data-modal-open="repair-view-<?= $item['id'] ?>">View</button>
@@ -153,7 +155,7 @@ $repairStatusTransitions = [
                                     'requestId' => $item['id'],
                                     'requestNo' => $item['request_no'],
                                     'requestType' => 'repair',
-                                    'isAssigned' => !empty($item['assigned_to_username']),
+                                    'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
                                     'assignmentLabel' => 'Staff',
                                 ]) ?>
                             <?php endif; ?>
@@ -185,7 +187,7 @@ $repairStatusTransitions = [
             <?php endforeach; ?>
             <?php if ($requests === []): ?>
                 <tr class="empty-row">
-                    <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No service requests found.</td>
+                    <td colspan="<?= $bulkActions !== [] ? '10' : '9' ?>">No service requests found.</td>
                 </tr>
             <?php endif; ?>
             </tbody>
@@ -485,7 +487,7 @@ $repairStatusTransitions = [
 
 <?php endforeach; ?>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .detail-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

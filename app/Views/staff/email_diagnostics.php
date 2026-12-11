@@ -14,21 +14,21 @@
                 <div class="card-body">
                     <?php if (session()->has('success')): ?>
                         <div class="alert alert-success alert-dismissible fade show">
-                            <i class="bi bi-check-circle"></i> <?= session('success') ?>
+                            <i class="bi bi-check-circle"></i> <?= esc((string) session('success')) ?>
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
                         </div>
                     <?php endif; ?>
 
                     <?php if (session()->has('error')): ?>
                         <div class="alert alert-danger alert-dismissible fade show">
-                            <i class="bi bi-exclamation-triangle"></i> <?= session('error') ?>
+                            <i class="bi bi-exclamation-triangle"></i> <?= esc((string) session('error')) ?>
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
                         </div>
                     <?php endif; ?>
 
                     <?php if (session()->has('warning')): ?>
                         <div class="alert alert-warning alert-dismissible fade show">
-                            <i class="bi bi-exclamation-circle"></i> <?= session('warning') ?>
+                            <i class="bi bi-exclamation-circle"></i> <?= esc((string) session('warning')) ?>
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
                         </div>
                     <?php endif; ?>

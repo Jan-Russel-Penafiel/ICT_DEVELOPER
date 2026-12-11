@@ -358,10 +358,12 @@ final class NotificationModel extends BaseIctModel
      */
     public function softDeleteOldNotifications(int $days = 90): int
     {
+        $days = max(30, min(3650, $days));
         $cutoffDate = date('Y-m-d H:i:s', strtotime("-{$days} days"));
 
         $builder = $this->builder();
         $builder->where('created_at <', $cutoffDate)
+            ->where('is_read', 1)
             ->where('deleted_at IS NULL')
             ->set(['deleted_at' => date('Y-m-d H:i:s')])
             ->update();

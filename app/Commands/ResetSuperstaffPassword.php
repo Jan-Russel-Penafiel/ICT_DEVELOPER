@@ -27,48 +27,51 @@ class ResetSuperstaffPassword extends BaseCommand
 
     public function run(array $params): int
     {
-        $newPassword = $params[0] ?? '12345678';
-        
+        $providedPassword = isset($params[0]) ? trim((string) $params[0]) : '';
+        $wasGenerated = $providedPassword === '';
+        $newPassword = $wasGenerated
+            ? ('Ss!' . bin2hex(random_bytes(12)) . '9')
+            : $providedPassword;
+
         CLI::write('Resetting SuperStaff password...', 'yellow');
         CLI::newLine();
-        
+
         $users = model(setting('Auth.userProvider'));
         $user = $users->where('username', 'superstaff')->where('deleted_at', null)->first();
-        
+
         if ($user === null) {
             CLI::error('SuperStaff user not found!');
             return 1;
         }
-        
+
+        $passwordCheck = service('passwords')->check($newPassword, $user);
+        if (! $passwordCheck->isOK()) {
+            CLI::error('Password rejected by security policy: ' . ($passwordCheck->reason() ?? 'Choose a stronger password.'));
+            return 1;
+        }
+
         CLI::write("Found SuperStaff user (ID: {$user->id})", 'green');
-        
+
         try {
             // Update password
             $user->password = $newPassword;
             $users->save($user);
-            
+
             CLI::newLine();
             CLI::write('═══════════════════════════════════════════════', 'green');
             CLI::write('✓ Password Reset Successful', 'green');
             CLI::write('═══════════════════════════════════════════════', 'green');
             CLI::newLine();
-            CLI::write('New Credentials:', 'yellow');
-            CLI::write("  Username: superstaff", 'white');
-            CLI::write("  Password: {$newPassword}", 'white');
-            CLI::newLine();
-            
-            if ($newPassword === '12345678') {
-                CLI::write('⚠️  WARNING: This is a weak password!', 'red');
-                CLI::write('   Recommended for development/testing only.', 'yellow');
-                CLI::write('   Change to a strong password in production.', 'yellow');
+            CLI::write('Username: superstaff', 'white');
+            if ($wasGenerated) {
+                CLI::write("Generated One-Time Password: {$newPassword}", 'yellow');
+            } else {
+                CLI::write('Password updated to the supplied value.', 'green');
             }
-            
             CLI::newLine();
-            CLI::write('You can now login with these credentials.', 'green');
-            CLI::newLine();
-            
+
             return 0;
-            
+
         } catch (\Throwable $e) {
             CLI::error('Failed to reset password: ' . $e->getMessage());
             return 1;

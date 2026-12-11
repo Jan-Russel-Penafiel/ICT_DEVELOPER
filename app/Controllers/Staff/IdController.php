@@ -17,8 +17,8 @@ final class IdController extends BaseController
     public function __construct(private readonly IdManagementService $ids = new IdManagementService()) {}
 
     public function index(): string { 
-        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
-        return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly(), staff_filter_user_id(), $departmentStaffIds)); 
+        $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
+        return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly(), staff_filter_user_id(), $supervisedStaffIds));
     }
     public function links(): string { return view('staff/links', $this->ids->linksData()); }
 
@@ -105,16 +105,32 @@ final class IdController extends BaseController
 
     public function export()
     {
-        $sheet = (new Spreadsheet())->getActiveSheet();
-        $sheet->fromArray(['Reference', 'Student No', 'Name', 'Campus', 'Program', 'Section', 'Status'], null, 'A1');
-        foreach ($this->ids->productionRows(staff_campus_id()) as $row) $sheet->fromArray([$row['reference_no'], $row['student_no'], $row['last_name'] . ', ' . $row['first_name'], $row['campus'], $row['program_strand'], $row['section'], $row['status']], null, 'A' . ($sheet->getHighestRow() + 1));
-        $writer = new Csv($sheet->getParent()); ob_start(); $writer->save('php://output'); $csv = (string) ob_get_clean();
-        return $this->response->setHeader('Content-Type', 'text/csv')->setHeader('Content-Disposition', 'attachment; filename="id-production.csv"')->setBody($csv);
+        $output = fopen('php://temp', 'r+');
+        fputcsv($output, ['Reference', 'Student No', 'Name', 'Campus', 'Program', 'Section', 'Status']);
+        foreach ($this->ids->productionRows(staff_campus_id()) as $row) {
+            fputcsv($output, sanitize_csv_row([
+                $row['reference_no'] ?? '',
+                $row['student_no'] ?? '',
+                ($row['last_name'] ?? '') . ', ' . ($row['first_name'] ?? ''),
+                $row['campus'] ?? '',
+                $row['program_strand'] ?? '',
+                $row['section'] ?? '',
+                $row['status'] ?? '',
+            ]));
+        }
+        rewind($output);
+        $csv = (string) stream_get_contents($output);
+        fclose($output);
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="id-production.csv"')
+            ->setBody($csv);
     }
 
     public function replacements(): string { 
-        $departmentStaffIds = is_chairperson() ? staff_get_department_staff_ids() : null;
-        return view('staff/replacements', $this->ids->replacementsData(staff_campus_id(), staff_filter_user_id(), $departmentStaffIds)); 
+        $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
+        return view('staff/replacements', $this->ids->replacementsData(staff_campus_id(), staff_filter_user_id(), $supervisedStaffIds));
     }
 
     public function recordReplacement()

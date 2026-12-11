@@ -2,17 +2,17 @@
 
 ## What Changed?
 
-Chairpersons (MIT & MIS) now see:
+MIT and MIS chiefs now see:
 - ✅ Unassigned requests
-- ✅ Requests assigned to their department staff
-- ❌ Requests assigned to other departments
+- ✅ Requests assigned to staff under their supervision
+- ❌ Requests assigned to staff under another chief
 
 ## Who Sees What?
 
 | Role | View Access |
 |------|-------------|
-| **MIT Chairperson** | Unassigned + MIT staff tasks |
-| **MIS Chairperson** | Unassigned + MIS staff tasks |
+| **MIT Chief** | Unassigned + supervised staff tasks |
+| **MIS Chief** | Unassigned + supervised staff tasks |
 | **ICT Director** | All tasks (no filtering) |
 | **Admin** | All tasks (no filtering) |
 | **ICT Staff** | Only their own tasks |
@@ -46,14 +46,12 @@ Chairpersons (MIT & MIS) now see:
 
 ## Key Functions
 
-### `staff_get_department_staff_ids()`
-Returns array of staff user IDs in chairperson's department
-- MIT Chairperson → `[5, 12, 18, 23]` (MIT staff IDs)
-- MIS Chairperson → `[7, 9, 15, 20]` (MIS staff IDs)
+### `staff_get_supervised_staff_ids()`
+Returns the current chief and user IDs of profiles supervised by that chief.
 - Others → `null`
 
 ### `is_chairperson()`
-Returns `true` if user is MIT or MIS chairperson
+Returns `true` if user has an MIT or MIS chief role
 
 ## Database Query
 
@@ -75,15 +73,14 @@ WHERE assigned_to_user_id = 5  -- Only their ID
 
 ## Setup Required
 
-### 1. Assign Staff to Departments
+### 1. Assign Staff to a Chief
 
 ```sql
-UPDATE staff_profiles 
-SET department = 'MIT' 
+-- Replace each placeholder with an active chief's user ID.
+UPDATE staff_profiles SET supervisor_user_id = <mit_chief_user_id>
 WHERE user_id IN (5, 12, 18, 23);
 
-UPDATE staff_profiles 
-SET department = 'MIS' 
+UPDATE staff_profiles SET supervisor_user_id = <mis_chief_user_id>
 WHERE user_id IN (7, 9, 15, 20);
 ```
 
@@ -93,18 +90,19 @@ WHERE user_id IN (7, 9, 15, 20);
 SELECT u.username, agu.group 
 FROM users u
 JOIN auth_groups_users agu ON agu.user_id = u.id
-WHERE agu.group IN ('mit_chairperson', 'mis_chairperson');
+WHERE agu.group IN ('chief_ict', 'chief_mis');
 ```
 
 ### 3. Check Setup
 
 ```sql
--- See staff by department
-SELECT u.username, sp.department 
+-- See staff by their supervising chief's role
+SELECT u.username, chief.group AS supervisor_role
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
-WHERE sp.department IN ('MIT', 'MIS')
-ORDER BY sp.department;
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id
+WHERE chief.group IN ('chief_ict', 'chief_mis')
+ORDER BY chief.group, u.username;
 ```
 
 ## Testing Quick Check
@@ -139,17 +137,18 @@ ORDER BY sp.department;
 3. Chairperson in correct group?
 
 ```sql
-SELECT * FROM staff_profiles WHERE user_id = <chairperson_id>;
-SELECT * FROM auth_groups_users WHERE user_id = <chairperson_id>;
+SELECT * FROM staff_profiles WHERE user_id = <chief_user_id>;
+SELECT * FROM auth_groups_users WHERE user_id = <chief_user_id>;
 ```
 
-### Chairperson sees wrong department
+### Chief sees a staff member under the wrong role
 **Check:**
 ```sql
 SELECT sp.*, u.username 
 FROM staff_profiles sp
 JOIN users u ON u.id = sp.user_id
-WHERE sp.department = 'MIT';
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id
+WHERE chief.group = 'chief_ict';
 ```
 
 ### Staff sees unassigned tasks
@@ -204,8 +203,12 @@ php -l app/Controllers/Staff/IdController.php
 
 ### Check Database
 ```sql
--- Staff by department
-SELECT department, COUNT(*) FROM staff_profiles GROUP BY department;
+-- Staff supervised by each chief role
+SELECT chief.group, COUNT(*)
+FROM staff_profiles sp
+JOIN auth_groups_users chief ON chief.user_id = sp.supervisor_user_id
+WHERE chief.group IN ('chief_ict', 'chief_mis')
+GROUP BY chief.group;
 
 -- Unassigned tasks
 SELECT COUNT(*) FROM id_requests ir
@@ -216,7 +219,7 @@ WHERE ta.assigned_to_user_id IS NULL;
 ### Enable Debug (if needed)
 ```php
 // In controller, temporarily add:
-log_message('debug', 'Department Staff IDs: ' . json_encode($departmentStaffIds));
+log_message('debug', 'Supervised Staff IDs: ' . json_encode($supervisedStaffIds));
 ```
 
 ## Benefits at a Glance

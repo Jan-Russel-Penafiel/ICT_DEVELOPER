@@ -9,7 +9,7 @@ $ticket = $ticket ?? null;
 $activeRequest = $activeRequest ?? '';
 $defaults = $defaults ?? [];
 ?>
-<style>
+<style <?= csp_style_nonce() ?>>
     .send-request-section{max-width:820px;margin-inline:auto}.send-request-head{max-width:680px;margin:0 auto 26px;text-align:center}.send-request-eyebrow{margin:0 0 10px;color:var(--forest);font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}.send-request-head h1{margin:0;font-size:clamp(20px,2.6vw,30px);line-height:1.12;letter-spacing:-.035em;white-space:nowrap}.send-request-picker{display:grid;gap:8px;max-width:460px;margin:0 auto 24px}.send-request-picker span{color:var(--forest);font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}.send-request-picker select{min-height:50px;padding:12px 14px;border:1px solid #9fb8aa;border-radius:8px;background:#fff;font-size:15px;font-weight:600;box-shadow:0 1px 3px rgba(21,35,30,.06)}.send-request-panel{padding:clamp(18px,3vw,28px);border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(21,35,30,.05)}.send-request-panel[hidden]{display:none}.send-request-panel>h2{margin:0;font-size:19px;letter-spacing:-.02em}.send-request-panel>.muted{margin:4px 0 0;font-size:13px}.send-request-panel .inline-request-form{margin-top:18px}.send-request-panel .registration-link-list,.send-request-panel .registration-empty{margin-top:18px}.send-request-track-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}.send-request-track-form label{flex:1 1 260px}.send-request-track-form .button{min-height:40px;min-width:130px}.send-request-track-result{margin-top:20px;padding-top:18px;border-top:1px solid #dcebe2}.send-request-track-result h3{margin:0 0 12px;font-size:16px}@media(max-width:700px){.send-request-head h1{white-space:normal}}@media(max-width:520px){.send-request-picker{max-width:none}.send-request-track-form .button{width:100%}}
 </style>
 
@@ -171,7 +171,7 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
             </form>
         </div>
 
-        <script>
+        <script <?= csp_script_nonce() ?>>
         (function() {
             const othersCheckbox = document.getElementById('inline-service-type-others');
             const othersInput = document.getElementById('inline-others-specify-input');
@@ -264,7 +264,7 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
         </div>
     </div>
 </section>
-<script>
+<script <?= csp_script_nonce() ?>>
 (function () {
     const picker = document.getElementById('request-picker');
     const section = document.getElementById('submit-request');

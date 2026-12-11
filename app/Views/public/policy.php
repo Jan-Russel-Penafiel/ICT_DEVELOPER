@@ -20,7 +20,7 @@
         </section>
     <?php endforeach ?>
 </article>
-<style>
+<style <?= csp_style_nonce() ?>>
     .policy-page{max-width:900px;margin-inline:auto}
     .policy-page>section{margin-top:28px}
     .policy-page>section h2{margin-bottom:10px}

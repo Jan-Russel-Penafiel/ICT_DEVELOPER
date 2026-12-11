@@ -169,25 +169,6 @@ if (!function_exists('isManager')) {
     }
 }
 
-if (!function_exists('getUserDepartment')) {
-    /**
-     * Get the department of the current user
-     * 
-     * @param User|null $user User to check (defaults to current user)
-     * @return string|null
-     */
-    function getUserDepartment(?User $user = null): ?string
-    {
-        $user = $user ?? auth()->user();
-        
-        if ($user === null) {
-            return null;
-        }
-
-        return rbac()->getUserDepartment($user);
-    }
-}
-
 if (!function_exists('canAssignToStaff')) {
     /**
      * Check if current user can assign tasks to a specific staff member
@@ -262,7 +243,6 @@ if (!function_exists('getAuthContext')) {
                 'user' => null,
                 'roles' => [],
                 'permissions' => [],
-                'department' => null,
                 'is_manager' => false,
                 'is_staff' => false,
                 'can_assign_tasks' => false,

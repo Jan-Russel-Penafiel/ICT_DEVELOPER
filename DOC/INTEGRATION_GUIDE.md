@@ -126,7 +126,7 @@ When you add the assign button component, MIT/MIS Chairpersons will be able to:
 
 1. **Click "Assign Task"** button on any queue item
 2. **See a modal** with:
-   - Staff member dropdown (filtered by their department)
+   - Staff member dropdown (filtered to staff under the chief's supervision)
    - Assignment notes textarea (optional, max 1000 chars)
 3. **Assign the task** to a staff member
 4. **Staff member receives**:
@@ -151,13 +151,13 @@ The navigation has been updated to show these items for MIT/MIS Chairpersons:
 
 MIT/MIS Chairpersons can now:
 
-1. **View all staff members** in their department
+1. **View all staff members** under their supervision
 2. **See task statistics** for each staff member:
    - Active tasks
    - In progress
    - Completed
    - Total assigned
-3. **Add new staff members** to their department
+3. **Add new staff members** to their supervision
 4. **Remove staff members** (if they have no active assignments)
 5. **View detailed statistics** for each staff member
 
@@ -190,8 +190,7 @@ The system uses these tables for task management:
 - `task_assignments` - Links requests to staff members
 - `notifications` - In-app notifications
 - `assignment_history` - Complete audit trail
-- `staff_profiles.department` - Staff department (MIT/MIS)
-- `staff_profiles.supervisor_user_id` - Links to chairperson
+- `staff_profiles.supervisor_user_id` - Links staff to their MIT/MIS chief; the chief's role determines the team
 
 ### Permissions
 
@@ -259,13 +258,13 @@ $profileModel->updateDepartmentAssignment(
 
 ### "No staff members available" error
 
-**Cause:** No staff assigned to the chairperson's department.
+**Cause:** No staff are linked to the chief through `supervisor_user_id`.
 
 **Solution:** 
 1. Go to "My Staff" page
 2. Click "Add Staff Member"
 3. Select a user with 'ict' role
-4. Assign to your department
+4. Assign the staff account to your supervision
 
 ### Assign button not showing
 
@@ -278,9 +277,9 @@ $profileModel->updateDepartmentAssignment(
 
 ### Assignment fails with "Department mismatch"
 
-**Cause:** Trying to assign to staff from different department.
+**Cause:** Trying to assign work to a staff member outside the chief's supervision.
 
-**Solution:** Only assign tasks to staff members in your own department (MIT or MIS).
+**Solution:** Assign tasks only to staff members linked to you as their supervisor.
 
 ## Advanced Customization
 

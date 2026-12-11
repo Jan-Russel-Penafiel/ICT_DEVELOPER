@@ -10,7 +10,7 @@ final class ResetRequestModel extends BaseIctModel
     protected $useSoftDeletes = true;
     protected $allowedFields = ['ref_no', 'requester_user_id', 'student_id', 'student_no', 'requester_name', 'contact', 'channel', 'verified_by', 'status'];
 
-    public function newestFirst(?int $filterByAssignedUserId = null, ?array $departmentStaffIds = null): array
+    public function newestFirst(?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
     {
         $query = $this->select('reset_requests.*, ta.assigned_to_user_id, assigned_user.username as assigned_to_username, COALESCE(NULLIF(assigned_user.full_name, \'\'), assigned_user.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_user.id) as assigned_to_roles, ta.assigned_at, supervisor_assignment.assigned_to_user_id as supervisor_user_id, supervisor_user.username as supervisor_username, COALESCE(NULLIF(supervisor_user.full_name, \'\'), supervisor_user.username) as supervisor_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = supervisor_user.id) as supervisor_roles, supervisor_assignment.assigned_at as supervisor_assigned_at, supervisor_assigner.username as supervisor_assigned_by_username, CASE WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "chief_ict") THEN "Chief - Information Communication Technology" WHEN EXISTS (SELECT 1 FROM auth_groups_users WHERE user_id = supervisor_assignment.assigned_to_user_id AND `group` = "chief_mis") THEN "Chief - Management Information System" ELSE "Supervisor" END as supervisor_role, supervisor_assignment.risk_level as supervisor_risk_level')
             ->join('task_assignments ta', 'ta.request_id = reset_requests.id AND ta.request_type = "reset" AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL', 'left')
@@ -24,15 +24,20 @@ final class ResetRequestModel extends BaseIctModel
             $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
         }
         
-        // Chairpersons can see requests routed to their role or assigned to their department staff.
-        if ($departmentStaffIds !== null) {
-            $departmentIds = $departmentStaffIds === [] ? [-1] : $departmentStaffIds;
-            $query->groupStart()->whereIn('ta.assigned_to_user_id', $departmentIds);
+        // Chiefs also see unassigned Low Risk requests from the shared queue.
+        if ($supervisedStaffIds !== null) {
+            $supervisedIds = $supervisedStaffIds === [] ? [-1] : $supervisedStaffIds;
+            $query->groupStart()->whereIn('ta.assigned_to_user_id', $supervisedIds);
             $user = auth()->user();
             if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
                 $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
+                $query->orGroupStart()
+                    ->where('ta.assigned_to_user_id', null)
+                    ->where('supervisor_assignment.assigned_to_user_id', null)
+                    ->where('reset_requests.risk_level', 'low')
+                    ->groupEnd();
             } else {
-                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $departmentIds);
+                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $supervisedIds);
             }
             $query->groupEnd();
         }

@@ -69,7 +69,7 @@ final class AccountManagementService
 
         $output = fopen('php://temp', 'r+');
         fputcsv($output, ['First Name', 'Last Name', 'Email Address', 'Password', 'Org Unit Path', 'Change Password at Next Sign-In']);
-        fputcsv($output, [$student['first_name'], $student['last_name'], $email, $defaultPassword, $orgUnit, 'TRUE']);
+        fputcsv($output, sanitize_csv_row([$student['first_name'], $student['last_name'], $email, $defaultPassword, $orgUnit, 'TRUE']));
         rewind($output);
         $csv = (string) stream_get_contents($output);
         fclose($output);
@@ -82,8 +82,30 @@ final class AccountManagementService
         if (! $this->campuses->find($campusId)) throw new RuntimeException('Choose a valid campus.');
         $section = trim($section);
         if ($section === '') throw new RuntimeException('Choose the section for this student list.');
-        if (! $file->isValid() || $file->getSizeByUnit('mb') > 10 || ! in_array($file->getClientExtension(), ['csv', 'xlsx'], true)) throw new RuntimeException('Choose a valid CSV or XLSX file under 10 MB.');
-        try { $rows = IOFactory::load($file->getTempName())->getActiveSheet()->toArray(null, true, true, true); } catch (\Throwable) { throw new RuntimeException('The uploaded file could not be read.'); }
+        $extension = strtolower($file->getClientExtension());
+        $detectedMime = strtolower((string) $file->getMimeType());
+        $allowedMimesByExt = [
+            'csv'  => ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'],
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'],
+        ];
+        if (
+            ! $file->isValid()
+            || $file->getSizeByUnit('mb') > 10
+            || ! isset($allowedMimesByExt[$extension])
+            || ! in_array($detectedMime, $allowedMimesByExt[$extension], true)
+        ) {
+            throw new RuntimeException('Choose a valid CSV or XLSX file under 10 MB.');
+        }
+
+        try {
+            $reader = IOFactory::createReader($extension === 'csv' ? 'Csv' : 'Xlsx');
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file->getTempName());
+            $rows = $spreadsheet->getActiveSheet()->toArray(null, false, false, true);
+            $spreadsheet->disconnectWorksheets();
+        } catch (\Throwable) {
+            throw new RuntimeException('The uploaded file could not be read.');
+        }
         if (count($rows) < 2) throw new RuntimeException('The file does not contain records.');
         $studentKey = $this->studentNumberColumn(array_shift($rows));
         $studentNumbers = [];
@@ -161,9 +183,21 @@ final class AccountManagementService
     {
         $batch = $this->batches->find($id);
         if (! $batch || empty($batch['source_path'])) throw PageNotFoundException::forPageNotFound();
-        $path = WRITEPATH . 'uploads/' . $batch['source_path'];
-        if (! is_file($path)) throw PageNotFoundException::forPageNotFound();
-        return ['path' => $path, 'name' => $batch['source_file'] ?: basename($path)];
+        $baseDir = realpath(WRITEPATH . 'uploads/account-batches');
+        $resolvedPath = realpath(WRITEPATH . 'uploads/' . ltrim((string) $batch['source_path'], '/\\'));
+        if (
+            $baseDir === false
+            || $resolvedPath === false
+            || ! is_file($resolvedPath)
+            || ! str_starts_with($resolvedPath, $baseDir . DIRECTORY_SEPARATOR)
+        ) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+        $safeName = basename((string) preg_replace('/[\x00-\x1F\x7F"\\\\\/]+/', '_', (string) ($batch['source_file'] ?: basename($resolvedPath))));
+        if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+            $safeName = basename($resolvedPath);
+        }
+        return ['path' => $resolvedPath, 'name' => $safeName];
     }
 
     public function exportCsv(int $id): string
@@ -171,7 +205,9 @@ final class AccountManagementService
         if (! $this->batches->find($id)) throw PageNotFoundException::forPageNotFound();
         $output = fopen('php://temp', 'r+');
         fputcsv($output, ['First Name', 'Last Name', 'Email Address', 'Password', 'Org Unit Path', 'Change Password at Next Sign-In']);
-        foreach ($this->accounts->forBatchExport($id) as $account) fputcsv($output, [$account['first_name'], $account['last_name'], $account['email'], bin2hex(random_bytes(8)), $account['org_unit'], 'TRUE']);
+        foreach ($this->accounts->forBatchExport($id) as $account) {
+            fputcsv($output, sanitize_csv_row([$account['first_name'], $account['last_name'], $account['email'], bin2hex(random_bytes(8)), $account['org_unit'], 'TRUE']));
+        }
         rewind($output); $csv = (string) stream_get_contents($output); fclose($output);
         $this->batches->update($id, ['exported_at' => date('Y-m-d H:i:s')]);
         return $csv;
@@ -274,6 +310,17 @@ final class AccountManagementService
         if (! $batch) throw PageNotFoundException::forPageNotFound();
         $db = db_connect(); $db->transStart(); $this->accounts->deleteForBatch($id); $this->batches->delete($id); $db->transComplete();
         if (! $db->transStatus()) throw new RuntimeException('The account batch could not be archived.');
-        if (! empty($batch['source_path']) && is_file(WRITEPATH . 'uploads/' . $batch['source_path'])) unlink(WRITEPATH . 'uploads/' . $batch['source_path']);
+        if (! empty($batch['source_path'])) {
+            $baseDir = realpath(WRITEPATH . 'uploads/account-batches');
+            $resolvedPath = realpath(WRITEPATH . 'uploads/' . ltrim((string) $batch['source_path'], '/\\'));
+            if (
+                $baseDir !== false
+                && $resolvedPath !== false
+                && is_file($resolvedPath)
+                && str_starts_with($resolvedPath, $baseDir . DIRECTORY_SEPARATOR)
+            ) {
+                @unlink($resolvedPath);
+            }
+        }
     }
 }

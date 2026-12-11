@@ -161,8 +161,8 @@ Located at: `app/Views/staff/my_task.php`
 - Integrates with OR (Official Receipt) processing
 
 ### With Staff Profiles
-- Uses `staff_profiles.department` to determine team membership
-- Only staff in the same department can route to each other
+- Uses `staff_profiles.supervisor_user_id` and the supervisor's chief role to determine team membership
+- Staff can route tasks only to eligible peers under the same supervisor
 
 ### With Notifications
 - Creates notifications when tasks are routed

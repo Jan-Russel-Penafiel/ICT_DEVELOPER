@@ -5,7 +5,7 @@ The SuperStaff role is now fully implemented as a combined MIT + MIS Chairperson
 
 ## Account Details
 - **Username**: superstaff
-- **Password**: 12345678
+- **Password**: <REDACTED_USE_SPARK_RESET_COMMAND>
 - **User ID**: 20
 - **Group**: superstaff
 
@@ -137,7 +137,7 @@ Updated 4 functions to recognize superstaff:
 ### Login
 ```
 Username: superstaff
-Password: 12345678
+Password: <REDACTED_USE_SPARK_RESET_COMMAND>
 ```
 
 ### Assigning Tasks
@@ -201,7 +201,7 @@ php spark superstaff:update-group
 
 ## Security Notes
 
-1. **Password**: Default password is `12345678` for development. Change in production.
+1. **Password**: Default password is `<REDACTED_USE_SPARK_RESET_COMMAND>` for development. Change in production.
 2. **Permissions**: SuperStaff has elevated permissions. Monitor usage in Activity Logs.
 3. **Cross-Department**: SuperStaff can reassign tasks between MIT and MIS. This is intentional.
 
@@ -252,7 +252,7 @@ php spark superstaff:update-group
 ## Completion Status
 
 ✅ **COMPLETE** - All requested features implemented and tested:
-- SuperStaff account created with password 12345678
+- SuperStaff account created with password <REDACTED_USE_SPARK_RESET_COMMAND>
 - Navigation matches MIT/MIS chairpersons
 - All requests show combined MIT + MIS data
 - Reassignment capability enabled on all request types

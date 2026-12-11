@@ -38,7 +38,7 @@ final class InstitutionalEmailRequestModel extends BaseIctModel
         'risk_level',
     ];
 
-    public function newestFirst(?int $assignedUserId = null): array
+    public function newestFirst(?int $assignedUserId = null, ?array $supervisedStaffIds = null): array
     {
         $query = $this->select('institutional_email_requests.*,
                             ta.assigned_to_user_id,
@@ -65,11 +65,28 @@ final class InstitutionalEmailRequestModel extends BaseIctModel
             ->join('users as supervisor_user', 'supervisor_user.id = supervisor_assignment.assigned_to_user_id', 'left')
             ->orderBy('institutional_email_requests.created_at', 'DESC');
 
-        if ($assignedUserId !== null) {
+        if ($assignedUserId !== null || $supervisedStaffIds !== null) {
+            $visibleStaffIds = $supervisedStaffIds ?? [$assignedUserId];
+            if ($visibleStaffIds === []) {
+                $visibleStaffIds = [-1];
+            }
+
             $query->groupStart()
-                ->where('ta.assigned_to_user_id', $assignedUserId)
-                ->orWhere('supervisor_assignment.assigned_to_user_id', $assignedUserId)
-                ->groupEnd();
+                ->whereIn('ta.assigned_to_user_id', $visibleStaffIds);
+            $user = auth()->user();
+            if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
+                $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
+                $query->orGroupStart()
+                    ->where('ta.assigned_to_user_id', null)
+                    ->where('supervisor_assignment.assigned_to_user_id', null)
+                    ->where('institutional_email_requests.risk_level', 'low')
+                    ->groupEnd();
+            } elseif ($assignedUserId !== null) {
+                $query->orWhere('supervisor_assignment.assigned_to_user_id', $assignedUserId);
+            } else {
+                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $visibleStaffIds);
+            }
+            $query->groupEnd();
         }
 
         return $query->findAll();

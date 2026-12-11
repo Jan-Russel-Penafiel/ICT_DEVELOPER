@@ -1,0 +1,11 @@
+# Deny direct HTTP access to the application root and all internal directories.
+# Configure Apache DocumentRoot to point directly to the /public directory.
+Options -Indexes
+ServerSignature Off
+
+<IfModule authz_core_module>
+    Require all denied
+</IfModule>
+<IfModule !authz_core_module>
+    Deny from all
+</IfModule>

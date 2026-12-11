@@ -40,7 +40,7 @@ final class NotificationsController extends BaseController
     public function getRecent(): \CodeIgniter\HTTP\ResponseInterface
     {
         $user = auth()->user();
-        $limit = (int) ($this->request->getGet('limit') ?? 10);
+        $limit = max(1, min(50, (int) ($this->request->getGet('limit') ?? 10)));
         
         $notifications = $this->notificationModel->getUnreadForUser((int) $user->id, $limit);
 
@@ -121,14 +121,14 @@ final class NotificationsController extends BaseController
         $user = auth()->user();
         
         // Only allow admins/superusers to run cleanup
-        if (!$user->inGroup('superadmin', 'ict_director')) {
+        if (!$user->inGroup('superadmin', 'admin', 'ict_director')) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized',
             ])->setStatusCode(403);
         }
 
-        $days = (int) ($this->request->getGet('days') ?? 90);
+        $days = max(30, min(3650, (int) ($this->request->getPost('days') ?? 90)));
         $deletedCount = $this->notificationModel->softDeleteOldNotifications($days);
 
         return $this->response->setJSON([

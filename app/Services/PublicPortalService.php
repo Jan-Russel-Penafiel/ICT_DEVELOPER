@@ -42,13 +42,7 @@ final class PublicPortalService
         $campusId = (int) $data['campus_id'];
         $student = $this->students->findByStudentNumber($studentNo, $campusId);
         if ($student === null) {
-            throw new RuntimeException('The student number was not found for the selected campus.');
-        }
-        if ($this->idRequests->where('student_id', $student['id'])
-            ->where('type', 'replacement')
-            ->whereIn('status', ['submitted', 'processing', 'paid', 'verified', 'printed'])
-            ->first() !== null) {
-            throw new RuntimeException('An active Lost-ID replacement request already exists for this student.');
+            throw new RuntimeException('Unable to submit replacement request. Verify the student number, campus, and absence of an active replacement request.');
         }
 
         $reference = 'IDR-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
@@ -56,6 +50,14 @@ final class PublicPortalService
         $db = db_connect();
         $db->transBegin();
         try {
+            $db->query('SELECT id FROM students WHERE id = ? FOR UPDATE', [(int) $student['id']]);
+            if ($this->idRequests->where('student_id', $student['id'])
+                ->where('type', 'replacement')
+                ->whereIn('status', ['submitted', 'processing', 'paid', 'verified', 'printed'])
+                ->first() !== null) {
+                throw new RuntimeException('Unable to submit replacement request. Verify the student number, campus, and absence of an active replacement request.');
+            }
+
             $requesterUserId = $this->clientAccounts->resolveForSubmission((string) $data['account_email'], $requesterName);
             $requestId = $this->idRequests->insert([
                 'student_id' => $student['id'],
@@ -89,6 +91,21 @@ final class PublicPortalService
         $link = $this->links->findWithCampusByToken($token);
         if ($link === null) throw PageNotFoundException::forPageNotFound();
         return ['link' => $link, 'open' => $link['is_active'] && time() >= strtotime($link['opens_at']) && time() <= strtotime($link['closes_at'])];
+    }
+
+    public function assertOpenRegistration(string $token, string $studentNo): array
+    {
+        $link = $this->links->findOpenByToken($token);
+        if ($link === null) {
+            throw new RuntimeException('This registration link is not open.');
+        }
+
+        $studentNo = trim($studentNo);
+        if ($this->students->studentNumberExistsForCampus($studentNo, (int) $link['campus_id'])) {
+            throw new RuntimeException('This student number already has a request for this campus.');
+        }
+
+        return $link;
     }
 
     public function register(string $token, array $data, ?string $photoPath): string

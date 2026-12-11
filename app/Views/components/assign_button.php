@@ -1,8 +1,7 @@
 <?php
 /**
  * Assign Button Component
- * Shows an "Assign" / "Mark Risk" button for Triads (ICT In-charge) to
- * mark a request's risk level and, when High Risk, assign a Supervisor.
+ * Shows assignment actions for Triads and MIT/MIS chiefs.
  * 
  * Parameters:
  * - $requestId: The request ID
@@ -20,9 +19,152 @@ $isAssigned = $isAssigned ?? false;
 $assignmentLabel = $assignmentLabel ?? 'Supervisor';
 $riskLevel = $riskLevel ?? null;
 
-// Only Triads (ICT In-charge) use this component for risk-based supervisor assignment.
+// Chiefs can assign unassigned requests to staff under their supervision.
 $user = auth()->user();
 $isTriads = $user && $user->inGroup('triads');
+$isDepartmentChief = $user && $user->inGroup('chief_ict', 'chief_mis');
+
+if ($isDepartmentChief && ! $isTriads) {
+    if ($isAssigned) {
+        return;
+    }
+    ?>
+    <button type="button"
+        class="button small task-staff-assign-btn"
+        data-request-id="<?= esc($requestId) ?>"
+        data-request-no="<?= esc($requestNo) ?>"
+        data-request-type="<?= esc($requestType) ?>">
+        Assign Staff
+    </button>
+
+    <?php if (! isset($GLOBALS['staff_assign_modal_loaded'])):
+        $GLOBALS['staff_assign_modal_loaded'] = true;
+    ?>
+    <dialog id="staff-task-assign-modal" class="modal">
+        <header class="modal-header">
+            <h2 id="staff-task-assign-title">Assign request to staff</h2>
+            <button type="button" class="modal-close" data-staff-assign-close aria-label="Close assignment dialog">×</button>
+        </header>
+        <div class="modal-body">
+            <form id="staff-task-assign-form" class="grid">
+                <input type="hidden" name="request_id">
+                <input type="hidden" name="request_type">
+                <label class="full">Staff member *
+                    <select name="assigned_to_user_id" required>
+                        <option value="">Loading staff...</option>
+                    </select>
+                </label>
+                <label class="full">Assignment notes (optional)
+                    <textarea name="assignment_notes" rows="4" maxlength="1000" placeholder="Provide context or instructions..."></textarea>
+                </label>
+                <small class="error full" data-staff-assign-error style="display:none;color:var(--danger);"></small>
+                <div class="modal-footer full">
+                    <button type="button" class="button secondary" data-staff-assign-close>Cancel</button>
+                    <button type="submit" class="button">Assign task</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <script <?= csp_script_nonce() ?>>
+    (function() {
+        if (window.staffTaskAssignInitialized) return;
+        window.staffTaskAssignInitialized = true;
+
+        const modal = document.getElementById('staff-task-assign-modal');
+        const form = document.getElementById('staff-task-assign-form');
+        const staffSelect = form.querySelector('[name="assigned_to_user_id"]');
+        const errorMessage = form.querySelector('[data-staff-assign-error]');
+        const submitButton = form.querySelector('button[type="submit"]');
+
+        if (modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+
+        async function loadStaff() {
+            staffSelect.innerHTML = '<option value="">Loading staff...</option>';
+            const response = await fetch('<?= site_url('staff/task-assignment/staff/available') ?>');
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Unable to load staff members.');
+            }
+
+            staffSelect.innerHTML = '<option value="">Select a staff member...</option>';
+            result.staff.forEach(function(staff) {
+                const option = document.createElement('option');
+                option.value = staff.user_id;
+                option.textContent = staff.display_name || staff.full_name || staff.username;
+                staffSelect.appendChild(option);
+            });
+            if (result.staff.length === 0) {
+                throw new Error('No eligible staff members are assigned under your supervision.');
+            }
+        }
+
+        document.addEventListener('click', function(event) {
+            const target = event.target instanceof Element ? event.target : null;
+            const button = target ? target.closest('.task-staff-assign-btn') : null;
+            if (button) {
+                form.elements.request_id.value = button.dataset.requestId;
+                form.elements.request_type.value = button.dataset.requestType;
+                document.getElementById('staff-task-assign-title').textContent =
+                    'Assign request ' + button.dataset.requestNo + ' to staff';
+                errorMessage.style.display = 'none';
+                staffSelect.innerHTML = '<option value="">Loading staff...</option>';
+                modal.showModal();
+                loadStaff().catch(function(error) {
+                    staffSelect.innerHTML = '<option value="">No staff available</option>';
+                    errorMessage.textContent = error.message;
+                    errorMessage.style.display = 'block';
+                });
+            }
+            if (target && target.closest('[data-staff-assign-close]')) {
+                modal.close();
+            }
+        });
+
+        form.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            form.dataset.submitting = 'true';
+            submitButton.disabled = true;
+            errorMessage.style.display = 'none';
+            const formData = new FormData(form);
+            const payload = Object.fromEntries(formData);
+            payload.action = 'assign_staff';
+
+            try {
+                const response = await fetch('<?= site_url('staff/task-assignment/assign') ?>', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        '<?= csrf_header() ?>': '<?= csrf_hash() ?>'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || 'Unable to assign this request.');
+                }
+
+                modal.close();
+                await ictSuccess('Task assigned!', result.message || 'The task was assigned successfully.');
+                location.reload();
+            } catch (error) {
+                errorMessage.textContent = error.message;
+                errorMessage.style.display = 'block';
+            } finally {
+                form.dataset.submitting = 'false';
+                submitButton.disabled = false;
+            }
+        });
+    })();
+    </script>
+    <?php endif;
+    return;
+}
 
 if (! $isTriads) {
     return;
@@ -58,7 +200,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
     data-assignment-label="<?= esc($assignmentLabel) ?>"
     data-risk-level="<?= esc($riskLevel ?? '') ?>"
     data-is-reassign="<?= $isAssigned ? 'true' : 'false' ?>">
-    <?= $buttonText ?>
+    <?= esc($buttonText) ?>
 </button>
 
 <?php if (!isset($GLOBALS['assign_modal_loaded'])): 
@@ -116,7 +258,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
     </div>
 </dialog>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 /* Hide groups via JS toggling */
 #task-assign-assign-to-group.hidden,
 #task-assign-notes-group.hidden {
@@ -153,7 +295,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 (function() {
     if (window.taskAssignInitialized) return;
     window.taskAssignInitialized = true;

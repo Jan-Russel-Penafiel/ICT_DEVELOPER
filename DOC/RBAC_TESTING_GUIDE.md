@@ -5,9 +5,9 @@
 Before testing, ensure the following setup is complete:
 
 ### 1. Database Setup
-- [ ] `staff_profiles` table has `department` column (MIT or MIS)
+- [ ] `staff_profiles` table has `supervisor_user_id`
 - [ ] `task_assignments` table exists
-- [ ] Staff members are assigned to departments
+- [ ] Staff members are linked to an active chief through `supervisor_user_id`
 
 ### 2. User Accounts
 You need test accounts for:
@@ -26,21 +26,24 @@ Create some test requests:
 
 ## Setup Test Data
 
-### Step 1: Verify Department Assignments
+### Step 1: Verify Supervisor Assignments
 
-Run this query to check staff departments:
+Run this query to check staff and supervisor roles:
 
 ```sql
 SELECT 
     u.id,
     u.username,
-    sp.department,
-    agu.group as role
+    sp.supervisor_user_id,
+    staff_role.group as role,
+    chief_role.group as supervisor_role
 FROM users u
 LEFT JOIN staff_profiles sp ON sp.user_id = u.id
-LEFT JOIN auth_groups_users agu ON agu.user_id = u.id
-WHERE agu.group IN ('mit_chairperson', 'mis_chairperson', 'ict_staff')
-ORDER BY sp.department, u.username;
+LEFT JOIN auth_groups_users staff_role ON staff_role.user_id = u.id
+LEFT JOIN auth_groups_users chief_role ON chief_role.user_id = sp.supervisor_user_id
+    AND chief_role.group IN ('chief_ict', 'chief_mis')
+WHERE staff_role.group IN ('chief_ict', 'chief_mis', 'ict')
+ORDER BY chief_role.group, u.username;
 ```
 
 ### Step 2: Create Test Assignments
@@ -234,12 +237,12 @@ Repeat the same verification for:
 
 ## Edge Cases to Test
 
-### Edge Case 1: Staff Member Without Department
+### Edge Case 1: Staff Member Without Supervisor
 
-**Setup**: Create a staff member without department assignment
+**Setup**: Create a staff member without supervisor assignment
 
 ```sql
-INSERT INTO staff_profiles (user_id, department)
+INSERT INTO staff_profiles (user_id, supervisor_user_id)
 VALUES (99, NULL);
 ```
 
@@ -263,22 +266,22 @@ VALUES (99, NULL);
 - [ ] Should ONLY see unassigned requests
 - [ ] Should NOT see any assigned requests (no MIT staff exists)
 
-### Edge Case 3: Staff in Both Departments
+### Edge Case 3: Staff Under a Different Chief
 
-**Setup**: Assign a staff member to both MIT and MIS (data error scenario)
+**Setup**: Attempt to route a task to staff supervised by another chief.
 
 ```sql
--- This shouldn't happen, but test the behavior
-UPDATE staff_profiles SET department = 'MIT' WHERE user_id = 5;
-UPDATE staff_profiles SET department = 'MIS' WHERE user_id = 5;
+SELECT user_id, supervisor_user_id
+FROM staff_profiles
+WHERE user_id = 5;
 ```
 
 **Test**:
-1. Login as chairpersons
-2. Check visibility
+1. Sign in as a chief who does not supervise user 5
+2. Verify user 5 is not available in the assignment dropdown and direct assignment is rejected
 
 **Expected**:
-- System should handle gracefully (last department wins)
+- Direct task assignment should be rejected because the chief does not supervise that staff member.
 
 ---
 

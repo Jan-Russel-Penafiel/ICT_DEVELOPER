@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Config;
 
 use CodeIgniter\Shield\Authentication\Passwords\CompositionValidator;
+use CodeIgniter\Shield\Authentication\Passwords\DictionaryValidator;
+use CodeIgniter\Shield\Authentication\Passwords\NothingPersonalValidator;
 use CodeIgniter\Shield\Config\Auth as ShieldAuth;
 
 class Auth extends ShieldAuth
@@ -12,12 +14,30 @@ class Auth extends ShieldAuth
     public bool $allowRegistration = false;
 
     /**
-     * Staff password creation only requires a minimum length.
+     * Enforce composition, personal-info similarity, and common-leaked-password dictionary checks.
      *
      * @var list<class-string<\CodeIgniter\Shield\Authentication\Passwords\ValidatorInterface>>
      */
-    public array $passwordValidators = [CompositionValidator::class];
+    public array $passwordValidators = [
+        CompositionValidator::class,
+        NothingPersonalValidator::class,
+        DictionaryValidator::class,
+    ];
     public int $minimumPasswordLength = 8;
+
+    /**
+     * Prefer Argon2id password hashing when compiled into PHP, falling back to bcrypt.
+     */
+    public string $hashAlgorithm = PASSWORD_DEFAULT;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (defined('PASSWORD_ARGON2ID')) {
+            $this->hashAlgorithm = PASSWORD_ARGON2ID;
+        }
+    }
 
     /**
      * Keep users signed in with a persistent, database-backed token.
@@ -26,7 +46,7 @@ class Auth extends ShieldAuth
         'field'              => 'user',
         'allowRemembering'   => true,
         'rememberCookieName' => 'remember',
-        'rememberLength'     => 30 * DAY,
+        'rememberLength'     => 14 * DAY,
     ];
 
     public array $views = [

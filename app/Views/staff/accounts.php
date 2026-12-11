@@ -78,8 +78,8 @@ $statusTransitions = [
                     <th>Requester</th>
                     <th>Office / Unit</th>
                     <th>Problem</th>
-                    <th>Priority</th>
-                    <th>Submitted</th>
+                    <th>Priority / Risk</th>
+                    <th>Date</th>
                     <th>Assigned To</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -92,6 +92,8 @@ $statusTransitions = [
                     $isAssignedStaff = (int) ($request['assigned_to_user_id'] ?? 0) === (int) auth()->id();
                     $isAssignedHighRiskSupervisor = (int) ($request['supervisor_user_id'] ?? 0) === (int) auth()->id()
                         && strtolower((string) ($request['supervisor_risk_level'] ?? '')) === 'high';
+                    $riskLevel = $request['risk_level'] ?? null;
+                    $riskLabel = $riskLevel === 'high' ? 'High Risk' : ($riskLevel === 'low' ? 'Low Risk' : 'Risk not set');
                     $nextStatuses = $statusTransitions[strtolower((string) $request['status'])] ?? [];
                     $canUpdateStatus = ($isAssignedStaff || $isAssignedHighRiskSupervisor)
                         && $nextStatuses !== [];
@@ -108,7 +110,12 @@ $statusTransitions = [
                         <td>
                             <button type="button" class="button small outline" data-modal-open="institutional-issue-<?= esc((string) $request['id']) ?>">View issue</button>
                         </td>
-                        <td><?= ! empty($request['is_priority']) ? 'Yes' : 'No' ?></td>
+                        <td>
+                            <?= ! empty($request['is_priority']) ? 'Yes' : 'No' ?>
+                            <span class="risk-chip risk-<?= esc($riskLevel ?? 'unset') ?>">
+                                <?= esc($riskLabel) ?>
+                            </span>
+                        </td>
                         <td><?= esc(format_manila_datetime($request['created_at'])) ?></td>
                         <td>
                             <?php if ($hasStaffAssignment): ?>
@@ -131,6 +138,20 @@ $statusTransitions = [
                                 <?php if ($canUpdateStatus): ?>
                                     <button type="button" class="button small outline" data-modal-open="institutional-email-status-<?= esc((string) $request['id']) ?>">Status</button>
                                 <?php endif; ?>
+                                <?php if (
+                                    staff_can('chief_ict', 'chief_mis')
+                                    && ! $hasStaffAssignment
+                                    && ! in_array(strtolower((string) $request['status']), ['completed', 'rejected', 'cancelled'], true)
+                                ): ?>
+                                    <?= view('components/assign_button', [
+                                        'requestId' => $request['id'],
+                                        'requestNo' => $request['request_no'],
+                                        'requestType' => 'institutional_email_request',
+                                        'isAssigned' => $hasStaffAssignment
+                                            || (int) ($request['supervisor_user_id'] ?? 0) === (int) auth()->id(),
+                                        'assignmentLabel' => 'Staff',
+                                    ]) ?>
+                                <?php endif; ?>
                                 <?php if (staff_can('admin')): ?>
                                     <form method="post" action="<?= site_url('staff/accounts/institutional-email/' . $request['id'] . '/delete') ?>" data-confirm="Archive this institutional email request? Its task history will be retained.">
                                         <?= csrf_field() ?>
@@ -143,7 +164,9 @@ $statusTransitions = [
                 <?php endforeach ?>
                 <?php if ($requests === []): ?>
                     <tr class="empty-row">
-                        <td colspan="<?= $bulkActions !== [] ? '11' : '10' ?>">No institutional email repair requests are assigned to you.</td>
+                        <td colspan="<?= $bulkActions !== [] ? '11' : '10' ?>"><?= staff_can('chief_ict', 'chief_mis')
+                            ? 'No assigned or unassigned Low Risk email repair requests found.'
+                            : 'No institutional email repair requests are assigned to you.' ?></td>
                     </tr>
                 <?php endif ?>
             </tbody>
@@ -255,7 +278,7 @@ $statusTransitions = [
         </div>
     </dialog>
 <?php endif; ?>
-<script>
+<script <?= csp_script_nonce() ?>>
 document.querySelectorAll('[data-institutional-status]').forEach((select) => {
     const reasonField = select.form.querySelector('[data-rejection-reason]');
     const reasonInput = reasonField.querySelector('textarea');

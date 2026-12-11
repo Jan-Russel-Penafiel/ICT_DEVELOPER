@@ -102,4 +102,19 @@ class Cors extends BaseConfig
          */
         'maxAge' => 7200,
     ];
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (
+            ($this->default['supportsCredentials'] ?? false) === true
+            && (
+                in_array('*', $this->default['allowedOrigins'] ?? [], true)
+                || in_array('.*', $this->default['allowedOriginsPatterns'] ?? [], true)
+            )
+        ) {
+            throw new \RuntimeException('CORS misconfiguration: wildcard origins cannot be combined with credentials.');
+        }
+    }
 }

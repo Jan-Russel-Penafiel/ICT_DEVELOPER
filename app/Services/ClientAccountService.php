@@ -35,11 +35,7 @@ final class ClientAccountService
         $users = model(setting('Auth.userProvider'));
         $existingUser = $users->findByCredentials(['email' => $email]);
         if ($existingUser !== null) {
-            if ($existingUser->inGroup('requester')) {
-                throw new RuntimeException('An account already exists for this email. Sign in with SKSU Google before submitting another request.');
-            }
-
-            throw new RuntimeException('This email is already associated with a staff account. Contact ICT for assistance.');
+            throw new RuntimeException('An account is already registered for this SKSU email. Please sign in with SKSU Google before submitting a request.');
         }
 
         $db = db_connect();

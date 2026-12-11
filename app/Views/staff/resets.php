@@ -64,6 +64,7 @@ $resetStatusTransitions = [
                     <th>Status</th>
                     <th>Risk Level</th>
                     <th>Assigned To</th>
+                    <th>Date</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -88,7 +89,7 @@ $resetStatusTransitions = [
                         <td>
                             <?php if ($hasStaffAssignee): ?>
                                 <strong>Assigned: <?= esc(staff_account_label($item)) ?></strong>
-                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= date('M d, Y', strtotime($item['assigned_at'])) ?></small><?php endif; ?>
+                                <?php if (!empty($item['assigned_at'])): ?><br><small class="muted"><?= esc(format_manila_datetime($item['assigned_at'])) ?></small><?php endif; ?>
                             <?php endif; ?>
                             <?php if ($hasSupervisorAssignee): ?>
                                 <strong><?= $hasStaffAssignee ? 'Supervisor:' : 'Assigned:' ?> <?= esc(staff_account_label($item, 'supervisor_')) ?></strong>
@@ -97,6 +98,7 @@ $resetStatusTransitions = [
                                 <span class="muted">Unassigned</span>
                             <?php endif; ?>
                         </td>
+                        <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td>
                             <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button><?php endif ?>
                                 
@@ -110,7 +112,7 @@ $resetStatusTransitions = [
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['ref_no'],
                                             'requestType' => 'reset',
-                                            'isAssigned' => !empty($item['assigned_to_username']),
+                                            'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
                                             'assignmentLabel' => 'Staff',
                                         ]) ?>
                                     <?php endif; ?>
@@ -119,7 +121,7 @@ $resetStatusTransitions = [
                                 <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
-                            <td colspan="<?= $bulkActions !== [] ? '8' : '7' ?>">No password reset requests found.</td>
+                            <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No password reset requests found.</td>
                     </tr><?php endif ?></tbody>
         </table>
     </div>

@@ -37,6 +37,12 @@ class GoogleAuth extends BaseController
 
     public function callback(): RedirectResponse
     {
+        if (auth()->loggedIn()) {
+            session()->remove(self::STATE_SESSION_KEY);
+
+            return redirect()->to($this->authenticatedHome(auth()->user()));
+        }
+
         $expectedState = session()->get(self::STATE_SESSION_KEY);
         $returnedState = $this->request->getGet('state');
         session()->remove(self::STATE_SESSION_KEY);
@@ -150,11 +156,13 @@ class GoogleAuth extends BaseController
 
         $googleId = trim($identity['sub']);
         $email = strtolower(trim($identity['email']));
+        $hostedDomain = strtolower(trim((string) ($identity['hd'] ?? '')));
 
         if (
             $googleId === ''
             || filter_var($email, FILTER_VALIDATE_EMAIL) === false
             || ! str_ends_with($email, '@' . self::INSTITUTIONAL_DOMAIN)
+            || ($hostedDomain !== '' && $hostedDomain !== self::INSTITUTIONAL_DOMAIN)
         ) {
             return $this->loginError('Only verified SKSU institutional email accounts can sign in.');
         }
@@ -176,8 +184,8 @@ class GoogleAuth extends BaseController
             }
         }
 
-        if (! (bool) $user->active) {
-            return $this->loginError('This staff account is inactive. Contact your administrator.');
+        if (! (bool) $user->active || (method_exists($user, 'isBanned') && $user->isBanned())) {
+            return $this->loginError('This staff account is inactive or restricted. Contact your administrator.');
         }
 
         if (! empty($user->google_id) && $user->google_id !== $googleId) {

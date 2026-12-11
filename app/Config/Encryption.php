@@ -106,4 +106,37 @@ class Encryption extends BaseConfig
      * by CI3 Encryption default configuration.
      */
     public string $cipher = 'AES-256-CTR';
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if ($this->key === '' && defined('WRITEPATH') && is_dir(WRITEPATH)) {
+            $keyDir = WRITEPATH . 'private';
+            $keyFile = $keyDir . DIRECTORY_SEPARATOR . 'encryption.key';
+
+            if (is_file($keyFile)) {
+                $storedHex = trim((string) @file_get_contents($keyFile));
+                if (strlen($storedHex) === 64 && ctype_xdigit($storedHex)) {
+                    $decoded = hex2bin($storedHex);
+                    if ($decoded !== false) {
+                        $this->key = $decoded;
+                    }
+                }
+            }
+
+            if ($this->key === '') {
+                if (! is_dir($keyDir)) {
+                    @mkdir($keyDir, 0750, true);
+                }
+                $newHex = bin2hex(random_bytes(32));
+                if (@file_put_contents($keyFile, $newHex, LOCK_EX) !== false) {
+                    $decoded = hex2bin($newHex);
+                    if ($decoded !== false) {
+                        $this->key = $decoded;
+                    }
+                }
+            }
+        }
+    }
 }

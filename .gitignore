@@ -124,3 +124,8 @@ _modules/*
 
 /results/
 /phpunit.xml
+*.bak
+/public/*.csv
+/public/*test*.html
+/check_*.php
+/test_*.php

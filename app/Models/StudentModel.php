@@ -23,7 +23,7 @@ final class StudentModel extends BaseIctModel
 
     public function studentNumberExistsForCampus(string $studentNumber, int $campusId, ?int $exceptId = null): bool
     {
-        $query = $this->where('student_no', $studentNumber)->where('campus_id', $campusId);
+        $query = $this->withDeleted()->where('student_no', $studentNumber)->where('campus_id', $campusId);
 
         if ($exceptId !== null) {
             $query->where('id !=', $exceptId);

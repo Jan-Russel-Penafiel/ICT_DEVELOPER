@@ -30,7 +30,7 @@
 .data-table tbody tr:hover{background:#f7fcf9}
 .data-table .row-main{font-weight:750;color:#15231e}
 .data-table .row-detail{display:block;margin-top:2px;color:#708077;font-size:11px}
-.risk-chip{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid #cbd5e1;border-radius:999px;background:#e5e7eb;color:#6b7280;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+.risk-chip{display:inline-flex;align-items:center;padding:2px 7px;border:1px solid #cbd5e1;border-radius:999px;background:#e5e7eb;color:#6b7280;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:normal;white-space:nowrap}
 .risk-chip.risk-high{border-color:#fca5a5;background:#fecaca;color:#991b1b}
 .risk-chip.risk-low{border-color:#86efac;background:#dcfce7;color:#15803d}
 .risk-chip.risk-unset{border-color:#cbd5e1;background:#e5e7eb;color:#6b7280}

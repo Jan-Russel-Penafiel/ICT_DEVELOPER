@@ -77,6 +77,7 @@ class Autoload extends AutoloadConfig
      */
     public $files = [
         APPPATH . 'Helpers/activity_log_helper.php',
+        APPPATH . 'Helpers/csv_security_helper.php',
     ];
 
     /**

@@ -76,7 +76,7 @@ $canViewQr = staff_can('admin', 'registrar');
             </form>
         </div>
     </dialog><?php endforeach; endif ?>
-<script>
+<script <?= csp_script_nonce() ?>>
 document.querySelectorAll('input[name="school_year"]').forEach((input) => {
     input.addEventListener('input', () => {
         const digits = (input.value || '').replace(/\\D/g, '').slice(0, 4);

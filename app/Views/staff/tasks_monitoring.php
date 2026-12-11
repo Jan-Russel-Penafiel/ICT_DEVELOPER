@@ -160,13 +160,11 @@ $completedCount = $completedCount ?? 0;
                         <?php endif; ?>
                     </td>
                     <td>
-                        <?= date('M d, Y', strtotime($task['assigned_at'])) ?>
-                        <span class="row-detail"><?= date('h:i A', strtotime($task['assigned_at'])) ?></span>
+                        <?= esc(format_manila_datetime($task['assigned_at'])) ?>
                     </td>
                     <td>
                         <?php if (!empty($task['updated_at'])): ?>
-                            <?= date('M d, Y', strtotime($task['updated_at'])) ?>
-                            <span class="row-detail"><?= date('h:i A', strtotime($task['updated_at'])) ?></span>
+                            <?= esc(format_manila_datetime($task['updated_at'])) ?>
                         <?php else: ?>
                             <span class="muted">N/A</span>
                         <?php endif; ?>
@@ -197,7 +195,7 @@ $completedCount = $completedCount ?? 0;
     </div>
 </section>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 .filter-print-controls {
     display: flex;
     gap: 0.75rem;
@@ -278,12 +276,12 @@ $completedCount = $completedCount ?? 0;
 /* Task Type Badges */
 .task-type-badge {
     display: inline-flex;
-    padding: 4px 10px;
+    padding: 3px 8px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: normal;
 }
 
 .task-type-repair_request {
@@ -465,7 +463,7 @@ $completedCount = $completedCount ?? 0;
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize DataTable if available
     const table = document.getElementById('tasks-monitoring-table');

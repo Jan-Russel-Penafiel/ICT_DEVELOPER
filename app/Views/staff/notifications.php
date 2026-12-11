@@ -116,12 +116,7 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <span style="font-size: 12px;">
-                                    <?= date('M d, Y', strtotime($notification['created_at'])) ?>
-                                </span>
-                                <span class="row-detail">
-                                    <?= date('h:i A', strtotime($notification['created_at'])) ?>
-                                </span>
+                                <?= esc(format_manila_datetime($notification['created_at'])) ?>
                             </td>
                             <td>
                                 <?php if (!$notification['is_read']): ?>
@@ -159,7 +154,7 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
     <?php endif; ?>
 <?php endif; ?>
 
-<style>
+<style <?= csp_style_nonce() ?>>
 /* Notification-specific styling */
 .notification-page-actions {
     display: flex;
@@ -219,7 +214,7 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
 }
 </style>
 
-<script>
+<script <?= csp_script_nonce() ?>>
 document.addEventListener('DOMContentLoaded', function() {
     const desktopNotificationButton = document.getElementById('enable-desktop-notifications');
     const desktopNotificationStatus = document.getElementById('desktop-notification-status');

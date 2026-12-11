@@ -8,7 +8,7 @@ The **SuperStaff** account is a specialized role that combines the permissions o
 
 - **Username**: `superstaff`
 - **Email**: `superstaff@sksu.edu.ph`
-- **Default Password**: `12345678` ⚠️ **Simple password for development/testing**
+- **Default Password**: `<REDACTED_USE_SPARK_RESET_COMMAND>` ⚠️ **Simple password for development/testing**
 - **Role**: `superstaff`
 - **Status**: Active
 - **Campus Assignment**: All Campuses (no specific campus restriction)
@@ -84,7 +84,7 @@ php spark superstaff:update-group
 ### Login
 1. Navigate to the system login page
 2. Enter username: `superstaff`
-3. Enter password: `12345678`
+3. Enter password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 4. **Optional**: Change password for production environments
 
 ### Available Navigation
@@ -130,7 +130,7 @@ SuperStaff has access to the same navigation menu as MIT and MIS Chairpersons:
 ## Security Considerations
 
 ### Password Security
-- Password is set to: `12345678` (simple for development/testing)
+- Password is set to: `<REDACTED_USE_SPARK_RESET_COMMAND>` (simple for development/testing)
 - For production environments, use a strong password with:
   - Minimum 12 characters
   - Mix of uppercase and lowercase letters
@@ -167,7 +167,7 @@ All SuperStaff actions are tracked in:
 
 ### Can't Login
 1. Verify username is exactly `superstaff` (lowercase)
-2. Check password: `12345678`
+2. Check password: `<REDACTED_USE_SPARK_RESET_COMMAND>`
 3. Verify account is active in database
 4. Check with system administrator
 

@@ -8,12 +8,12 @@ services:
     ports:
       - "${APP_PORT:-8080}:80"
     environment:
-      CI_ENVIRONMENT: "${CI_ENVIRONMENT:-development}"
+      CI_ENVIRONMENT: "${CI_ENVIRONMENT:-production}"
       app_baseURL: "${APP_BASE_URL:-http://localhost:8080/}"
       database_default_hostname: db
       database_default_database: "${MYSQL_DATABASE:-ict}"
       database_default_username: "${MYSQL_USER:-ict}"
-      database_default_password: "${MYSQL_PASSWORD:-ict_password}"
+      database_default_password: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}"
       database_default_port: "3306"
     depends_on:
       db:
@@ -27,8 +27,8 @@ services:
     environment:
       MYSQL_DATABASE: "${MYSQL_DATABASE:-ict}"
       MYSQL_USER: "${MYSQL_USER:-ict}"
-      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-ict_password}"
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-root_password}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 5s

@@ -185,6 +185,7 @@ HTML;
         }
 
         try {
+            $subject = trim((string) preg_replace('/[\r\n]+/', ' ', $subject));
             log_message('info', "Attempting to send email to {$to} with subject: {$subject}");
             
             $mail = $this->createMailer();
@@ -231,9 +232,12 @@ HTML;
         string $assignmentStage
     ): string
     {
-        $requestTypeLabel = $this->formatRequestType($requestType);
-        $appUrl = base_url();
-        $dashboardUrl = base_url('staff/dashboard');
+        $requestTypeLabel = htmlspecialchars($this->formatRequestType($requestType), ENT_QUOTES, 'UTF-8');
+        $safeRecipientName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
+        $safeRequestNo = htmlspecialchars($requestNo, ENT_QUOTES, 'UTF-8');
+        $safeClientName = htmlspecialchars($clientName, ENT_QUOTES, 'UTF-8');
+        $safeOffice = htmlspecialchars($office, ENT_QUOTES, 'UTF-8');
+        $dashboardUrl = htmlspecialchars(base_url('staff/dashboard'), ENT_QUOTES, 'UTF-8');
         $isSupervisorRoute = $assignmentStage === 'supervisor';
         $heading = $isSupervisorRoute ? 'Request Routed for Supervision' : 'New Task Assignment';
         $description = $isSupervisorRoute
@@ -241,7 +245,7 @@ HTML;
             : "You have been assigned a new {$requestTypeLabel}. Please review the details below:";
         $buttonLabel = $isSupervisorRoute ? 'Review Request' : 'View Task Details';
         $followUp = $isSupervisorRoute
-            ? 'Please log in to review the request and assign it to staff in your department.'
+            ? 'Please log in to review the request and assign it to staff under your supervision.'
             : 'Please log in to your dashboard to start working on this task.';
 
         return <<<HTML
@@ -265,13 +269,13 @@ HTML;
             <h2>{$heading}</h2>
         </div>
         <div class="content">
-            <p>Hello <strong>{$recipientName}</strong>,</p>
+            <p>Hello <strong>{$safeRecipientName}</strong>,</p>
             <p>{$description}</p>
             
             <div class="details">
-                <p><span class="label">Request No:</span> {$requestNo}</p>
-                <p><span class="label">Client/Requester:</span> {$clientName}</p>
-                <p><span class="label">Office/Campus:</span> {$office}</p>
+                <p><span class="label">Request No:</span> {$safeRequestNo}</p>
+                <p><span class="label">Client/Requester:</span> {$safeClientName}</p>
+                <p><span class="label">Office/Campus:</span> {$safeOffice}</p>
                 <p><span class="label">Type:</span> {$requestTypeLabel}</p>
                 {$this->renderNotes($notes)}
             </div>
@@ -297,10 +301,15 @@ HTML;
      */
     private function buildStatusUpdateEmailBody(string $recipientName, string $requestNo, string $clientName, string $office, string $fromStatus, string $toStatus, string $staffName, string $requestType): string
     {
-        $requestTypeLabel = $this->formatRequestType($requestType);
-        $dashboardUrl = base_url('staff/dashboard');
-        $fromStatusLabel = $this->formatStatus($fromStatus);
-        $toStatusLabel = $this->formatStatus($toStatus);
+        $requestTypeLabel = htmlspecialchars($this->formatRequestType($requestType), ENT_QUOTES, 'UTF-8');
+        $dashboardUrl = htmlspecialchars(base_url('staff/dashboard'), ENT_QUOTES, 'UTF-8');
+        $fromStatusLabel = htmlspecialchars($this->formatStatus($fromStatus), ENT_QUOTES, 'UTF-8');
+        $toStatusLabel = htmlspecialchars($this->formatStatus($toStatus), ENT_QUOTES, 'UTF-8');
+        $safeRecipientName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
+        $safeRequestNo = htmlspecialchars($requestNo, ENT_QUOTES, 'UTF-8');
+        $safeClientName = htmlspecialchars($clientName, ENT_QUOTES, 'UTF-8');
+        $safeOffice = htmlspecialchars($office, ENT_QUOTES, 'UTF-8');
+        $safeStaffName = htmlspecialchars($staffName, ENT_QUOTES, 'UTF-8');
 
         return <<<HTML
 <!DOCTYPE html>
@@ -327,15 +336,15 @@ HTML;
             <h2>📊 Task Status Updated</h2>
         </div>
         <div class="content">
-            <p>Hello <strong>{$recipientName}</strong>,</p>
-            <p>A task you're supervising has been updated by <strong>{$staffName}</strong>.</p>
+            <p>Hello <strong>{$safeRecipientName}</strong>,</p>
+            <p>A task you're supervising has been updated by <strong>{$safeStaffName}</strong>.</p>
             
             <div class="details">
-                <p><span class="label">Request No:</span> {$requestNo}</p>
-                <p><span class="label">Client/Requester:</span> {$clientName}</p>
-                <p><span class="label">Office/Campus:</span> {$office}</p>
+                <p><span class="label">Request No:</span> {$safeRequestNo}</p>
+                <p><span class="label">Client/Requester:</span> {$safeClientName}</p>
+                <p><span class="label">Office/Campus:</span> {$safeOffice}</p>
                 <p><span class="label">Type:</span> {$requestTypeLabel}</p>
-                <p><span class="label">Updated By:</span> {$staffName}</p>
+                <p><span class="label">Updated By:</span> {$safeStaffName}</p>
             </div>
             
             <div class="status-change">
@@ -366,8 +375,11 @@ HTML;
      */
     private function buildTaskRoutedEmailBody(string $recipientName, string $requestNo, string $fromUser, string $notes, string $requestType): string
     {
-        $requestTypeLabel = $this->formatRequestType($requestType);
-        $dashboardUrl = base_url('staff/dashboard');
+        $requestTypeLabel = htmlspecialchars($this->formatRequestType($requestType), ENT_QUOTES, 'UTF-8');
+        $dashboardUrl = htmlspecialchars(base_url('staff/dashboard'), ENT_QUOTES, 'UTF-8');
+        $safeRecipientName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
+        $safeRequestNo = htmlspecialchars($requestNo, ENT_QUOTES, 'UTF-8');
+        $safeFromUser = htmlspecialchars($fromUser, ENT_QUOTES, 'UTF-8');
 
         return <<<HTML
 <!DOCTYPE html>
@@ -390,13 +402,13 @@ HTML;
             <h2>🔄 Task Routed to You</h2>
         </div>
         <div class="content">
-            <p>Hello <strong>{$recipientName}</strong>,</p>
-            <p>A task has been routed to you by <strong>{$fromUser}</strong>.</p>
+            <p>Hello <strong>{$safeRecipientName}</strong>,</p>
+            <p>A task has been routed to you by <strong>{$safeFromUser}</strong>.</p>
             
             <div class="details">
-                <p><span class="label">Request No:</span> {$requestNo}</p>
+                <p><span class="label">Request No:</span> {$safeRequestNo}</p>
                 <p><span class="label">Type:</span> {$requestTypeLabel}</p>
-                <p><span class="label">Routed By:</span> {$fromUser}</p>
+                <p><span class="label">Routed By:</span> {$safeFromUser}</p>
                 {$this->renderNotes($notes)}
             </div>
             
