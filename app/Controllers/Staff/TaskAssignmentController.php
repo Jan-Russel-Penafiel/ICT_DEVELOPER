@@ -38,7 +38,7 @@ final class TaskAssignmentController extends BaseController
         // Risk level passed by the triads when marking a request High/Low Risk.
         $riskLevel = $this->request->getGet('risk_level') ?? null;
 
-        if ($user->inGroup('triads')) {
+        if ($user->inGroup('triads') || ($user->inGroup('superstaff') && $riskLevel === 'high')) {
             // ICT In-charge receives every request first and assigns it to the
             // appropriate Chief - Information Communication Technology or Chief - Management Information System.
             $chairpersons = $db->table('users')
@@ -54,19 +54,19 @@ final class TaskAssignmentController extends BaseController
                 $allStaff[] = $chairperson;
             }
 
-            // High Risk requests can also be routed to Superusers / Administrators.
+            // High Risk requests can also be routed to the ICT Director.
             if ($riskLevel === 'high') {
-                $superusers = $db->table('users')
+                $directors = $db->table('users')
                     ->select("users.id as user_id, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, auth_groups_users.group AS role, (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles")
                     ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                    ->whereIn('auth_groups_users.group', ['superuser', 'admin'])
+                    ->where('auth_groups_users.group', 'ict_director')
                     ->where('users.active', 1)
                     ->where('users.deleted_at', null)
                     ->get()
                     ->getResultArray();
 
-                foreach ($superusers as $su) {
-                    $allStaff[] = $su;
+                foreach ($directors as $director) {
+                    $allStaff[] = $director;
                 }
             }
         } elseif ($user->inGroup('superstaff') || $user->inGroup('ict_director')) {
@@ -89,7 +89,7 @@ final class TaskAssignmentController extends BaseController
             $excludedRoleUserIds = array_map('intval', array_column(
                 $db->table('auth_groups_users')
                     ->select('user_id')
-                    ->whereIn('group', ['chief_ict', 'chief_mis', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
+                    ->whereIn('group', ['chief_ict', 'chief_mis', 'triads', 'superstaff', 'ict_director'])
                     ->get()
                     ->getResultArray(),
                 'user_id'
@@ -101,16 +101,16 @@ final class TaskAssignmentController extends BaseController
         }
         
         if (! $user->inGroup('triads', 'chief_ict', 'chief_mis')) {
-            $superusers = $db->table('users')
+            $directors = $db->table('users')
                 ->select("users.id as user_id, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, auth_groups_users.group AS role, (SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles")
                 ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
-                ->whereIn('auth_groups_users.group', ['superuser', 'admin'])
+                ->where('auth_groups_users.group', 'ict_director')
                 ->where('users.active', 1)
                 ->get()
                 ->getResultArray();
 
-            foreach ($superusers as $su) {
-                $allStaff[] = $su;
+            foreach ($directors as $director) {
+                $allStaff[] = $director;
             }
         }
         
@@ -188,7 +188,7 @@ final class TaskAssignmentController extends BaseController
                 ->where('users.id', $assignedToUserId)
                 ->where('users.active', 1)
                 ->where('users.deleted_at', null)
-                ->whereIn('auth_groups_users.group', ['chief_ict', 'chief_mis', 'superuser', 'admin'])
+                ->whereIn('auth_groups_users.group', ['chief_ict', 'chief_mis', 'ict_director'])
                 ->countAllResults() > 0;
             if (! $eligible) {
                 return redirect()->back()->with('error', 'The selected supervisor is not eligible for High Risk requests.');
@@ -208,7 +208,11 @@ final class TaskAssignmentController extends BaseController
         $failed = [];
         foreach ($ids as $id) {
             try {
-                $request = $db->table($types[$requestType]['table'])->where('id', $id)->get()->getRowArray();
+                $request = $db->table($types[$requestType]['table'])
+                    ->where('id', $id)
+                    ->where('deleted_at', null)
+                    ->get()
+                    ->getRowArray();
                 if ($request === null) {
                     throw new \RuntimeException('Request not found.');
                 }
@@ -241,7 +245,6 @@ final class TaskAssignmentController extends BaseController
                 if (empty($result['success'])) {
                     throw new \RuntimeException((string) ($result['message'] ?? 'Assignment failed.'));
                 }
-                $this->setRequestRiskLevel($requestType, $id, 'high');
                 $succeeded[] = $id;
             } catch (\RuntimeException $exception) {
                 $failed[$id] = $exception->getMessage();
@@ -313,6 +316,18 @@ final class TaskAssignmentController extends BaseController
             // Default to repair_request if not specified
             $data['request_type'] = 'repair_request';
         }
+        if (! in_array($data['request_type'], [
+            'id_request',
+            'replacement',
+            'reset',
+            'repair_request',
+            'institutional_email_request',
+        ], true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Unsupported request type.',
+            ])->setStatusCode(400);
+        }
 
         $action = $data['action'] ?? 'assign_supervisor';
         $requestId = (int) ($data['request_id'] ?? 0);
@@ -324,7 +339,7 @@ final class TaskAssignmentController extends BaseController
             : null;
         $user = auth()->user();
 
-        if ($action === 'assign_staff') {
+        if (in_array($action, ['assign_staff', 'assign_visible_staff'], true)) {
             if ($user === null || ! $user->inGroup('chief_ict', 'chief_mis')) {
                 return $this->response->setJSON([
                     'success' => false,
@@ -364,7 +379,8 @@ final class TaskAssignmentController extends BaseController
                 (int) $data['assigned_to_user_id'],
                 trim($notes),
                 (string) $requestType,
-                (int) $user->id
+                (int) $user->id,
+                $action === 'assign_visible_staff'
             );
         }
 
@@ -376,12 +392,13 @@ final class TaskAssignmentController extends BaseController
         }
 
         $db = db_connect();
-        $isTriads = $user->inGroup('triads');
+        $isTriads = $user !== null && $user->inGroup('triads');
+        $isSuperStaff = $user !== null && $user->inGroup('superstaff');
 
-        if (! $isTriads) {
+        if (! $isTriads && ! ($isSuperStaff && $riskLevel === 'high')) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Only Triads (ICT In-charge) can mark risk or assign supervisors.',
+                'message' => 'Only Triads can mark request risk; SuperStaff can assign or reroute High Risk supervisors.',
             ])->setStatusCode(403);
         }
 
@@ -422,8 +439,8 @@ final class TaskAssignmentController extends BaseController
             ])->setStatusCode(409);
         }
 
-        // High Risk: eligible groups are the chiefs, superuser, and admin.
-        $eligibleGroups = ['chief_ict', 'chief_mis', 'superadmin', 'superuser', 'admin'];
+        // High Risk: eligible groups are the chiefs and ICT Director.
+        $eligibleGroups = ['chief_ict', 'chief_mis', 'ict_director'];
 
         $isEligibleSupervisor = $db->table('users')
             ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
@@ -465,11 +482,6 @@ final class TaskAssignmentController extends BaseController
             );
         }
 
-        // Only persist risk_level='high' on the request table when assignment succeeded
-        if (! empty($result['success'])) {
-            $this->setRequestRiskLevel($requestType, $requestId, 'high');
-        }
-
         $statusCode = $result['success'] ? 200 : 500;
 
         return $this->response->setJSON([
@@ -488,7 +500,8 @@ final class TaskAssignmentController extends BaseController
         int $assignedToUserId,
         string $notes,
         string $requestType,
-        int $assignedByUserId
+        int $assignedByUserId,
+        bool $requireLowRisk = false
     ): \CodeIgniter\HTTP\ResponseInterface {
         $tables = [
             'id_request' => ['table' => 'id_requests', 'terminal' => ['released', 'rejected', 'cancelled']],
@@ -515,7 +528,7 @@ final class TaskAssignmentController extends BaseController
             ->countAllResults() > 0;
         $hasIneligibleRole = $db->table('auth_groups_users')
             ->where('user_id', $assignedToUserId)
-            ->whereIn('group', ['chief_ict', 'chief_mis', 'triads', 'superstaff', 'ict_director', 'superuser', 'admin'])
+            ->whereIn('group', ['chief_ict', 'chief_mis', 'triads', 'superstaff', 'ict_director'])
             ->countAllResults() > 0;
         if (! $eligibleStaff || $hasIneligibleRole) {
             return $this->response->setJSON([
@@ -544,6 +557,14 @@ final class TaskAssignmentController extends BaseController
                 'success' => false,
                 'message' => 'This request is already complete and cannot be assigned.',
             ])->setStatusCode(409);
+        }
+        if ($requireLowRisk) {
+            if (($request['risk_level'] ?? null) !== 'low') {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Only low-risk requests can be assigned from the visible requests page.',
+                ])->setStatusCode(403);
+            }
         }
         if ($this->assignmentModel->getCurrentAssignment($requestId, $requestType, 'staff') !== null) {
             return $this->response->setJSON([
@@ -580,6 +601,10 @@ final class TaskAssignmentController extends BaseController
      */
     private function setRequestRiskLevel(string $requestType, int $requestId, string $riskLevel): void
     {
+        if ($requestId < 1 || ! in_array($riskLevel, ['high', 'low'], true)) {
+            throw new \RuntimeException('Invalid request risk update.');
+        }
+
         $db = db_connect();
         $table = match ($requestType) {
             'id_request', 'replacement' => 'id_requests',
@@ -588,7 +613,28 @@ final class TaskAssignmentController extends BaseController
             'repair', 'repair_request' => 'repair_requests',
             default => throw new \RuntimeException('Unsupported request type.'),
         };
-        if (! $db->table($table)->where('id', $requestId)->update(['risk_level' => $riskLevel])) {
+        $query = $db->table($table)
+            ->where('id', $requestId)
+            ->where('deleted_at', null);
+        if ($requestType === 'id_request') {
+            $query->where('type !=', 'replacement');
+        } elseif ($requestType === 'replacement') {
+            $query->where('type', 'replacement');
+        }
+
+        if ($query->countAllResults() < 1) {
+            throw new \RuntimeException('Request not found or access denied.');
+        }
+
+        $query = $db->table($table)
+            ->where('id', $requestId)
+            ->where('deleted_at', null);
+        if ($requestType === 'id_request') {
+            $query->where('type !=', 'replacement');
+        } elseif ($requestType === 'replacement') {
+            $query->where('type', 'replacement');
+        }
+        if (! $query->update(['risk_level' => $riskLevel])) {
             throw new \RuntimeException('Could not save the request risk level.');
         }
     }

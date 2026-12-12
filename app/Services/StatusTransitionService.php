@@ -82,6 +82,13 @@ final class StatusTransitionService
             throw $exception;
         }
 
+        log_activity(
+            'updated',
+            $entityType,
+            "Changed status from {$from} to {$to}.",
+            $id
+        );
+
         if (in_array($entityType, ['repair_request', 'institutional_email_request', 'reset_request', 'id_request'], true)) {
             (new RequestStatusEmailNotifier())->notify($entityType, $row, $from, $to);
         }

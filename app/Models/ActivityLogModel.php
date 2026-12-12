@@ -149,7 +149,7 @@ final class ActivityLogModel extends Model
         }
 
         if (!empty($filters['date_to'])) {
-            $builder->where('activity_logs.created_at <=', $filters['date_to']);
+            $builder->where('activity_logs.created_at <=', $filters['date_to'] . ' 23:59:59');
         }
 
         if (!empty($filters['search'])) {
@@ -198,7 +198,7 @@ final class ActivityLogModel extends Model
         }
 
         if (!empty($filters['date_to'])) {
-            $builder->where('activity_logs.created_at <=', $filters['date_to']);
+            $builder->where('activity_logs.created_at <=', $filters['date_to'] . ' 23:59:59');
         }
 
         if (!empty($filters['search'])) {

@@ -26,7 +26,7 @@ final class TriadsRequestsController extends BaseController
         }
 
         return view('staff/triads_requests', [
-            'idRequests' => $this->ids->queueData(null, false, null, null, 'new')['requests'],
+            'idRequests' => $this->ids->queueData(null, null, null, 'new')['requests'],
             'replacements' => $this->ids->replacementsData(null)['requests'],
             'resetRequests' => $this->resets->all(),
             'serviceRequests' => $this->repairs->indexData()['requests'],

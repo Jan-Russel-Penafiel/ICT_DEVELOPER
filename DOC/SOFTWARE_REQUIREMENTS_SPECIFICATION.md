@@ -69,7 +69,7 @@ The SKSU-IOMS Service Portal centralizes university-wide student and office ICT 
 2. **Enforce Hierarchical Triage and Accountability:** Route incoming requests through a structured supervision pipeline (`Triads / ICT In-Charge` &rarr; Risk Classification &rarr; `Department Chiefs` or Open Low-Risk Pool &rarr; `Assigned Staff`), recording immutable audit trails for every assignment, peer reroute, and status transition.
 3. **Coordinate Multi-Office Campus Workflows:** Connect Campus Registrars (ID registration cycles and physical ID release), Campus Cashiers (lost-ID payment collection and Official Receipt issuance), and Central/Campus ICT Personnel (verification, ID card printing, Google Workspace CSV provisioning, and technical repairs).
 4. **Provide Transparent Self-Service Tracking:** Allow students, faculty, and office personnel to check live ticket progress via public reference tracking or an authenticated SKSU Google OAuth client workspace with automated in-app and email notifications.
-5. **Deliver Executive Visibility:** Provide the ICT Director and administrators with real-time campus statistics, active task monitoring, accomplished work reports, and exportable audit logs.
+5. **Deliver Executive Visibility:** Provide the ICT Director and administrators with active task monitoring, accomplished work reports, and exportable audit logs.
 
 ### 1.3 Target Users and Stakeholder Classes
 
@@ -83,7 +83,7 @@ The SKSU-IOMS Service Portal centralizes university-wide student and office ICT 
 | **ICT Operational & Technical Staff** | `ict`, `id_staff`, `it_officer`, `information_system_analyst`, `technical_staff_ict`, `staff` | Claim unassigned Low-Risk tasks, process assigned tasks in `My Tasks`, reroute tasks to peers under the same supervisor, verify/print Campus IDs, prepare Google Workspace account batches, verify password resets, and diagnose/assess/complete hardware & service repairs. |
 | **Campus Registrar** | `registrar` | Campus-scoped user who downloads QR codes for campus registration cycles and records physical release of printed Campus IDs to students on or after the scheduled release date. |
 | **Campus Cashier** | `cashier` | Campus-scoped user who collects lost-ID replacement fees, records walk-in or online replacement payments, generates Official Receipt (`OR-`) numbers, and prints Official Receipts. |
-| **ICT Director** | `ict_director` | University-wide executive role overseeing dashboard analytics, `Tasks Monitoring` (active/pending workloads across staff), `Accomplished Reports` (completed work by staff/period), and staff account administration. |
+| **ICT Director** | `ict_director` | University-wide executive role overseeing `Tasks Monitoring` (active/pending workloads across staff), `Accomplished Reports` (completed work by staff/period), and staff account administration. |
 | **System Administrator / Super Admin** | `admin`, `superadmin` | Full system access across all queues, campus registration links, staff user and supervisor assignments, global system settings, record archiving, email diagnostics, and full system audit logs. |
 
 ### 1.4 Project Scope (In-Scope vs. Out-of-Scope)
@@ -572,11 +572,7 @@ stateDiagram-v2
 
 ---
 
-### 3.15 Executive Analytics, Tasks Monitoring, and Accomplished Reports (`FR-DIR`)
-
-- **FR-DIR-01 (Overview Dashboard):**
-  - *Route:* `GET /staff`.
-  - *Behavior:* Renders campus-by-campus SVG bar charts comparing registered students, ID requests, and institutional accounts, paired with live queue summary counters.
+### 3.15 Tasks Monitoring and Accomplished Reports (`FR-DIR`)
 
 - **FR-DIR-02 (Tasks Monitoring):**
   - *Route:* `GET /staff/tasks-monitoring` (`group:ict_director`).
@@ -661,7 +657,7 @@ stateDiagram-v2
 
 1. **Public Portal UI (`/`, `/id`, `/register/{token}`, `/track`, `/privacy-policy`, etc.):** SKSU emerald-green themed responsive interface featuring hero landing cards, dynamic single-page request picker, inline validation banners, and timeline tracker.
 2. **Client Workspace UI (`/client/requests`, `/client/notifications`):** Dedicated requester navigation bar (`My Requests`, `Submit Request`, `Notifications` with live unread badge) and request detail cards showing assigned ICT staff/supervisors.
-3. **Role-Adaptive Staff Workspace UI (`/staff/*`):** Top navigation bar and account menu dynamically tailored per role (`Triads` &rarr; Request Supervision; `ICT Director` &rarr; Overview, Accomplished Reports, Tasks Monitoring, Staff Accounts; `SuperStaff` / `Chiefs` &rarr; Overview, Queues, My Staff; `Operational Staff` / `Registrar` / `Cashier` &rarr; Overview, permitted queues, My Tasks, Notifications, Activity Logs). Includes standardized filter bars, bulk-action toolbars, and native `<dialog class="modal">` dialogs.
+3. **Role-Adaptive Staff Portal (`/staff/*`):** Top navigation bar and account menu dynamically tailored per role (`Triads` &rarr; Request Supervision; `ICT Director` &rarr; Accomplished Reports, Tasks Monitoring, Staff Accounts; `SuperStaff` / `Chiefs` &rarr; Queues, My Staff; `Operational Staff` / `Registrar` / `Cashier` &rarr; permitted queues, My Tasks, Notifications, Activity Logs). Includes standardized filter bars, bulk-action toolbars, and native `<dialog class="modal">` dialogs.
 4. **Print Interfaces (`@media print` & Dedicated Print Views):**
    - `/repair-request/{reference}/print` — Formal SKSU Service Request Form with client details, service checkboxes, diagnosis checklist, assessment block, and client conforme signature lines.
    - `/staff/replacements/{id}/receipt` — Printable Official Receipt for lost-ID replacement payments.

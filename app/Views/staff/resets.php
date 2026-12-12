@@ -27,14 +27,14 @@ $resetStatusTransitions = [
 <section class="table-workspace">
     <?php
     $bulkActions = [];
-    $canBulkStatus = staff_can('admin', 'ict');
+    $canBulkStatus = ! staff_can('superstaff') && staff_can('ict_director', 'ict');
     foreach ($requests as $requestItem) {
-        $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis')
+        $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis', 'superstaff')
             && (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
         $isAssignedHighRiskSupervisor = staff_can('chief_ict', 'chief_mis')
             && (int) ($requestItem['supervisor_user_id'] ?? 0) === (int) auth()->id()
             && strtolower((string) ($requestItem['supervisor_risk_level'] ?? '')) === 'high';
-        if ($isAssignedStaff || $isAssignedHighRiskSupervisor) {
+        if (! staff_can('superstaff') && ($isAssignedStaff || $isAssignedHighRiskSupervisor)) {
             $canBulkStatus = true;
             break;
         }
@@ -42,7 +42,7 @@ $resetStatusTransitions = [
     if ($canBulkStatus) {
         $bulkActions[] = ['value' => 'status', 'label' => 'Change status', 'statuses' => ['verified', 'reset', 'closed', 'rejected'], 'transitions' => $resetStatusTransitions];
     }
-    if (staff_can('admin')) {
+    if (staff_can('ict_director')) {
         $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
     }
     ?>
@@ -71,12 +71,13 @@ $resetStatusTransitions = [
             <tbody><?php foreach ($requests as $item):
                 $hasStaffAssignee = !empty($item['assigned_to_username']);
                 $hasSupervisorAssignee = !empty($item['supervisor_username']);
-                $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis')
+                $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis', 'superstaff')
                     && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
                 $isAssignedHighRiskSupervisor = staff_can('chief_ict', 'chief_mis')
                     && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
                     && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-                $canChangeStatus = staff_can('admin', 'ict') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+                $canChangeStatus = ! staff_can('superstaff')
+                    && (staff_can('ict_director', 'ict') || $isAssignedStaff || $isAssignedHighRiskSupervisor);
                 $nextStatuses = $resetStatusTransitions[strtolower((string) $item['status'])] ?? [];
             ?><tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canChangeStatus ? 'true' : 'false' ?>">
                         <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $item['id']) ?>" aria-label="Select reset request <?= esc($item['ref_no']) ?>" data-bulk-checkbox></td><?php endif ?>
@@ -100,7 +101,7 @@ $resetStatusTransitions = [
                         </td>
                         <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td>
-                            <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button><?php endif ?>
+                            <div class="row-actions"><?php if (staff_can('ict_director', 'ict')): ?><button type="button" class="button small outline" data-modal-open="reset-edit-<?= $item['id'] ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="reset-status-<?= $item['id'] ?>">Status</button><?php endif ?>
                                 
                                 <?php if (staff_can('ict_director', 'chief_ict', 'chief_mis', 'superstaff')): ?>
                                     <?php 
@@ -113,12 +114,14 @@ $resetStatusTransitions = [
                                             'requestNo' => $item['ref_no'],
                                             'requestType' => 'reset',
                                             'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
+                                            'isSupervisorAssigned' => ! empty($item['supervisor_user_id']),
                                             'assignmentLabel' => 'Staff',
+                                            'riskLevel' => $item['risk_level'] ?? null,
                                         ]) ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
                             <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No password reset requests found.</td>
@@ -128,15 +131,16 @@ $resetStatusTransitions = [
 </section>
 <?php foreach ($requests as $item): ?>
     <?php
-    $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis')
+    $isAssignedStaff = ! staff_can('chief_ict', 'chief_mis', 'superstaff')
         && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
     $isAssignedHighRiskSupervisor = staff_can('chief_ict', 'chief_mis')
         && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-    $canChangeStatus = staff_can('admin', 'ict') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+    $canChangeStatus = ! staff_can('superstaff')
+        && (staff_can('ict_director', 'ict') || $isAssignedStaff || $isAssignedHighRiskSupervisor);
     $nextStatuses = $resetStatusTransitions[strtolower((string) $item['status'])] ?? [];
     ?>
-    <?php if (staff_can('admin', 'ict')): ?>
+    <?php if (staff_can('ict_director', 'ict')): ?>
     <dialog id="reset-edit-<?= $item['id'] ?>" class="modal modal-wide">
         <header class="modal-header">
             <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>

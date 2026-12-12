@@ -78,7 +78,7 @@ final class ActivityLogService
     }
 
     /**
-     * Get activity logs for specific user groups (superadmin, directors, chairpersons, staff)
+     * Get activity logs for specific user groups (directors, chiefs, staff)
      */
     public function getByUserGroups(array $groups, int $page = 1, int $perPage = 50): array
     {

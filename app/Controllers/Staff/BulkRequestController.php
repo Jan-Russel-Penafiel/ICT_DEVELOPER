@@ -45,7 +45,7 @@ final class BulkRequestController extends BaseController
         if ($action === 'archive' && ! $this->canArchive($type)) {
             return redirect()->back()->with('error', 'You do not have permission to archive these requests.');
         }
-        if ($action === 'mark_paid' && ($type !== 'replacement' || ! staff_can('superadmin', 'superuser', 'admin', 'cashier'))) {
+        if ($action === 'mark_paid' && ($type !== 'replacement' || ! staff_can('ict_director', 'ict', 'id_staff'))) {
             return redirect()->back()->with('error', 'You do not have permission to record these replacement payments.');
         }
         if ($action === 'status' && ! $this->canChangeStatus($type)) {
@@ -153,8 +153,7 @@ final class BulkRequestController extends BaseController
     {
         return match ($type) {
             'repair' => $this->can('repairs.delete'),
-            'replacement' => staff_can('superadmin', 'superuser', 'admin'),
-            'id_request', 'reset', 'institutional_email_request' => staff_can('superadmin', 'admin'),
+            'replacement', 'id_request', 'reset', 'institutional_email_request' => staff_can('ict_director'),
             default => false,
         };
     }
@@ -167,11 +166,11 @@ final class BulkRequestController extends BaseController
         }
 
         return match ($type) {
-            'id_request' => staff_can('superadmin', 'admin', 'ict', 'registrar', 'id_staff')
+            'id_request' => staff_can('ict_director', 'ict', 'id_staff')
                 || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
-            'replacement' => staff_can('superadmin', 'admin', 'ict', 'id_staff')
+            'replacement' => staff_can('ict_director', 'ict', 'id_staff')
                 || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
-            'reset', 'institutional_email_request' => staff_can('superadmin', 'admin', 'ict')
+            'reset', 'institutional_email_request' => staff_can('ict_director', 'ict')
                 || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
             'repair' => $this->can('repairs.update'),
             default => false,
@@ -212,7 +211,6 @@ final class BulkRequestController extends BaseController
                 $status,
                 $receivedBy,
                 staff_campus_id(),
-                staff_can('registrar') && ! staff_can('admin', 'ict'),
                 $userId,
                 $type === 'replacement' ? 'replacement' : null
             );

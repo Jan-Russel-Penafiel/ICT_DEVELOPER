@@ -130,7 +130,6 @@ All select elements in the following files now have `data-select2` attribute:
 - `app/Views/public/id.php`
 - `app/Views/staff/accounts.php`
 - `app/Views/staff/activity-logs.php`
-- `app/Views/staff/dashboard.php`
 - `app/Views/staff/ids.php`
 - `app/Views/staff/links.php`
 - `app/Views/staff/my_task.php`

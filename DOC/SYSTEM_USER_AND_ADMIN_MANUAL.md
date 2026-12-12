@@ -28,7 +28,7 @@
 4. [Supervision, Triage & Executive Manual](#4-supervision-triage--executive-manual)
    - [4.1 Triads (ICT In-Charge) — Request Supervision & Risk Triage](#41-triads-ict-in-charge--request-supervision--risk-triage)
    - [4.2 Department Chiefs (`Chief - ICT` / `Chief - MIS`) & Super Staff — `My Staff` Management](#42-department-chiefs-chief---ict--chief---mis--super-staff--my-staff-management)
-   - [4.3 ICT Director — Dashboard, Tasks Monitoring & Accomplished Reports](#43-ict-director--dashboard-tasks-monitoring--accomplished-reports)
+   - [4.3 ICT Director — Tasks Monitoring & Accomplished Reports](#43-ict-director--tasks-monitoring--accomplished-reports)
 5. [ICT Operational & Technical Staff Manual](#5-ict-operational--technical-staff-manual)
    - [5.1 Working in `My Tasks` (Assigned Tasks, Self-Claiming & Peer Rerouting)](#51-working-in-my-tasks-assigned-tasks-self-claiming--peer-rerouting)
    - [5.2 Managing Campus ID Registration Cycles (`ID registration`)](#52-managing-campus-id-registration-cycles-id-registration)
@@ -63,7 +63,7 @@ The **SKSU-IOMS Service Portal** unifies ICT transactions across all seven Sulta
 | **Standalone Request Tracker** | `/track` | Everyone with a valid reference number |
 | **Account Sign-In** | `/login` | Staff (Email/Password or Google) & SKSU Clients (Google) |
 | **Client Workspace** | `/client/requests` | Signed-in `@sksu.edu.ph` Clients (`requester`) |
-| **Staff Workspace** | `/staff` | Authorized University Staff, Chiefs, Triads, Director, Admins |
+| **Staff Portal** | `/staff/*` | Authorized University Staff, Chiefs, Triads, Director, Admins |
 
 ### 1.2 Reference Number Prefix Guide
 
@@ -82,12 +82,12 @@ Once signed in, the top navigation bar adapts automatically to your assigned rol
 
 - **Client (`requester`):** `My Requests`, `Submit Request`, `Notifications`
 - **Triads (`triads`):** `Request Supervision`, `Notifications`, Account Menu &rarr; `Activity Logs`
-- **ICT Director (`ict_director`):** `Overview`, `Accomplished Reports`, `Tasks Monitoring`, `Staff Accounts`, `Notifications`, Account Menu &rarr; `Activity Logs`
-- **Department Chiefs (`chief_ict`, `chief_mis`):** `Overview`, `ID queue`, `Replacement`, `ID registration`, `Accounts`, `Resets`, `Repairs`, `My Tasks`, `Notifications`, `My Staff`, Account Menu &rarr; `Activity Logs`
-- **Super Staff (`superstaff`):** `Overview`, `ID registration`, `My Staff`, `Notifications`, Account Menu &rarr; `Activity Logs`
-- **ICT Staff (`ict`) / Technical & ID Staff:** `Overview`, permitted service queues (`ID queue`, `Replacement`, `Accounts`, `Resets`, `Repairs`), `My Tasks`, `Notifications`, Account Menu &rarr; `My Activity`
-- **Campus Registrar (`registrar`):** `Overview`, `ID queue` (campus release queue), `Notifications`, Account Menu &rarr; `My Activity`
-- **Campus Cashier (`cashier`):** `Overview`, `Replacement` (campus payment queue), `Notifications`, Account Menu &rarr; `My Activity`
+- **ICT Director (`ict_director`):** `Accomplished Reports`, `Tasks Monitoring`, `Staff Accounts`, `Notifications`, Account Menu &rarr; `Activity Logs`
+- **Department Chiefs (`chief_ict`, `chief_mis`):** `ID queue`, `Replacement`, `ID registration`, `Accounts`, `Resets`, `Repairs`, `My Tasks`, `Notifications`, `My Staff`, Account Menu &rarr; `Activity Logs`
+- **Super Staff (`superstaff`):** `ID queue`, `ID registration`, `My Staff`, `Notifications`, Account Menu &rarr; `Activity Logs`
+- **ICT Staff (`ict`) / Technical & ID Staff:** permitted service queues (`ID queue`, `Replacement`, `Accounts`, `Resets`, `Repairs`), `My Tasks`, `Notifications`, Account Menu &rarr; `My Activity`
+- **Campus Registrar (`registrar`):** `ID queue` (campus release queue), `Notifications`, Account Menu &rarr; `My Activity`
+- **Campus Cashier (`cashier`):** `Replacement` (campus payment queue), `Notifications`, Account Menu &rarr; `My Activity`
 - **Administrator (`admin`, `superadmin`):** All operational menus + `Staff users`, Account Menu &rarr; `Activity Logs` & `Settings`
 
 ---
@@ -231,13 +231,12 @@ Every newly submitted public request notifies active **Triads** accounts and lan
 5. **Remove Staff from Department:** Click **Remove** on a staff member. *(Safety check: A staff member with active/uncompleted tasks cannot be removed until their active tasks are completed or rerouted.)*
 6. **Executing High-Risk Requests:** High-Risk requests routed directly to a Department Chief by Triads appear in the Chief's **My Tasks** workspace and can be updated directly by that assigned Chief.
 
-### 4.3 ICT Director — Dashboard, Tasks Monitoring & Accomplished Reports
+### 4.3 ICT Director — Tasks Monitoring & Accomplished Reports
 
-1. **Overview (`/staff`):** Review the multi-campus SVG comparison chart (Students vs. ID Requests vs. Institutional Accounts across all 7 campuses) and live queue counters.
-2. **Tasks Monitoring (`/staff/tasks-monitoring`):**
+1. **Tasks Monitoring (`/staff/tasks-monitoring`):**
    - Monitor university-wide workload across all assigned staff.
    - Filter by **Staff Member** tab, **Status** (`Active`, `Completed`, `All`), **Month**, and **Year**.
-3. **Accomplished Reports (`/staff/accomplished-reports`):**
+2. **Accomplished Reports (`/staff/accomplished-reports`):**
    - Review all completed/resolved tasks grouped by staff member, including assignment origin, completion timestamps, and total accomplished counts.
    - Press `Ctrl+P` to print clean hardcopy accomplishment tables with the SKSU letterhead.
 

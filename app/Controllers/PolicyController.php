@@ -44,7 +44,7 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Who may receive information',
                 'paragraphs' => [
-                    'Access is intended for the authenticated requester and authorized University staff who process the selected service, such as ICT, the Registrar, and the cashier. The portal may send request details to staff through the configured email service; the production email, hosting, and database providers have not been identified in this project.',
+                    'Access is intended for the authenticated requester and authorized University staff who process the selected service. The portal may send request details to staff through the configured email service; the production email, hosting, and database providers have not been identified in this project.',
                     'Google is used as an identity provider for staff and clients who choose Google sign-in. The portal also loads SweetAlert2 assets from jsDelivr. Review the University’s production vendor and cross-border transfer arrangements before finalizing this section.',
                 ],
             ],
@@ -95,7 +95,7 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Payments and university requirements',
                 'paragraphs' => [
-                    'The portal does not accept online payments. Replacement payments are recorded by authorized University staff; confirm the current fee and official payment instructions with the relevant campus cashier before paying.',
+                    'The portal does not accept online payments. Replacement payments are recorded by authorized University staff; confirm the current fee and official payment instructions with the University before paying.',
                     'Applicable service requirements, official fees, and processing times are governed by current University policies and the relevant Citizen’s Charter, where applicable.',
                 ],
             ],
@@ -152,15 +152,15 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Payments are handled by the University',
                 'paragraphs' => [
-                    'This portal does not collect or process payments online. It records replacement-payment details entered by authorized cashier staff. Do not send money through this website.',
-                    'The replacement fee is configurable in the staff settings. The initial seed value in the source code is ₱100, but that is not proof of the current approved fee. Confirm the amount and official payment channel with the authorized campus cashier before paying.',
+                    'This portal does not collect or process payments online. It records replacement-payment details entered by authorized staff. Do not send money through this website.',
+                    'The replacement fee is configurable in the staff settings. The initial seed value in the source code is ₱100, but that is not proof of the current approved fee. Confirm the amount and official payment channel with the University before paying.',
                 ],
             ],
             [
                 'heading' => 'Refund requests',
                 'paragraphs' => [
-                    'The portal has no automated refund request or refund-processing feature. Refund eligibility, required documents, approving office, payment method, and timelines must follow the current approved SKSU finance and cashier rules.',
-                    'For a payment already made, contact the authorized campus cashier and provide the official receipt and request reference. Do not rely on this draft as a promise of refund eligibility or timing.',
+                    'The portal has no automated refund request or refund-processing feature. Refund eligibility, required documents, approving office, payment method, and timelines must follow the current approved SKSU finance rules.',
+                    'For a payment already made, contact the University office responsible for payments and provide the official receipt and request reference. Do not rely on this draft as a promise of refund eligibility or timing.',
                 ],
             ],
             [

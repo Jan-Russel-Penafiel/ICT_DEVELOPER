@@ -54,6 +54,10 @@ final class InstitutionalEmailRequestService
 
     public function transition(int $id, string $status, int $userId, ?string $reason = null): void
     {
+        if (auth()->user()?->inGroup('superstaff') === true) {
+            throw new RuntimeException('Super Staff cannot update request status.');
+        }
+
         $request = $this->requests->find($id);
         if (! $request) {
             throw PageNotFoundException::forPageNotFound();
@@ -74,7 +78,10 @@ final class InstitutionalEmailRequestService
         $isAssignedHighRiskSupervisor = $supervisorAssignment !== null
             && (int) $supervisorAssignment['assigned_to_user_id'] === $userId
             && strtolower((string) ($supervisorAssignment['risk_level'] ?? '')) === 'high';
-        if (! $isAssignedStaff && ! $isAssignedHighRiskSupervisor) {
+        if (
+            ! $isAssignedStaff
+            && ! $isAssignedHighRiskSupervisor
+        ) {
             throw new RuntimeException('Only the assigned staff member or High Risk supervisor can update this request.');
         }
 

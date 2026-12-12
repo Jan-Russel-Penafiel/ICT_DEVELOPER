@@ -43,18 +43,24 @@ final class MyTaskController extends BaseController
     public function index(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = auth()->user();
+        if ($user->inGroup('superstaff')) {
+            return redirect()->to(site_url('staff/ids'));
+        }
+
         if ($user->inGroup('triads')) {
             return redirect()->to(site_url('staff/triads/requests'));
         }
 
         $userId = (int) $user->id;
-        $isChiefRole = $user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff');
+        $isChiefRole = $user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
+        $isDepartmentChief = $user->inGroup('chief_ict', 'chief_mis');
         $canViewSupervisorTasks = $isChiefRole;
+        $canViewVisibleRequests = ! $user->inGroup('superstaff');
 
         // Get filter from query params
         $requestTypeFilter = $this->request->getGet('type') ?? 'all';
         $pageView = $this->request->getGet('view') === 'visible' ? 'visible' : 'tasks';
-        if ($isChiefRole && $pageView === 'visible') {
+        if (! $canViewVisibleRequests && $pageView === 'visible') {
             return redirect()->to(site_url('staff/my-task'));
         }
         $visibleRequestTypeFilter = $this->request->getGet('visible_type') ?? 'all';
@@ -246,7 +252,7 @@ final class MyTaskController extends BaseController
             ));
         }
 
-        // Chiefs see high-risk requests; other staff see low-risk requests only.
+        // The visible queue contains low-risk requests for every staff role.
         $visibleRequests = $pageView === 'visible'
             ? $this->getVisibleRequests($this->visibleRiskLevel())
             : [];
@@ -260,7 +266,8 @@ final class MyTaskController extends BaseController
         return view('staff/my_task', [
             'title' => 'My Tasks',
             'pageView' => $pageView,
-            'canViewVisibleRequests' => ! $isChiefRole,
+            'canViewVisibleRequests' => $canViewVisibleRequests,
+            'canAssignVisibleRequests' => $isDepartmentChief,
             'tasks' => $tasks,
             'typeCounts' => $typeCounts,
             'completedCount' => count($completedTasks),
@@ -286,9 +293,9 @@ final class MyTaskController extends BaseController
             'replacement' => 'ID Replacement',
             'reset' => 'Password Reset',
         ];
+        $currentUser = auth()->user();
 
-        // Helper to normalize a row
-        $normalize = function (array $row, string $requestType, ?array $assignment = null) use ($typeLabels): array {
+        $normalize = function (array $row, string $requestType, ?array $assignment = null) use ($typeLabels, $currentUser): array {
             $assignedTo = null;
             $assignedToFullName = null;
             $assignedToRoles = null;
@@ -314,15 +321,20 @@ final class MyTaskController extends BaseController
                 'assigned_to_full_name' => $assignedToFullName,
                 'assigned_to_roles' => $assignedToRoles,
                 'is_assigned' => $assignment !== null,
-                'can_take' => $assignment === null,
+                'can_take' => $assignment === null
+                    && $currentUser !== null
+                    && $this->canAccessRequestQueue($currentUser)
+                    && ! $currentUser->inGroup('chief_ict', 'chief_mis', 'superstaff'),
+                'can_assign' => $assignment === null
+                    && $currentUser !== null
+                    && $currentUser->inGroup('chief_ict', 'chief_mis'),
             ];
         };
 
-        $currentUser = auth()->user();
         $campusScopeId = staff_campus_id();
 
         // --- ID requests & Lost-ID replacements ---
-        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'id_request')) {
+        if ($currentUser !== null && $this->canAccessRequestQueue($currentUser)) {
             $idBuilder = $db->table('id_requests ir')
                 ->select('ir.id, ir.reference_no, ir.type, ir.status, ir.risk_level, ir.created_at,
                           s.student_no, s.first_name, s.last_name, c.name as campus,
@@ -334,7 +346,8 @@ final class MyTaskController extends BaseController
                 ->join('task_assignments ta', new RawSql('ta.request_id = ir.id AND ta.request_type IN ("id_request", "replacement") AND ta.assignment_stage = "staff" AND ta.deleted_at IS NULL'), 'left')
                 ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
                 ->where('ir.deleted_at', null)
-                ->where('ir.risk_level', $riskLevel);
+                ->where('ir.risk_level', $riskLevel)
+                ->where('ta.assigned_to_user_id', null);
 
             if ($campusScopeId !== null) {
                 $idBuilder->where('s.campus_id', $campusScopeId);
@@ -356,8 +369,8 @@ final class MyTaskController extends BaseController
         }
 
         // --- Repair / ICT Service Requests ---
-        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'repair_request')) {
-            $repairRows = $db->table('repair_requests rr')
+        if ($currentUser !== null && $this->canAccessRequestQueue($currentUser)) {
+            $repairBuilder = $db->table('repair_requests rr')
                 ->select('rr.id, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
                           ta.assigned_to_user_id, u.username as assigned_to_username,
                           COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
@@ -366,9 +379,9 @@ final class MyTaskController extends BaseController
                 ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
                 ->where('rr.deleted_at', null)
                 ->where('rr.risk_level', $riskLevel)
-                ->orderBy('rr.created_at', 'DESC')
-                ->get()
-                ->getResultArray();
+                ->where('ta.assigned_to_user_id', null);
+
+            $repairRows = $repairBuilder->orderBy('rr.created_at', 'DESC')->get()->getResultArray();
 
             foreach ($repairRows as $row) {
                 $assignment = $row['assigned_to_user_id'] ? [
@@ -382,8 +395,8 @@ final class MyTaskController extends BaseController
         }
 
         // --- Institutional email repair requests ---
-        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'institutional_email_request')) {
-            $emailRows = $db->table('institutional_email_requests ier')
+        if ($currentUser !== null && $this->canAccessRequestQueue($currentUser)) {
+            $emailBuilder = $db->table('institutional_email_requests ier')
                 ->select('ier.id, ier.request_no, ier.client_name, ier.contact_number, ier.office, ier.institutional_email,
                           ier.status, ier.risk_level, ier.created_at, ta.assigned_to_user_id, u.username as assigned_to_username,
                           COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
@@ -392,9 +405,9 @@ final class MyTaskController extends BaseController
                 ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
                 ->where('ier.deleted_at', null)
                 ->where('ier.risk_level', $riskLevel)
-                ->orderBy('ier.created_at', 'DESC')
-                ->get()
-                ->getResultArray();
+                ->where('ta.assigned_to_user_id', null);
+
+            $emailRows = $emailBuilder->orderBy('ier.created_at', 'DESC')->get()->getResultArray();
 
             foreach ($emailRows as $row) {
                 $assignment = $row['assigned_to_user_id'] ? [
@@ -408,8 +421,8 @@ final class MyTaskController extends BaseController
         }
 
         // --- Password reset tickets ---
-        if ($currentUser !== null && $this->canAccessRequestType($currentUser, 'reset')) {
-            $resetRows = $db->table('reset_requests rr')
+        if ($currentUser !== null && $this->canAccessRequestQueue($currentUser)) {
+            $resetBuilder = $db->table('reset_requests rr')
                 ->select('rr.id, rr.ref_no, rr.requester_name, rr.student_no, rr.channel, rr.status, rr.risk_level, rr.created_at,
                           ta.assigned_to_user_id, u.username as assigned_to_username,
                           COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
@@ -418,9 +431,9 @@ final class MyTaskController extends BaseController
                 ->join('users u', 'u.id = ta.assigned_to_user_id', 'left')
                 ->where('rr.deleted_at', null)
                 ->where('rr.risk_level', $riskLevel)
-                ->orderBy('rr.created_at', 'DESC')
-                ->get()
-                ->getResultArray();
+                ->where('ta.assigned_to_user_id', null);
+
+            $resetRows = $resetBuilder->orderBy('rr.created_at', 'DESC')->get()->getResultArray();
 
             foreach ($resetRows as $row) {
                 $assignment = $row['assigned_to_user_id'] ? [
@@ -444,22 +457,12 @@ final class MyTaskController extends BaseController
 
     private function visibleRiskLevel(): string
     {
-        return auth()->user()->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')
-            ? 'high'
-            : 'low';
+        return 'low';
     }
 
-    private function canAccessRequestType(\CodeIgniter\Shield\Entities\User $user, string $requestType): bool
+    private function canAccessRequestQueue(\CodeIgniter\Shield\Entities\User $user): bool
     {
-        if ($user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'superstaff', 'chief_ict', 'chief_mis', 'ict', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff')) {
-            return true;
-        }
-
-        if ($user->inGroup('id_staff')) {
-            return in_array($requestType, ['id_request', 'replacement'], true);
-        }
-
-        return false;
+        return $user->inGroup('ict_director', 'triads', 'superstaff', 'chief_ict', 'chief_mis', 'ict', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff', 'id_staff');
     }
 
     /**
@@ -501,7 +504,7 @@ final class MyTaskController extends BaseController
             ])->setStatusCode(403);
         }
 
-        if (! $this->canAccessRequestType($user, $requestType)) {
+        if (! $this->canAccessRequestQueue($user)) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Your role is not authorized to take this request type.',
@@ -882,9 +885,9 @@ final class MyTaskController extends BaseController
 
         $user = auth()->user();
         $userId = (int) ($user?->id ?? 0);
-        $isSupervisorOrAdmin = $user !== null && $user->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'superstaff', 'chief_ict', 'chief_mis');
+        $isGlobalHistoryViewer = $user !== null && $user->inGroup('ict_director', 'triads');
 
-        if (! $isSupervisorOrAdmin) {
+        if (! $isGlobalHistoryViewer) {
             $db = db_connect();
             $participatedInAssignments = $db->table('task_assignments')
                 ->where('request_id', $requestId)
@@ -904,7 +907,38 @@ final class MyTaskController extends BaseController
                 ->groupEnd()
                 ->countAllResults() > 0);
 
-            if (! $participatedInHistory) {
+            $supervisedStaffIds = [];
+            if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
+                $supervisedStaffIds = $this->profileModel->getUserIdsBySupervisor($userId);
+            } elseif ($user !== null && $user->inGroup('superstaff')) {
+                $supervisorIds = array_map(
+                    'intval',
+                    array_column(
+                        $db->table('auth_groups_users')
+                            ->select('user_id')
+                            ->whereIn('group', ['chief_ict', 'chief_mis'])
+                            ->get()
+                            ->getResultArray(),
+                        'user_id'
+                    )
+                );
+                if ($supervisorIds !== []) {
+                    $supervisedStaffIds = array_map(
+                        'intval',
+                        $this->profileModel->select('user_id')
+                            ->whereIn('supervisor_user_id', $supervisorIds)
+                            ->findColumn('user_id') ?: []
+                    );
+                }
+            }
+
+            $hasSupervisedAssignment = $supervisedStaffIds !== [] && $db->table('task_assignments')
+                ->where('request_id', $requestId)
+                ->where('request_type', $requestType)
+                ->whereIn('assigned_to_user_id', $supervisedStaffIds)
+                ->countAllResults() > 0;
+
+            if (! $participatedInHistory && ! $hasSupervisedAssignment) {
                 return $this->response->setJSON([
                     'success' => false,
                     'message' => 'You do not have permission to view routing history for this task.',

@@ -42,11 +42,35 @@ final class RepairRequestModel extends BaseIctModel
         'status'
     ];
 
+    public function getCounts(?int $campusId = null): array
+    {
+        $query = $this->select('repair_requests.*')
+            ->where('repair_requests.status', 'open');
+
+        if ($campusId !== null) {
+            $query->join('students', 'students.id = repair_requests.student_id')
+                ->where('students.campus_id', $campusId);
+        }
+
+        return ['count' => $query->countAllResults()];
+    }
+
     public function newestFirst(?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
     {
-        $query = $this->select('repair_requests.*, 
+        $query = $this->select('repair_requests.*,
                             received_staff.username as received_by_name,
                             received_staff.username as received_by_username,
+                            COALESCE(NULLIF(received_staff.full_name, \'\'), received_staff.username) as received_by_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = received_staff.id) as received_by_roles,
+                            assessed_staff.username as assessed_by_name,
+                            assessed_staff.username as assessed_by_username,
+                            COALESCE(NULLIF(assessed_staff.full_name, \'\'), assessed_staff.username) as assessed_by_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assessed_staff.id) as assessed_by_roles,
+                            ta.assigned_to_user_id,
+                            assigned_user.username as assigned_to_username,
+                            COALESCE(NULLIF(assigned_user.full_name, \'\'), assigned_user.username) as assigned_to_full_name,
+                            (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_user.id) as assigned_to_roles,
+                            ta.assigned_at,
                             COALESCE(NULLIF(received_staff.full_name, \'\'), received_staff.username) as received_by_full_name,
                             (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = received_staff.id) as received_by_roles,
                             assessed_staff.username as assessed_by_name,

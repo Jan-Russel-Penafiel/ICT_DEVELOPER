@@ -162,7 +162,7 @@ $(document).ready(function() {
 </script>
 ```
 
-#### For Dashboard (`staff/dashboard`)
+#### For the staff portal (`staff`)
 
 Add at the bottom of `dashboard.php`:
 ```php

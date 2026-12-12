@@ -18,7 +18,7 @@ final class IdController extends BaseController
 
     public function index(): string { 
         $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
-        return view('staff/ids', $this->ids->queueData(staff_campus_id(), $this->registrarOnly(), staff_filter_user_id(), $supervisedStaffIds));
+        return view('staff/ids', $this->ids->queueData(staff_campus_id(), staff_filter_user_id(), $supervisedStaffIds));
     }
     public function links(): string { return view('staff/links', $this->ids->linksData()); }
 
@@ -73,34 +73,8 @@ final class IdController extends BaseController
 
     public function changeStatus(int $id)
     {
-        try { $this->ids->changeStatus($id, (string) $this->request->getPost('status'), (string) $this->request->getPost('received_by'), staff_campus_id(), $this->registrarOnly(), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
+        try { $this->ids->changeStatus($id, (string) $this->request->getPost('status'), (string) $this->request->getPost('received_by'), staff_campus_id(), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
         return redirect()->back()->with('success', 'ID request updated.');
-    }
-
-    public function updateTaskStatus(int $id): \CodeIgniter\HTTP\ResponseInterface
-    {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
-        
-        // Validation
-        $rules = [
-            'status' => 'required|in_list[in_progress,completed,cancelled]',
-            'notes' => 'required|min_length[10]|max_length[1000]',
-        ];
-        
-        if (! $this->validateData($data, $rules)) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $this->validator->getErrors(),
-            ])->setStatusCode(400);
-        }
-        
-        $taskService = new \App\Services\TaskManagerService();
-        $result = $taskService->updateTaskStatus($id, auth()->id(), $data['status'], $data['notes']);
-        
-        $statusCode = $result['success'] ? 200 : 400;
-        
-        return $this->response->setJSON($result)->setStatusCode($statusCode);
     }
 
     public function export()
@@ -151,5 +125,4 @@ final class IdController extends BaseController
         return redirect()->to('staff/replacements')->with('success', 'Replacement marked as paid. Official receipt generated.');
     }
 
-    private function registrarOnly(): bool { return staff_can('registrar') && ! staff_can('admin', 'ict'); }
 }

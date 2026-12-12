@@ -62,14 +62,10 @@ if (!function_exists('get_user_role_display')) {
     function get_user_role_display(array $groups): string
     {
         $roleMap = [
-            'superadmin' => 'Superadmin',
-            'admin' => 'Administrator',
             'ict_director' => 'ICT Director',
             'chief_ict' => 'Chief - Information Communication Technology',
             'chief_mis' => 'Chief - Management Information System',
             'ict' => 'ICT Staff',
-            'registrar' => 'Registrar Staff',
-            'cashier' => 'Cashier Staff',
         ];
         
         foreach ($groups as $group) {

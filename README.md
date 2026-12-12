@@ -7,9 +7,9 @@ CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-acco
 1. Set `app.baseURL` and the MySQL connection in `.env`. Point Apache's document root to `public/`.
 2. Install dependencies with `composer install --no-dev --optimize-autoloader`.
 3. Run `php spark migrate --all` and `php spark db:seed IctFoundationSeeder`.
-4. Create the first staff user without putting a password in source control:
-   `php spark shield:user create -n admin -e admin@your-school.edu -g admin`
-5. Sign in as an administrator and use **Staff workspace -> Staff accounts** to create additional users in the `admin`, `ict`, `registrar`, or `cashier` group. Registrar and Cashier accounts require a campus assignment.
+4. Create the first ICT Director account without putting a password in source control:
+   `php spark shield:user create -n ict-director -e ict-director@your-school.edu -g ict_director`
+5. Sign in as the ICT Director and open **Staff Accounts** to create additional staff accounts.
 
 ## Docker
 
@@ -17,7 +17,7 @@ Docker Compose starts the app on Apache/PHP 8.2 and a persistent MySQL 8.4 datab
 
 1. Run `docker compose up --build -d`.
 2. Open `http://localhost:8080`, then run `docker compose exec app php spark migrate --all` and `docker compose exec app php spark db:seed IctFoundationSeeder`.
-3. Create the first staff user with `docker compose exec app php spark shield:user create -n admin -e admin@your-school.edu -g admin`.
+3. Create the first ICT Director account with `docker compose exec app php spark shield:user create -n ict-director -e ict-director@your-school.edu -g ict_director`.
 
 Compose uses development-only database credentials by default. If present, the root `.env` file is passed to the app container for settings such as email and Google sign-in, but is not copied into the image; Compose's database and URL settings take precedence. Before exposing the app beyond a local machine, set `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `APP_BASE_URL`, and `CI_ENVIRONMENT` in the Compose `.env` file to secure values and the correct URL. Uploaded and private files are stored in the `writable` volume; database data is stored in `mysql_data`. Stop the containers with `docker compose down`; add `--volumes` only when intentionally deleting their persistent data.
 
@@ -25,7 +25,7 @@ Compose uses development-only database credentials by default. If present, the r
 
 Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`, then add that exact URI under the OAuth client's authorized redirect URIs in Google Cloud Console. For the default local configuration, use `http://localhost/ict/public/index.php/auth/google/callback`. In production, set it to the deployed HTTPS URL for `site_url('auth/google/callback')`, including any configured subdirectory or index path. Run `php spark migrate --all` to add the unique, nullable `users.google_id` column.
 
-Google sign-in accepts only verified `@sksu.edu.ph` accounts that match an existing, active portal account. Staff accounts remain administrator-managed. A first public request automatically creates a client account with only the `requester` role; the requester must sign in with the matching verified SKSU Google account to view their request history and notifications. Client accounts use a random undisclosed password rather than a shared default password.
+Google sign-in accepts only verified `@sksu.edu.ph` accounts that match an existing, active portal account. Staff accounts remain ICT Director-managed. A first public request automatically creates a client account with only the `requester` role; the requester must sign in with the matching verified SKSU Google account to view their request history and notifications. Client accounts use a random undisclosed password rather than a shared default password.
 
 On shared hosting, upload the tracked `writable/cache/index.html` so the cache directory is present, and ensure PHP can write to both `writable/cache` and `writable/session` in the hosting file manager. Session-backed CSRF requires the session directory to be writable. Set `app.baseURL` to the canonical HTTPS URL where `public/` is served (include `/public/` if it remains in the URL). Keep `app.indexPage` as `index.php` when the host requires it; application route links use `site_url()` to honor this setting. Do not make writable directories world-writable (`777`).
 

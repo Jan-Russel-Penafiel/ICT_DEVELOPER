@@ -69,7 +69,7 @@ final class StaffProfileModel extends BaseIctModel
         }
 
         return $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
-            ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'registrar', 'cashier', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
+            ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
             ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
             ->where(
@@ -89,7 +89,7 @@ final class StaffProfileModel extends BaseIctModel
     public function getStaffBySupervisor(int $supervisorUserId): array
     {
         return $this->select("staff_profiles.*, users.username, COALESCE(NULLIF(users.full_name, ''), users.username) AS full_name, users.id as user_id")
-            ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'registrar', 'cashier', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
+            ->select("(SELECT agu.group FROM auth_groups_users agu WHERE agu.user_id = users.id ORDER BY CASE WHEN agu.group IN ('ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff') THEN 0 ELSE 1 END, agu.group LIMIT 1) AS role", false)
             ->select("(SELECT GROUP_CONCAT(agu.group SEPARATOR ',') FROM auth_groups_users agu WHERE agu.user_id = users.id) AS roles", false)
             ->join('users', 'users.id = staff_profiles.user_id')
             ->where('staff_profiles.supervisor_user_id', $supervisorUserId)
@@ -128,7 +128,7 @@ final class StaffProfileModel extends BaseIctModel
 
     public function updateSupervisorAssignment(int $userId, ?int $supervisorUserId): bool
     {
-        $profile = $this->where('user_id', $userId)->first();
+        $profile = $this->withDeleted()->where('user_id', $userId)->first();
 
         if ($profile === null) {
             return $this->insert([
@@ -137,8 +137,9 @@ final class StaffProfileModel extends BaseIctModel
             ]) !== false;
         }
 
-        return $this->update((int) $profile['id'], [
+        return $this->withDeleted()->update((int) $profile['id'], [
             'supervisor_user_id' => $supervisorUserId,
+            'deleted_at' => null,
         ]);
     }
 }

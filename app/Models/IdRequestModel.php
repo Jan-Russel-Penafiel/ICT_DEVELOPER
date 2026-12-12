@@ -12,43 +12,21 @@ final class IdRequestModel extends BaseIctModel
     protected $useSoftDeletes = true;
     protected $allowedFields = ['student_id', 'requester_user_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
 
-    public function accessibleRequests(?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
+    public function accessibleCounts(?int $campusId = null, ?string $type = null): array
     {
-        $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly, $type);
-
+        $query = $this->detailsQuery($campusId, $type);
         if ($type !== null) {
             $query->where('id_requests.type', $type);
         }
 
-        // Filter by assigned user if provided
-        if ($filterByAssignedUserId !== null) {
-            $query->where('ta.assigned_to_user_id', $filterByAssignedUserId);
-        }
-        
-        // Chiefs also see unassigned Low Risk requests from the shared queue.
-        if ($supervisedStaffIds !== null) {
-            $supervisedIds = $supervisedStaffIds === [] ? [-1] : $supervisedStaffIds;
-            $query->groupStart()->whereIn('ta.assigned_to_user_id', $supervisedIds);
-            $user = auth()->user();
-            if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
-                $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id);
-                $query->orGroupStart()
-                    ->where('ta.assigned_to_user_id', null)
-                    ->where('supervisor_assignment.assigned_to_user_id', null)
-                    ->where('id_requests.risk_level', 'low')
-                    ->groupEnd();
-            } else {
-                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $supervisedIds);
-            }
-            $query->groupEnd();
-        }
-
-        return $query->orderBy('id_requests.created_at', 'DESC')->findAll();
+        return [
+            'id' => $query->where('id_requests.status', 'open')->countAllResults(),
+        ];
     }
 
-    public function accessibleRequest(int $id, ?int $campusId, bool $registrarReleaseQueueOnly = false, ?string $type = null): ?array
+    public function accessibleRequest(int $id, ?int $campusId, ?string $type = null): ?array
     {
-        $query = $this->detailsQuery($campusId, $registrarReleaseQueueOnly, $type)->where('id_requests.id', $id);
+        $query = $this->detailsQuery($campusId, $type)->where('id_requests.id', $id);
 
         if ($type !== null) {
             $query->where('id_requests.type', $type);
@@ -66,7 +44,7 @@ final class IdRequestModel extends BaseIctModel
             ->first();
     }
 
-    private function detailsQuery(?int $campusId, bool $registrarReleaseQueueOnly, ?string $type = null): self
+    private function detailsQuery(?int $campusId, ?string $type = null): self
     {
         $assignmentType = $type === 'replacement'
             ? '"replacement"'
@@ -86,14 +64,6 @@ final class IdRequestModel extends BaseIctModel
 
         if ($campusId !== null) {
             $query->where('students.campus_id', $campusId);
-        }
-
-        if ($registrarReleaseQueueOnly) {
-            $query->where('id_requests.status', 'printed')
-                ->groupStart()
-                    ->where('registration_links.release_date <=', date('Y-m-d'))
-                    ->orWhere('id_requests.type', 'replacement')
-                ->groupEnd();
         }
 
         return $query;

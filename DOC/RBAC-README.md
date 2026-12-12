@@ -143,7 +143,7 @@ $routes->get('my-staff', 'StaffController::index', [
 
 // Using Shield's group filter
 $routes->get('settings', 'SettingsController::index', [
-    'filter' => 'group:admin,superadmin'
+    'filter' => 'group:ict_director'
 ]);
 ```
 
@@ -241,15 +241,11 @@ php spark rbac:manage user-info <user_id>
 
 | Role | Access Level | Department |
 |------|-------------|------------|
-| `superadmin` | All permissions | All |
-| `admin` | All permissions | All |
 | `ict_director` | All permissions | All |
 | `mit_chairperson` | Department management | MIT |
 | `mis_chairperson` | Department management | MIS |
 | `staff` | Task execution | MIT/MIS |
 | `ict` | Operations | - |
-| `registrar` | ID management | Campus |
-| `cashier` | Payments | Campus |
 
 ### Permission Categories
 
@@ -307,7 +303,7 @@ If you have existing authorization code:
 
 ### Before
 ```php
-if ($user->inGroup('ict_director') || $user->inGroup('admin')) {
+if ($user->inGroup('ict_director')) {
     // Allow
 }
 ```

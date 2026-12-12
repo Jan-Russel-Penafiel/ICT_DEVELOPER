@@ -70,7 +70,7 @@ final class RepairRequestService
             && (int) $staffAssignment['assigned_to_user_id'] === $staffId;
         $isAssignedHighRiskSupervisor = $this->isAssignedHighRiskSupervisor($id, $staffId);
         if (
-            ! ($user !== null && $user->inGroup('admin', 'ict'))
+            ! ($user !== null && $user->inGroup('ict_director', 'ict'))
             && ! $isAssignedStaff
             && ! $isAssignedHighRiskSupervisor
         ) {
@@ -248,7 +248,7 @@ final class RepairRequestService
         $isAssignedStaff = $assignment !== null
             && (int) $assignment['assigned_to_user_id'] === $staffId;
         $user = auth()->user();
-        $isPrivileged = $user !== null && $user->inGroup('admin', 'ict');
+        $isPrivileged = $user !== null && $user->inGroup('ict_director', 'ict');
         if (
             ! $isPrivileged
             && ! $isAssignedStaff

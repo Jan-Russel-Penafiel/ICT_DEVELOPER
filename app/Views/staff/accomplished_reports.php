@@ -66,8 +66,11 @@ $totalCount = $totalCount ?? 0;
             array_map(static fn ($staff) => ['value' => $staff['username'], 'label' => staff_account_label($staff)], $staffMembers)
         )],
         ['label' => 'Office / Campus', 'column' => 4, 'options' => array_merge(
-            [['value' => '', 'label' => 'All offices']], 
-            array_values(array_unique(array_map(static fn ($task) => ['value' => $task['office'], 'label' => $task['office']], $accomplishedTasks)))
+            [['value' => '', 'label' => 'All offices']],
+            array_map(
+                static fn ($office) => ['value' => $office, 'label' => $office],
+                array_unique(array_column($accomplishedTasks, 'office'))
+            )
         )],
         ['label' => 'Status', 'column' => 5, 'options' => [
             ['value' => '', 'label' => 'All statuses'],

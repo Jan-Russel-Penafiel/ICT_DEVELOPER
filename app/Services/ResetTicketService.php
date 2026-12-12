@@ -45,7 +45,7 @@ final class ResetTicketService
                 throw new RuntimeException('Only the chairperson assigned this High Risk request by Triads can update its status.');
             }
         } elseif (
-            ! ($user !== null && $user->inGroup('admin', 'ict'))
+            ! ($user !== null && $user->inGroup('ict_director', 'ict'))
             && ! $isAssignedStaff
             && ! $isAssignedHighRiskSupervisor
         ) {

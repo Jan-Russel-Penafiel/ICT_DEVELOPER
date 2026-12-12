@@ -8,11 +8,9 @@ use CodeIgniter\Shield\Config\AuthGroups as ShieldAuthGroups;
 
 class AuthGroups extends ShieldAuthGroups
 {
-    public string $defaultGroup = 'registrar';
+    public string $defaultGroup = 'requester';
 
     public array $groups = [
-        'superadmin' => ['title' => 'Super Administrator', 'description' => 'Complete system access with all permissions.'],
-        'admin' => ['title' => 'Administrator', 'description' => 'System configuration and all queues.'],
         'ict' => ['title' => 'ICT Staff', 'description' => 'ID production, accounts, resets and repairs.'],
         'ict_director' => ['title' => 'ICT Director', 'description' => 'Oversees MIT and MIS chief roles and task assignments.'],
         'chief_mis' => ['title' => 'Chief - Management Information System', 'description' => 'Supervises MIS staff and requests.'],
@@ -24,8 +22,6 @@ class AuthGroups extends ShieldAuthGroups
         'triads' => ['title' => 'Triads (ICT In-charge)', 'description' => 'Supervises incoming ICT requests and assigns them to MIT/MIS chiefs.'],
         'superstaff' => ['title' => 'Super Staff', 'description' => 'Combined Chief - Information Communication Technology and Chief - Management Information System permissions.'],
         'staff' => ['title' => 'Staff Member', 'description' => 'Department staff who can receive and route tasks.'],
-        'registrar' => ['title' => 'Registrar', 'description' => 'Campus ID release work.'],
-        'cashier' => ['title' => 'Cashier', 'description' => 'Campus replacement payments.'],
         'requester' => ['title' => 'Client', 'description' => 'Views and submits requests associated with an SKSU institutional account.'],
     ];
 
@@ -93,8 +89,6 @@ class AuthGroups extends ShieldAuthGroups
     ];
 
     public array $matrix = [
-        'superadmin' => ['*'],
-        'admin' => ['*'],
         'ict' => [
             'ids.manage', 'ids.view', 'ids.create', 'ids.update', 'ids.export',
             'accounts.manage', 'accounts.view', 'accounts.create', 'accounts.update', 'accounts.export',
@@ -161,19 +155,15 @@ class AuthGroups extends ShieldAuthGroups
         'id_staff' => [
             'ids.manage', 'ids.view', 'ids.update',
             'links.view',
+            'repairs.view',
+            'tasks.view', 'tasks.route',
+            'notifications.view',
         ],
         'staff' => [
             'repairs.view', 'repairs.update',
             'tasks.view', 'tasks.route',
             'notifications.view',
         ],
-        'registrar' => [
-            'ids.manage', 'ids.view', 'ids.update',
-            'links.view',
-        ],
         'requester' => [],
-        'cashier' => [
-            'ids.manage', 'ids.view', 'ids.update',
-        ],
     ];
 }

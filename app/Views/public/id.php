@@ -216,7 +216,7 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
 
         <div class="send-request-panel" data-request-panel="replacement" <?= $selectedRequest === 'replacement' ? '' : 'hidden' ?>>
             <h2>Lost-ID replacement request</h2>
-            <p class="muted">Submit a replacement request for your registered Campus ID. Payment details will be recorded by the authorized cashier.</p>
+            <p class="muted">Submit a replacement request for your registered Campus ID. Payment details will be recorded by authorized staff.</p>
             <form method="post" action="<?= site_url('replacement-request') ?>" class="grid inline-request-form">
                 <?= csrf_field() ?>
                 <input type="hidden" name="form_type" value="replacement">

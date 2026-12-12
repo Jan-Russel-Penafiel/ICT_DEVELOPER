@@ -148,10 +148,14 @@ final class StaffManagementController extends BaseController
         $userId = (int) $data['user_id'];
         $staffUser = auth()->getProvider()->findById($userId);
 
-        if ($staffUser === null || ! $staffUser->inGroup(...array_keys(self::ASSIGNABLE_STAFF_ROLES))) {
+        if (
+            $staffUser === null
+            || ! $staffUser->active
+            || ! $staffUser->inGroup(...array_keys(self::ASSIGNABLE_STAFF_ROLES))
+        ) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Choose an existing staff account with an assignable staff role.',
+                'message' => 'Choose an active staff account with an assignable staff role.',
             ])->setStatusCode(400);
         }
 
@@ -161,6 +165,19 @@ final class StaffManagementController extends BaseController
                 'success' => false,
                 'message' => 'Choose an active MIT or MIS chief as the supervisor.',
             ])->setStatusCode(400);
+        }
+
+        $existingProfile = $this->profileModel->where('user_id', $userId)->first();
+        if (
+            $user->inGroup('chief_ict', 'chief_mis')
+            && $existingProfile !== null
+            && ! empty($existingProfile['supervisor_user_id'])
+            && (int) $existingProfile['supervisor_user_id'] !== $supervisorId
+        ) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'You cannot reassign a staff member supervised by another chief.',
+            ])->setStatusCode(403);
         }
 
         $result = $this->profileModel->updateSupervisorAssignment($userId, $supervisorId);
@@ -358,8 +375,6 @@ final class StaffManagementController extends BaseController
         $staffRolePriority = [
             'ict',
             'id_staff',
-            'registrar',
-            'cashier',
             'it_officer',
             'information_system_analyst',
             'technical_staff_ict',

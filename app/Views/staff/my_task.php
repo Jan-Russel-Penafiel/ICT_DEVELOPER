@@ -7,6 +7,7 @@ $completedCount = $completedCount ?? 0;
 $requestTypeFilter = $requestTypeFilter ?? 'all';
 $pageView = $pageView ?? 'tasks';
 $canViewVisibleRequests = $canViewVisibleRequests ?? true;
+$canAssignVisibleRequests = $canAssignVisibleRequests ?? false;
 $visibleRequestTypeFilter = $visibleRequestTypeFilter ?? 'all';
 $dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
@@ -35,7 +36,9 @@ $taskRequestPages = [
             <?php endif ?>
         </h1>
         <p class="muted"><?= $pageView === 'visible'
-            ? 'Browse and take requests visible to staff members.'
+            ? ($canAssignVisibleRequests
+                ? 'Review low-risk unassigned requests and assign them to your staff.'
+                : 'Browse and take requests visible to staff members.')
             : 'Manage your assigned tasks and reroute them to other staff members.' ?></p>
     </div>
     <?php if ($pageView === 'tasks' && $requestTypeFilter === 'completed'): ?>
@@ -372,7 +375,17 @@ $taskRequestPages = [
                     </td>
                     <td><?= esc(format_manila_datetime($request['created_at'] ?? null)) ?></td>
                     <td>
-                        <?php if ($request['can_take']): ?>
+                        <?php if (! empty($request['can_assign'])): ?>
+                            <?= view('components/assign_button', [
+                                'requestId' => $request['request_id'],
+                                'requestNo' => $request['request_no'],
+                                'requestType' => $request['request_type'],
+                                'isAssigned' => false,
+                                'assignmentLabel' => 'Staff',
+                                'riskLevel' => $request['risk_level'] ?? null,
+                                'staffAssignmentAction' => 'assign_visible_staff',
+                            ]) ?>
+                        <?php elseif ($request['can_take']): ?>
                             <button type="button" 
                                     class="button small take-task-btn" 
                                     data-request-id="<?= esc($request['request_id']) ?>"

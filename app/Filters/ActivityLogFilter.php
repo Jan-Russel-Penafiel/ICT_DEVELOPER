@@ -37,7 +37,7 @@ final class ActivityLogFilter implements FilterInterface
         };
 
         $segments = explode('/', $path);
-        $module = $segments[0] === 'staff' ? ($segments[1] ?? 'dashboard') : ($segments[0] ?: 'home');
+        $module = $segments[0] === 'staff' ? ($segments[1] ?? 'staff') : ($segments[0] ?: 'home');
 
         log_activity(
             $action,

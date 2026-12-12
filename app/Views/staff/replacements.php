@@ -14,7 +14,7 @@ $replacementStatusTransitions = [
     <div>
         <h1>Lost-ID replacements</h1>
         <p class="muted">Record payments and manage replacement requests.</p>
-    </div><?php if (staff_can('superuser', 'admin', 'cashier')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
+    </div><?php if (staff_can('ict_director', 'id_staff')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'replacements-table',
@@ -23,7 +23,7 @@ $replacementStatusTransitions = [
     'count' => count($requests),
     'filters' => [['label' => 'Status', 'column' => 3, 'options' => array_merge([['value' => '', 'label' => 'All statuses']], array_map(static fn ($value) => ['value' => $value, 'label' => $value], ['Active', 'Completed', 'Cancelled']))]],
 ]) ?>
-<?php if (staff_can('superuser', 'admin', 'cashier')): ?><dialog id="record-payment" class="modal modal-wide" data-open-on-error>
+<?php if (staff_can('ict_director', 'id_staff')): ?><dialog id="record-payment" class="modal modal-wide" data-open-on-error>
         <header class="modal-header">
             <h2>Record replacement payment</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
@@ -37,28 +37,27 @@ $replacementStatusTransitions = [
 <section class="table-workspace">
     <?php
     $bulkActions = [];
-    $canBulkStatus = staff_can('admin', 'ict', 'registrar');
+    $canBulkStatus = ! staff_can('superstaff') && staff_can('ict_director', 'ict', 'id_staff');
     foreach ($requests as $requestItem) {
         $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
-        $isAssignedStaff = ! $isChairperson && (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+        $isAssignedStaff = ! $isChairperson && ! staff_can('superstaff')
+            && (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
         $isAssignedHighRiskSupervisor = $isChairperson
             && (int) ($requestItem['supervisor_user_id'] ?? 0) === (int) auth()->id()
             && strtolower((string) ($requestItem['supervisor_risk_level'] ?? '')) === 'high';
-        if ($isAssignedStaff || $isAssignedHighRiskSupervisor) {
+        if (! staff_can('superstaff') && ($isAssignedStaff || $isAssignedHighRiskSupervisor)) {
             $canBulkStatus = true;
             break;
         }
     }
     if ($canBulkStatus) {
-        $bulkStatuses = staff_can('registrar') && ! staff_can('admin', 'ict')
-            ? ['released']
-            : ['verified', 'needs_correction', 'printed', 'released', 'rejected'];
+        $bulkStatuses = ['verified', 'needs_correction', 'printed', 'released', 'rejected'];
         $bulkActions[] = ['value' => 'status', 'label' => 'Change status', 'statuses' => $bulkStatuses, 'transitions' => $replacementStatusTransitions, 'fields' => [['name' => 'received_by', 'label' => 'Receiver name', 'status' => 'released']]];
     }
-    if (staff_can('superuser', 'admin', 'cashier')) {
+    if (staff_can('ict_director', 'id_staff')) {
         $bulkActions[] = ['value' => 'mark_paid', 'label' => 'Mark selected as paid'];
     }
-    if (staff_can('superuser', 'admin')) {
+    if (staff_can('ict_director')) {
         $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
     }
     ?>
@@ -88,11 +87,13 @@ $replacementStatusTransitions = [
                 $hasStaffAssignee = !empty($item['assigned_to_username']);
                 $hasSupervisorAssignee = !empty($item['supervisor_username']);
                 $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
-                $isAssignedStaff = ! $isChairperson && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+                $isAssignedStaff = ! $isChairperson && ! staff_can('superstaff')
+                    && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
                 $isAssignedHighRiskSupervisor = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson')
                     && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
                     && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-                $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+                $canChangeStatus = ! staff_can('superstaff')
+                    && (staff_can('ict_director', 'ict', 'id_staff') || $isAssignedStaff || $isAssignedHighRiskSupervisor);
                 $nextStatuses = $replacementStatusTransitions[strtolower((string) $item['status'])] ?? [];
             ?><tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canChangeStatus ? 'true' : 'false' ?>">
                         <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $item['id']) ?>" aria-label="Select replacement request <?= esc($item['reference_no']) ?>" data-bulk-checkbox></td><?php endif ?>
@@ -119,11 +120,11 @@ $replacementStatusTransitions = [
                             <div class="row-actions"><?php if ($item['or_number'] !== null && trim((string) $item['or_number']) !== ''): ?><a class="button small outline" href="<?= site_url('staff/replacements/' . $item['id'] . '/receipt') ?>" target="_blank" rel="noopener">Print Official Receipt</a><?php endif ?>
                                 <?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="replacement-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
                                 
-                                <?php if (staff_can('superuser', 'admin', 'cashier') && strtolower($item['status']) !== 'paid' && $item['or_number'] === null): ?>
+                                <?php if (staff_can('ict_director', 'id_staff') && strtolower($item['status']) !== 'paid' && $item['or_number'] === null): ?>
                                     <button type="button" class="button small primary" data-modal-open="mark-paid-<?= $item['id'] ?>">Mark as Paid</button>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('superuser', 'ict_director', 'chief_ict', 'chief_mis', 'superstaff')): ?>
+                                <?php if (staff_can('ict_director', 'chief_ict', 'chief_mis', 'superstaff')): ?>
                                     <?php 
                                     // Don't show assign button for completed/cancelled
                                     $isCompleted = in_array(strtolower($item['status']), ['completed', 'cancelled'], true);
@@ -134,12 +135,14 @@ $replacementStatusTransitions = [
                                             'requestNo' => $item['reference_no'],
                                             'requestType' => 'replacement',
                                             'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
+                                            'isSupervisorAssigned' => ! empty($item['supervisor_user_id']),
                                             'assignmentLabel' => 'Staff',
+                                            'riskLevel' => $item['risk_level'] ?? null,
                                         ]) ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('superuser', 'admin')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
                             <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No replacement requests found.</td>
@@ -151,11 +154,13 @@ $replacementStatusTransitions = [
 <?php foreach ($requests as $item): ?>
     <?php
     $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
-    $isAssignedStaff = ! $isChairperson && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+    $isAssignedStaff = ! $isChairperson && ! staff_can('superstaff')
+        && (int) ($item['assigned_to_user_id'] ?? 0) === (int) auth()->id();
     $isAssignedHighRiskSupervisor = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson')
         && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+    $canChangeStatus = ! staff_can('superstaff')
+        && (staff_can('ict_director', 'ict', 'id_staff') || $isAssignedStaff || $isAssignedHighRiskSupervisor);
     $nextStatuses = $replacementStatusTransitions[strtolower((string) $item['status'])] ?? [];
     ?>
     <?php if ($canChangeStatus && $nextStatuses !== []): ?>
@@ -172,7 +177,7 @@ $replacementStatusTransitions = [
             </div>
         </dialog>
     <?php endif; ?>
-    <?php if (staff_can('superuser', 'admin', 'cashier') && strtolower($item['status']) !== 'paid' && $item['or_number'] === null): ?>
+    <?php if (staff_can('ict_director', 'id_staff') && strtolower($item['status']) !== 'paid' && $item['or_number'] === null): ?>
         <dialog id="mark-paid-<?= $item['id'] ?>" class="modal" data-open-on-error>
             <header class="modal-header">
                 <h2>Mark Replacement as Paid</h2>

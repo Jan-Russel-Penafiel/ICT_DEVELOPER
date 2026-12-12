@@ -114,9 +114,6 @@ foreach ($staff as $member) {
                                 <?php
                                     $roleLabels = [
                                         'ict' => 'ICT Staff',
-                                        'registrar' => 'Registrar',
-                                        'cashier' => 'Cashier',
-                                        'admin' => 'Administrator',
                                         'ict_director' => 'ICT Director',
                                         'chief_ict' => 'Chief - Information Communication Technology',
                                         'chief_mis' => 'Chief - Management Information System',
@@ -587,9 +584,6 @@ document.addEventListener('DOMContentLoaded', function() {
                         const staff = result.staff;
                         const roleLabels = {
                             'ict': 'ICT Staff',
-                            'registrar': 'Registrar',
-                            'cashier': 'Cashier',
-                            'admin': 'Administrator',
                             'ict_director': 'ICT Director',
                             'chief_ict': 'Chief - Information Communication Technology',
                             'chief_mis': 'Chief - Management Information System',

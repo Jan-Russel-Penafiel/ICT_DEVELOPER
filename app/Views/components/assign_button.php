@@ -1,7 +1,7 @@
 <?php
 /**
  * Assign Button Component
- * Shows assignment actions for Triads and MIT/MIS chiefs.
+ * Shows assignment actions for Triads, MIT/MIS chiefs, and SuperStaff.
  * 
  * Parameters:
  * - $requestId: The request ID
@@ -18,14 +18,18 @@ $requestType = $requestType ?? 'task';
 $isAssigned = $isAssigned ?? false;
 $assignmentLabel = $assignmentLabel ?? 'Supervisor';
 $riskLevel = $riskLevel ?? null;
+$isSupervisorAssigned = $isSupervisorAssigned ?? ($assignmentLabel === 'Supervisor' && $isAssigned);
+$staffAssignmentAction = $staffAssignmentAction ?? 'assign_staff';
 
 // Chiefs can assign unassigned requests to staff under their supervision.
 $user = auth()->user();
 $isTriads = $user && $user->inGroup('triads');
 $isDepartmentChief = $user && $user->inGroup('chief_ict', 'chief_mis');
+$isSuperStaff = $user && $user->inGroup('superstaff');
+$isHighRiskSupervisorFlow = $isSuperStaff && $riskLevel === 'high';
 
-if ($isDepartmentChief && ! $isTriads) {
-    if ($isAssigned) {
+if (($isDepartmentChief && ! $isTriads) || ($isSuperStaff && ! $isHighRiskSupervisorFlow)) {
+    if ($isAssigned && ! $isSuperStaff) {
         return;
     }
     ?>
@@ -33,8 +37,10 @@ if ($isDepartmentChief && ! $isTriads) {
         class="button small task-staff-assign-btn"
         data-request-id="<?= esc($requestId) ?>"
         data-request-no="<?= esc($requestNo) ?>"
-        data-request-type="<?= esc($requestType) ?>">
-        Assign Staff
+        data-request-type="<?= esc($requestType) ?>"
+        data-assignment-action="<?= esc($staffAssignmentAction) ?>"
+        data-assigned="<?= $isAssigned ? 'true' : 'false' ?>">
+        <?= $isSuperStaff && $isAssigned ? 'Reroute Staff' : 'Assign Staff' ?>
     </button>
 
     <?php if (! isset($GLOBALS['staff_assign_modal_loaded'])):
@@ -49,6 +55,7 @@ if ($isDepartmentChief && ! $isTriads) {
             <form id="staff-task-assign-form" class="grid">
                 <input type="hidden" name="request_id">
                 <input type="hidden" name="request_type">
+                <input type="hidden" name="action" value="assign_staff">
                 <label class="full">Staff member *
                     <select name="assigned_to_user_id" required>
                         <option value="">Loading staff...</option>
@@ -70,6 +77,11 @@ if ($isDepartmentChief && ! $isTriads) {
     (function() {
         if (window.staffTaskAssignInitialized) return;
         window.staffTaskAssignInitialized = true;
+        const noAvailableStaffMessage = <?= json_encode(
+            $isSuperStaff
+                ? 'No eligible MIS or MIT staff members are available.'
+                : 'No eligible staff members are assigned under your supervision.'
+        ) ?>;
 
         const modal = document.getElementById('staff-task-assign-modal');
         const form = document.getElementById('staff-task-assign-form');
@@ -97,7 +109,7 @@ if ($isDepartmentChief && ! $isTriads) {
                 staffSelect.appendChild(option);
             });
             if (result.staff.length === 0) {
-                throw new Error('No eligible staff members are assigned under your supervision.');
+                throw new Error(noAvailableStaffMessage);
             }
         }
 
@@ -107,8 +119,11 @@ if ($isDepartmentChief && ! $isTriads) {
             if (button) {
                 form.elements.request_id.value = button.dataset.requestId;
                 form.elements.request_type.value = button.dataset.requestType;
+                form.elements.action.value = button.dataset.assignmentAction || 'assign_staff';
                 document.getElementById('staff-task-assign-title').textContent =
-                    'Assign request ' + button.dataset.requestNo + ' to staff';
+                    (button.dataset.assigned === 'true' ? 'Reroute request ' : 'Assign request ')
+                    + button.dataset.requestNo + ' to staff';
+                submitButton.textContent = button.dataset.assigned === 'true' ? 'Reroute task' : 'Assign task';
                 errorMessage.style.display = 'none';
                 staffSelect.innerHTML = '<option value="">Loading staff...</option>';
                 modal.showModal();
@@ -132,7 +147,6 @@ if ($isDepartmentChief && ! $isTriads) {
             errorMessage.style.display = 'none';
             const formData = new FormData(form);
             const payload = Object.fromEntries(formData);
-            payload.action = 'assign_staff';
 
             try {
                 const response = await fetch('<?= site_url('staff/task-assignment/assign') ?>', {
@@ -150,7 +164,7 @@ if ($isDepartmentChief && ! $isTriads) {
                 }
 
                 modal.close();
-                await ictSuccess('Task assigned!', result.message || 'The task was assigned successfully.');
+                await ictSuccess('Assignment updated!', result.message || 'The task assignment was updated successfully.');
                 location.reload();
             } catch (error) {
                 errorMessage.textContent = error.message;
@@ -166,8 +180,14 @@ if ($isDepartmentChief && ! $isTriads) {
     return;
 }
 
-if (! $isTriads) {
+if (! $isTriads && ! $isHighRiskSupervisorFlow) {
     return;
+}
+
+$hasAssignmentForStatusCheck = $isAssigned || $isSupervisorAssigned;
+if ($isHighRiskSupervisorFlow) {
+    $isAssigned = $isSupervisorAssigned;
+    $assignmentLabel = 'Supervisor';
 }
 
 $taskManager = new \App\Services\TaskManagerService();
@@ -181,7 +201,8 @@ $taskTypeMap = [
     'task' => 'repair_request',
 ];
 $normalizedRequestType = $taskTypeMap[$requestType] ?? $requestType;
-$statusChanged = $isAssigned && $taskManager->hasStatusChanged((int) $requestId, $normalizedRequestType);
+$statusChanged = ($isAssigned || ($isHighRiskSupervisorFlow && $hasAssignmentForStatusCheck))
+    && $taskManager->hasStatusChanged((int) $requestId, $normalizedRequestType);
 
 if ($statusChanged) {
     return;
@@ -189,7 +210,11 @@ if ($statusChanged) {
 
 // Determine button text based on current risk level
 $isLowRisk = $riskLevel === 'low';
-$buttonText = $isLowRisk ? 'Mark Risk' : (($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel);
+$buttonText = $isLowRisk
+    ? 'Mark Risk'
+    : ($riskLevel === 'high' && $isAssigned
+        ? 'Reroute Supervisor'
+        : (($isAssigned ? 'Reassign ' : 'Assign ') . $assignmentLabel));
 $buttonClass = $isLowRisk ? 'outline' : '';
 ?>
 <button type="button" 
@@ -382,10 +407,16 @@ $buttonClass = $isLowRisk ? 'outline' : '';
 
         // Update button text
         if (submitButton) {
-            submitButton.textContent = isHigh ? 'Assign Supervisor' : 'Mark Risk';
+            const isReassign = activeBtn && activeBtn.dataset.isReassign === 'true';
+            submitButton.textContent = isHigh
+                ? (isReassign ? 'Reroute Supervisor' : 'Assign Supervisor')
+                : 'Mark Risk';
         }
         if (modalTitle) {
-            modalTitle.textContent = isHigh ? 'Assign Supervisor — High Risk' : 'Mark Risk — Low Risk';
+            const isReassign = activeBtn && activeBtn.dataset.isReassign === 'true';
+            modalTitle.textContent = isHigh
+                ? (isReassign ? 'Reroute Supervisor — High Risk' : 'Assign Supervisor — High Risk')
+                : 'Mark Risk — Low Risk';
         }
 
         // Reload staff list when risk changes (High adds Superusers)
@@ -527,7 +558,7 @@ $buttonClass = $isLowRisk ? 'outline' : '';
             .then(result => {
                 modal.close();
                 return ictSuccess(
-                    result.action === 'mark_risk' ? 'Risk Marked!' : 'Supervisor Assigned!',
+                    result.action === 'mark_risk' ? 'Risk Marked!' : 'Supervisor Assignment Updated!',
                     result.message || 'Operation completed successfully!'
                 ).then(() => location.reload());
             })

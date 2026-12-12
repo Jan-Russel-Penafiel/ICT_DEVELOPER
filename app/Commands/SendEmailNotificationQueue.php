@@ -120,7 +120,7 @@ class SendEmailNotificationQueue extends BaseCommand
         $emailConfig = config('Email');
         if ($job['notification_type'] !== 'assignment' && !empty($emailConfig->centralizedNotificationEmail)) {
             $recipientEmail = $emailConfig->centralizedNotificationEmail;
-            $recipientName = 'ICT System Administrator';
+            $recipientName = 'ICT Support Team';
         }
 
         return match ($job['notification_type']) {

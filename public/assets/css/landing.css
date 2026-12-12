@@ -206,17 +206,6 @@ html.js-anim-ready body.is-scrolling [data-animate].is-visible:not(.landing-serv
     overflow: hidden;
 }
 
-.landing-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image:
-        linear-gradient(rgba(110, 231, 160, 0.055) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(110, 231, 160, 0.055) 1px, transparent 1px);
-    background-size: 52px 52px;
-    pointer-events: none;
-}
-
 .landing-hero::after {
     content: "";
     position: absolute;

@@ -253,8 +253,8 @@
                             <a href="<?= site_url('staff/notifications') ?>" class="btn btn-outline-secondary">
                                 <i class="bi bi-bell"></i> View Notifications
                             </a>
-                            <a href="<?= site_url('staff/dashboard') ?>" class="btn btn-outline-secondary">
-                                <i class="bi bi-house"></i> Dashboard
+                            <a href="<?= site_url('staff') ?>" class="btn btn-outline-secondary">
+                                <i class="bi bi-house"></i> Staff portal
                             </a>
                         </div>
                     </div>

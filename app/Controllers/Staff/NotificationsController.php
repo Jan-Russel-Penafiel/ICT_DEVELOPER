@@ -80,23 +80,12 @@ final class NotificationsController extends BaseController
     public function markAsRead(int $id): \CodeIgniter\HTTP\ResponseInterface
     {
         $user = auth()->user();
-        
-        // Verify notification belongs to user
-        $notification = $this->notificationModel->find($id);
-        
-        if (!$notification || (int) $notification['user_id'] !== (int) $user->id) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Notification not found or access denied',
-            ])->setStatusCode(404);
-        }
-
-        $success = $this->notificationModel->markAsRead($id);
+        $success = $this->notificationModel->markAsRead($id, (int) $user->id);
 
         return $this->response->setJSON([
             'success' => $success,
-            'message' => $success ? 'Notification marked as read' : 'Failed to mark as read',
-        ]);
+            'message' => $success ? 'Notification marked as read' : 'Notification not found or access denied',
+        ])->setStatusCode($success ? 200 : 404);
     }
 
     /**
@@ -120,8 +109,8 @@ final class NotificationsController extends BaseController
     {
         $user = auth()->user();
         
-        // Only allow admins/superusers to run cleanup
-        if (!$user->inGroup('superadmin', 'admin', 'ict_director')) {
+        // Only the ICT Director can run cleanup.
+        if (! $user->inGroup('ict_director')) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized',

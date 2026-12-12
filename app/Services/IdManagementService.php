@@ -23,10 +23,10 @@ final class IdManagementService
     ) {
     }
 
-    public function queueData(?int $campusId, bool $registrarReleaseQueueOnly, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null, ?string $type = null): array
+    public function queueData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null, ?string $type = null): array
     {
         return [
-            'requests' => $this->requests->accessibleRequests($campusId, $registrarReleaseQueueOnly, $type, $filterByAssignedUserId, $supervisedStaffIds),
+            'requests' => $this->requests->accessibleRequests($campusId, $type, $filterByAssignedUserId, $supervisedStaffIds),
             'campuses' => $this->campuses->alphabetical(),
         ];
     }
@@ -103,9 +103,9 @@ final class IdManagementService
         }
     }
 
-    public function changeStatus(int $id, string $toStatus, string $receivedBy, ?int $campusId, bool $registrarOnly, ?int $userId, ?string $expectedType = null): void
+    public function changeStatus(int $id, string $toStatus, string $receivedBy, ?int $campusId, ?int $userId, ?string $expectedType = null): void
     {
-        $request = $this->findRequest($id, $campusId, $expectedType, $registrarOnly);
+        $request = $this->findRequest($id, $campusId, $expectedType);
         $user = auth()->user();
         $requestType = $request['type'] === 'replacement' ? 'replacement' : 'id_request';
         $assignments = new \App\Models\TaskAssignmentModel();
@@ -122,7 +122,7 @@ final class IdManagementService
                 throw new RuntimeException('Only the chairperson assigned this High Risk request by Triads can update its status.');
             }
         } elseif (
-            ! ($user !== null && $user->inGroup('admin', 'ict', 'registrar'))
+            ! ($user !== null && $user->inGroup('ict_director', 'ict', 'id_staff'))
             && ! $isAssignedStaff
             && ! $isAssignedHighRiskSupervisor
         ) {
@@ -161,9 +161,7 @@ final class IdManagementService
             throw new RuntimeException('Lost-ID replacement payment must be recorded before verification, printing, or release.');
         }
 
-        $allowedStatuses = $registrarOnly
-            ? ['released']
-            : ['verified', 'needs_correction', 'printed', 'released', 'rejected'];
+        $allowedStatuses = ['verified', 'needs_correction', 'printed', 'released', 'rejected'];
         if (! in_array($toStatus, $allowedStatuses, true)) {
             throw new RuntimeException('That status change is not allowed for this role.');
         }
@@ -208,7 +206,7 @@ final class IdManagementService
 
     public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
     {
-        return ['requests' => $this->requests->accessibleRequests($campusId, false, 'replacement', $filterByAssignedUserId, $supervisedStaffIds)];
+        return ['requests' => $this->requests->accessibleRequests($campusId, 'replacement', $filterByAssignedUserId, $supervisedStaffIds)];
     }
 
     public function replacementReceiptForPrint(int $id, ?int $campusId): array
@@ -374,9 +372,9 @@ final class IdManagementService
         ));
     }
 
-    private function findRequest(int $id, ?int $campusId, ?string $type = null, bool $registrarOnly = false): array
+    private function findRequest(int $id, ?int $campusId, ?string $type = null): array
     {
-        $request = $this->requests->accessibleRequest($id, $campusId, $registrarOnly, $type);
+        $request = $this->requests->accessibleRequest($id, $campusId, $type);
         if ($request === null) {
             throw PageNotFoundException::forPageNotFound();
         }

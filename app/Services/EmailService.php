@@ -237,7 +237,7 @@ HTML;
         $safeRequestNo = htmlspecialchars($requestNo, ENT_QUOTES, 'UTF-8');
         $safeClientName = htmlspecialchars($clientName, ENT_QUOTES, 'UTF-8');
         $safeOffice = htmlspecialchars($office, ENT_QUOTES, 'UTF-8');
-        $dashboardUrl = htmlspecialchars(base_url('staff/dashboard'), ENT_QUOTES, 'UTF-8');
+        $staffPortalUrl = htmlspecialchars(base_url('staff'), ENT_QUOTES, 'UTF-8');
         $isSupervisorRoute = $assignmentStage === 'supervisor';
         $heading = $isSupervisorRoute ? 'Request Routed for Supervision' : 'New Task Assignment';
         $description = $isSupervisorRoute
@@ -246,7 +246,7 @@ HTML;
         $buttonLabel = $isSupervisorRoute ? 'Review Request' : 'View Task Details';
         $followUp = $isSupervisorRoute
             ? 'Please log in to review the request and assign it to staff under your supervision.'
-            : 'Please log in to your dashboard to start working on this task.';
+            : 'Please log in to the staff portal to start working on this task.';
 
         return <<<HTML
 <!DOCTYPE html>
@@ -281,7 +281,7 @@ HTML;
             </div>
             
             <p style="text-align: center;">
-                <a href="{$dashboardUrl}" class="button">{$buttonLabel}</a>
+                <a href="{$staffPortalUrl}" class="button">{$buttonLabel}</a>
             </p>
             
             <p>{$followUp}</p>
@@ -302,7 +302,7 @@ HTML;
     private function buildStatusUpdateEmailBody(string $recipientName, string $requestNo, string $clientName, string $office, string $fromStatus, string $toStatus, string $staffName, string $requestType): string
     {
         $requestTypeLabel = htmlspecialchars($this->formatRequestType($requestType), ENT_QUOTES, 'UTF-8');
-        $dashboardUrl = htmlspecialchars(base_url('staff/dashboard'), ENT_QUOTES, 'UTF-8');
+        $staffPortalUrl = htmlspecialchars(base_url('staff'), ENT_QUOTES, 'UTF-8');
         $fromStatusLabel = htmlspecialchars($this->formatStatus($fromStatus), ENT_QUOTES, 'UTF-8');
         $toStatusLabel = htmlspecialchars($this->formatStatus($toStatus), ENT_QUOTES, 'UTF-8');
         $safeRecipientName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
@@ -355,10 +355,10 @@ HTML;
             </div>
             
             <p style="text-align: center;">
-                <a href="{$dashboardUrl}" class="button">View Task Details</a>
+                <a href="{$staffPortalUrl}" class="button">View Task Details</a>
             </p>
             
-            <p>Log in to your dashboard to see the full details and any notes added.</p>
+            <p>Log in to the staff portal to see the full details and any notes added.</p>
         </div>
         <div class="footer">
             <p>This is an automated notification from SKSU ICT Service Management System.</p>
@@ -376,7 +376,7 @@ HTML;
     private function buildTaskRoutedEmailBody(string $recipientName, string $requestNo, string $fromUser, string $notes, string $requestType): string
     {
         $requestTypeLabel = htmlspecialchars($this->formatRequestType($requestType), ENT_QUOTES, 'UTF-8');
-        $dashboardUrl = htmlspecialchars(base_url('staff/dashboard'), ENT_QUOTES, 'UTF-8');
+        $staffPortalUrl = htmlspecialchars(base_url('staff'), ENT_QUOTES, 'UTF-8');
         $safeRecipientName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
         $safeRequestNo = htmlspecialchars($requestNo, ENT_QUOTES, 'UTF-8');
         $safeFromUser = htmlspecialchars($fromUser, ENT_QUOTES, 'UTF-8');
@@ -413,10 +413,10 @@ HTML;
             </div>
             
             <p style="text-align: center;">
-                <a href="{$dashboardUrl}" class="button">View Task Details</a>
+                <a href="{$staffPortalUrl}" class="button">View Task Details</a>
             </p>
             
-            <p>Please log in to your dashboard to review and work on this task.</p>
+            <p>Please log in to the staff portal to review and work on this task.</p>
         </div>
         <div class="footer">
             <p>This is an automated notification from SKSU ICT Service Management System.</p>

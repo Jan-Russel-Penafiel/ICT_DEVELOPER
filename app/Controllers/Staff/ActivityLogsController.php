@@ -38,9 +38,9 @@ final class ActivityLogsController extends BaseController
         $page = max(1, (int) ($this->request->getGet('page') ?? 1));
         $perPage = 50;
 
-        // Determine access level: only top-level administrators view all system audit logs
+        // Only the ICT Director can view all system audit logs.
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director');
+        $isAdminLevel = $user->inGroup('ict_director');
 
         // Get logs based on user role
         if ($isAdminLevel) {
@@ -95,7 +95,7 @@ final class ActivityLogsController extends BaseController
         $filters = array_filter($filters, fn($value) => $value !== '');
 
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('superadmin', 'admin', 'ict_director');
+        $isAdminLevel = $user->inGroup('ict_director');
         if (!$isAdminLevel) {
             $filters['user_id'] = (string) $user->id;
         }

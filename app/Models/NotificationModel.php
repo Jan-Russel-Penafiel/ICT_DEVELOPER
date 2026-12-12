@@ -55,12 +55,36 @@ final class NotificationModel extends BaseIctModel
     /**
      * Mark notification as read
      */
-    public function markAsRead(int $notificationId): bool
+    public function markAsRead(int $notificationId, int $userId): bool
     {
-        return $this->update($notificationId, [
-            'is_read' => 1,
-            'read_at' => date('Y-m-d H:i:s'),
-        ]);
+        $notification = $this->where('id', $notificationId)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($notification === null) {
+            return false;
+        }
+        if ((int) $notification['is_read'] === 1) {
+            return true;
+        }
+
+        $updated = $this->where('id', $notificationId)
+            ->where('user_id', $userId)
+            ->where('is_read', 0)
+            ->set([
+                'is_read' => 1,
+                'read_at' => date('Y-m-d H:i:s'),
+            ])
+            ->update();
+
+        if (! $updated) {
+            return false;
+        }
+
+        return $this->db->affectedRows() > 0
+            || $this->where('id', $notificationId)
+                ->where('user_id', $userId)
+                ->countAllResults() > 0;
     }
 
     /**

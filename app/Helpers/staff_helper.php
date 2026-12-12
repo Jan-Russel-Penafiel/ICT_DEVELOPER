@@ -23,7 +23,6 @@ if (! function_exists('staff_account_label')) {
 
         $groupTitles = config('AuthGroups')->groups;
         $roleAbbreviations = [
-            'superadmin' => 'Super Admin',
             'chief_mis' => 'Chief - MIS',
             'chief_ict' => 'Chief - ICT',
             'information_system_analyst' => 'IS Analyst',
@@ -45,7 +44,7 @@ if (! function_exists('staff_campus_id')) {
     function staff_campus_id(): ?int
     {
         $user = auth()->user();
-        if ($user === null || $user->inGroup('superuser', 'admin', 'ict', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) return null;
+        if ($user === null || $user->inGroup('ict', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) return null;
         $campusId = (new StaffProfileModel())->campusIdForUser((int) $user->id);
         return $campusId ?? -1;
     }
@@ -70,8 +69,8 @@ if (! function_exists('staff_should_filter_by_assignment')) {
         $user = auth()->user();
         if ($user === null) return true;
         
-        // Superusers, Directors, chairpersons, superstaff, and admins can see all tasks
-        if ($user->inGroup('superuser', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) {
+        // Directors, chairpersons, and superstaff can see all tasks
+        if ($user->inGroup('ict_director', 'triads', 'chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) {
             return false;
         }
         
@@ -97,15 +96,19 @@ if (! function_exists('staff_filter_user_id')) {
 
 if (! function_exists('staff_get_supervised_staff_ids')) {
     /**
-     * Get the assignment scope for a chief's request pages.
+     * Get the assignment scope for chief request pages, or null for unrestricted queues.
      */
     function staff_get_supervised_staff_ids(): ?array
     {
         $user = auth()->user();
         if ($user === null) return null;
         
-        // Only chairpersons and superstaff need assignment filtering.
-        if (!$user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) {
+        // SuperStaff must see requests across all assignment scopes and risk levels.
+        if ($user->inGroup('superstaff')) {
+            return null;
+        }
+
+        if (!$user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson')) {
             return null;
         }
 

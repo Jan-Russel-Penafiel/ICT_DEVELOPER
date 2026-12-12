@@ -16,7 +16,7 @@ $idStatusTransitions = [
         <h1>ID queue</h1>
         <p class="muted">Review, produce, and release student identification requests.</p>
     </div>
-    <?php if (staff_can('admin', 'ict')): ?><form method="get" action="<?= site_url('staff/ids/export') ?>"><button type="submit" class="button">Export production CSV</button></form><?php endif ?>
+    <?php if (staff_can('ict_director', 'ict')): ?><form method="get" action="<?= site_url('staff/ids/export') ?>"><button type="submit" class="button">Export production CSV</button></form><?php endif ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'id-requests-table',
@@ -32,7 +32,7 @@ $idStatusTransitions = [
 <section class="table-workspace">
     <?php
     $bulkActions = [];
-    $canBulkStatus = staff_can('admin', 'ict', 'registrar');
+    $canBulkStatus = staff_can('ict_director', 'ict', 'id_staff');
     foreach ($requests as $requestItem) {
         $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');
         $isAssignedStaff = ! $isChairperson && (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
@@ -45,12 +45,10 @@ $idStatusTransitions = [
         }
     }
     if ($canBulkStatus) {
-        $bulkStatuses = staff_can('registrar') && ! staff_can('admin', 'ict')
-            ? ['released']
-            : ['verified', 'needs_correction', 'printed', 'released', 'rejected'];
+        $bulkStatuses = ['verified', 'needs_correction', 'printed', 'released', 'rejected'];
         $bulkActions[] = ['value' => 'status', 'label' => 'Change status', 'statuses' => $bulkStatuses, 'transitions' => $idStatusTransitions, 'fields' => [['name' => 'received_by', 'label' => 'Receiver name', 'status' => 'released']]];
     }
-    if (staff_can('admin')) {
+    if (staff_can('ict_director')) {
         $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
     }
     ?>
@@ -85,7 +83,7 @@ $idStatusTransitions = [
                     $isAssignedHighRiskSupervisor = $isChairperson
                         && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
                         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-                    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+                    $canChangeStatus = staff_can('ict_director', 'ict', 'id_staff') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
                     $nextStatuses = $idStatusTransitions[strtolower((string) $item['status'])] ?? [];
                 ?>
                     <tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canChangeStatus ? 'true' : 'false' ?>">
@@ -110,7 +108,7 @@ $idStatusTransitions = [
                         </td>
                         <td><?= esc(format_manila_datetime($item['created_at'] ?? null)) ?></td>
                         <td>
-                            <div class="row-actions"><?php if (staff_can('admin', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
+                            <div class="row-actions"><?php if (staff_can('ict_director', 'ict')): ?><button type="button" class="button small outline" data-modal-open="id-edit-<?= esc((string) $item['id']) ?>">Edit</button><?php endif ?><?php if ($canChangeStatus): ?><button type="button" class="button small outline" data-modal-open="id-status-<?= esc((string) $item['id']) ?>">Status</button><?php endif ?>
                                 
                                 <?php if (staff_can('ict_director', 'chief_ict', 'chief_mis', 'superstaff')): ?>
                                     <?php 
@@ -121,18 +119,16 @@ $idStatusTransitions = [
                                         <?= view('components/assign_button', [
                                             'requestId' => $item['id'],
                                             'requestNo' => $item['reference_no'],
-                                            'requestType' => 'id_request',
+                                            'requestType' => ($item['type'] ?? '') === 'replacement' ? 'replacement' : 'id_request',
                                             'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
+                                            'isSupervisorAssigned' => ! empty($item['supervisor_user_id']),
                                             'assignmentLabel' => 'Staff',
+                                            'riskLevel' => $item['risk_level'] ?? null,
                                         ]) ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (!empty($item['assigned_to_username']) && auth()->id() == $item['assigned_to_user_id'] && in_array($item['status'], ['assigned', 'in_progress'], true)): ?>
-                                    <button type="button" class="button small primary" data-modal-open="id-task-status-<?= $item['id'] ?>">Update Task Status</button>
-                                <?php endif; ?>
-                                
-                                <?php if (staff_can('admin')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Archive this ID request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Archive this ID request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr>
                 <?php endforeach ?>
@@ -150,7 +146,7 @@ $idStatusTransitions = [
     $isAssignedHighRiskSupervisor = $isChairperson
         && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-    $canChangeStatus = staff_can('admin', 'ict', 'registrar') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
+    $canChangeStatus = staff_can('ict_director', 'ict', 'id_staff') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
     $nextStatuses = $idStatusTransitions[strtolower((string) $item['status'])] ?? [];
     ?>
     <?php if ($canChangeStatus && $nextStatuses !== []): ?>
@@ -170,7 +166,7 @@ $idStatusTransitions = [
     <?php endif; ?>
 <?php endforeach ?>
 <?php foreach ($requests as $item): ?>
-    <?php if (staff_can('admin', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">
+    <?php if (staff_can('ict_director', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">
             <header class="modal-header">
                 <h2>Edit ID request</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
             </header>
@@ -181,92 +177,6 @@ $idStatusTransitions = [
             </div>
         </dialog><?php endif ?>
         
-    <!-- Task Status Update Modal -->
-    <?php if (!empty($item['assigned_to_username']) && auth()->id() == $item['assigned_to_user_id']): ?>
-    <dialog id="id-task-status-<?= $item['id'] ?>" class="modal modal-wide">
-        <header class="modal-header">
-            <h2>Update Task Status — <?= esc($item['reference_no']) ?></h2>
-            <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
-        </header>
-        <div class="modal-body">
-            <form id="id-task-status-form-<?= $item['id'] ?>" class="grid">
-                <?= csrf_field() ?>
-                
-                <div class="full">
-                    <p><strong>Current Status:</strong> <span class="chip"><?= esc($item['status']) ?></span></p>
-                </div>
-                
-                <label class="full">New Status
-                    <select name="status" required data-select2 data-placeholder="-- Select Status --" data-allow-clear="false">
-                        <option value="">-- Select Status --</option>
-                        <?php if ($item['status'] === 'assigned'): ?>
-                            <option value="in_progress">In Progress</option>
-                            <option value="cancelled">Cancelled</option>
-                        <?php elseif ($item['status'] === 'in_progress'): ?>
-                            <option value="completed">Completed</option>
-                            <option value="cancelled">Cancelled</option>
-                        <?php endif; ?>
-                    </select>
-                </label>
-                
-                <label class="full">Progress Notes (required, minimum 10 characters)
-                    <textarea name="notes" rows="5" required placeholder="Describe the work done, issues encountered, or reason for status change..."></textarea>
-                    <small class="muted">These notes will be sent to your supervisor.</small>
-                </label>
-                
-                <div class="modal-footer full">
-                    <button type="button" class="button secondary" data-modal-close>Cancel</button>
-                    <button type="submit" class="button primary">Update Status</button>
-                </div>
-            </form>
-            <div id="id-task-status-message-<?= $item['id'] ?>" class="status-message" style="display: none;"></div>
-        </div>
-    </dialog>
-
-    <script <?= csp_script_nonce() ?>>
-    (function() {
-        const form = document.getElementById('id-task-status-form-<?= $item['id'] ?>');
-        const messageDiv = document.getElementById('id-task-status-message-<?= $item['id'] ?>');
-        
-        form.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(form);
-            const data = {
-                status: formData.get('status'),
-                notes: formData.get('notes')
-            };
-            
-            try {
-                const response = await fetch('<?= site_url('staff/ids/' . $item['id'] . '/task-status') ?>', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify(data)
-                });
-                
-                const result = await response.json();
-                
-                messageDiv.style.display = 'block';
-                messageDiv.className = 'status-message ' + (result.success ? 'success' : 'error');
-                messageDiv.textContent = result.message;
-                
-                if (result.success) {
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 1500);
-                }
-            } catch (error) {
-                messageDiv.style.display = 'block';
-                messageDiv.className = 'status-message error';
-                messageDiv.textContent = 'An error occurred. Please try again.';
-            }
-        });
-    })();
-    </script>
-    <?php endif; ?>
 <?php endforeach ?>
 
 <style <?= csp_style_nonce() ?>>

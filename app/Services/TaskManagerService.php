@@ -85,9 +85,13 @@ final class TaskManagerService
         ?string $riskLevel = null
     ): array {
         $db = \Config\Database::connect();
+        $transactionStarted = false;
         
         try {
-            $db->transBegin();
+            if (! $db->transBegin()) {
+                throw new \RuntimeException('Could not start the assignment transaction.');
+            }
+            $transactionStarted = true;
 
             $lockTables = [
                 'id_request'                  => 'id_requests',
@@ -96,7 +100,17 @@ final class TaskManagerService
                 'institutional_email_request' => 'institutional_email_requests',
                 'repair_request'              => 'repair_requests',
             ];
-            $lockTable = $lockTables[$requestType] ?? 'repair_requests';
+            $lockTable = $lockTables[$requestType] ?? null;
+            if (
+                $requestId < 1
+                || $assignedToUserId < 1
+                || $assignedByUserId < 1
+                || $lockTable === null
+                || ! in_array($assignmentStage, ['staff', 'supervisor'], true)
+                || ($riskLevel !== null && ! in_array($riskLevel, ['high', 'low'], true))
+            ) {
+                throw new \RuntimeException('Invalid request or assignment details.');
+            }
             if (strtolower($db->DBDriver) === 'mysqli') {
                 $db->query("SELECT id FROM `{$lockTable}` WHERE id = ? FOR UPDATE", [$requestId]);
             }
@@ -123,6 +137,9 @@ final class TaskManagerService
                 if ($request === null) {
                     throw new \RuntimeException("Replacement request #{$requestId} not found");
                 }
+                if (($request['type'] ?? null) !== 'replacement') {
+                    throw new \RuntimeException("Request #{$requestId} is not a replacement request.");
+                }
             } elseif ($requestType === 'reset') {
                 $resetModel = new \App\Models\ResetRequestModel();
                 $request = $resetModel->find($requestId);
@@ -143,6 +160,10 @@ final class TaskManagerService
                     throw new \RuntimeException("Repair request #{$requestId} not found");
                 }
             }
+            if ($requestType === 'id_request' && ($request['type'] ?? null) === 'replacement') {
+                throw new \RuntimeException("Request #{$requestId} is not an ID registration request.");
+            }
+            $this->persistRiskLevel($db, $lockTable, $requestType, $requestId, $riskLevel);
             $previousStatus = (string) ($request['status'] ?? '');
             $requestStatusChangedTo = null;
 
@@ -193,7 +214,9 @@ final class TaskManagerService
             }
 
             // Record in assignment history
-            $this->historyModel->recordAssignment($requestId, $assignedByUserId, $assignedToUserId, $notes, $requestType);
+            if (! $this->historyModel->recordAssignment($requestId, $assignedByUserId, $assignedToUserId, $notes, $requestType)) {
+                throw new \RuntimeException('Failed to record assignment history.');
+            }
 
             // Notify the assigned supervisor or staff member.
             $notificationData = [];
@@ -229,15 +252,20 @@ final class TaskManagerService
                 ];
             }
 
-            $this->notificationModel->createAssignmentNotification(
+            if (! $this->notificationModel->createAssignmentNotification(
                 $assignedToUserId,
                 $requestId,
                 $notificationData,
                 $requestType,
                 $assignmentStage
-            );
+            )) {
+                throw new \RuntimeException('Failed to create the assignment notification.');
+            }
 
-            $db->transCommit();
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new \RuntimeException('The assignment transaction failed to commit.');
+            }
+            $transactionStarted = false;
 
             if ($requestStatusChangedTo !== null) {
                 (new RequestStatusEmailNotifier())->notify(
@@ -255,8 +283,10 @@ final class TaskManagerService
                     ? 'Request routed to supervisor successfully.'
                     : 'Task assigned successfully.',
             ];
-        } catch (\Exception $e) {
-            $db->transRollback();
+        } catch (\Throwable $e) {
+            if ($transactionStarted) {
+                $db->transRollback();
+            }
 
             return [
                 'success' => false,
@@ -278,9 +308,13 @@ final class TaskManagerService
         ?string $riskLevel = null
     ): array {
         $db = \Config\Database::connect();
+        $transactionStarted = false;
         
         try {
-            $db->transBegin();
+            if (! $db->transBegin()) {
+                throw new \RuntimeException('Could not start the reassignment transaction.');
+            }
+            $transactionStarted = true;
 
             $lockTables = [
                 'id_request'                  => 'id_requests',
@@ -289,7 +323,17 @@ final class TaskManagerService
                 'institutional_email_request' => 'institutional_email_requests',
                 'repair_request'              => 'repair_requests',
             ];
-            $lockTable = $lockTables[$requestType] ?? 'repair_requests';
+            $lockTable = $lockTables[$requestType] ?? null;
+            if (
+                $requestId < 1
+                || $newStaffUserId < 1
+                || $reassignedByUserId < 1
+                || $lockTable === null
+                || ! in_array($assignmentStage, ['staff', 'supervisor'], true)
+                || ($riskLevel !== null && ! in_array($riskLevel, ['high', 'low'], true))
+            ) {
+                throw new \RuntimeException('Invalid request or reassignment details.');
+            }
             if (strtolower($db->DBDriver) === 'mysqli') {
                 $db->query("SELECT id FROM `{$lockTable}` WHERE id = ? FOR UPDATE", [$requestId]);
             }
@@ -305,6 +349,7 @@ final class TaskManagerService
                 // No current assignment found - fall back to new assignment
                 log_message('info', "No existing assignment found for request #{$requestId} type {$requestType}, creating new assignment instead");
                 $db->transRollback();
+                $transactionStarted = false;
                 return $this->assignTask(
                     $requestId,
                     $newStaffUserId,
@@ -320,7 +365,11 @@ final class TaskManagerService
             
             // Check if assigning to the same person
             if ($previousStaffId === $newStaffUserId) {
-                $db->transRollback();
+                $this->persistRiskLevel($db, $lockTable, $requestType, $requestId, $riskLevel);
+                if (! $db->transStatus() || ! $db->transCommit()) {
+                    throw new \RuntimeException('The reassignment transaction failed to commit.');
+                }
+                $transactionStarted = false;
 
                 return [
                     'success' => true,
@@ -363,7 +412,7 @@ final class TaskManagerService
                 'new_staff_id' => $newStaffUserId,
             ];
 
-            $this->historyModel->recordReassignment(
+            if (! $this->historyModel->recordReassignment(
                 $requestId,
                 $reassignedByUserId,
                 $previousStaffId,
@@ -371,41 +420,31 @@ final class TaskManagerService
                 $notes,
                 $metadata,
                 $requestType
-            );
+            )) {
+                throw new \RuntimeException('Failed to record reassignment history.');
+            }
 
             // Get request details for notification
-            $request = null;
-            try {
-                if ($requestType === 'id_request' || $requestType === 'replacement') {
-                    $idModel = new \App\Models\IdRequestModel();
-                    $request = $idModel->find($requestId);
-                    
-                    if ($request === null) {
-                        log_message('warning', "ID/Replacement request #{$requestId} not found for notification, using defaults");
-                    }
-                } elseif ($requestType === 'reset') {
-                    $resetModel = new \App\Models\ResetRequestModel();
-                    $request = $resetModel->find($requestId);
-                    
-                    if ($request === null) {
-                        log_message('warning', "Reset request #{$requestId} not found for notification, using defaults");
-                    }
-                } elseif ($requestType === 'institutional_email_request') {
-                    $request = $this->institutionalEmailRequestModel->find($requestId);
-
-                    if ($request === null) {
-                        log_message('warning', "Institutional email request #{$requestId} not found for notification, using defaults");
-                    }
-                } else {
-                    $request = $this->requestModel->find($requestId);
-                    
-                    if ($request === null) {
-                        log_message('warning', "Repair request #{$requestId} not found for notification, using defaults");
-                    }
-                }
-            } catch (\Exception $e) {
-                log_message('error', "Error fetching request for notification: " . $e->getMessage());
+            if ($requestType === 'id_request' || $requestType === 'replacement') {
+                $idModel = new \App\Models\IdRequestModel();
+                $request = $idModel->find($requestId);
+            } elseif ($requestType === 'reset') {
+                $request = (new \App\Models\ResetRequestModel())->find($requestId);
+            } elseif ($requestType === 'institutional_email_request') {
+                $request = $this->institutionalEmailRequestModel->find($requestId);
+            } else {
+                $request = $this->requestModel->find($requestId);
             }
+            if ($request === null) {
+                throw new \RuntimeException("Request #{$requestId} was not found during reassignment.");
+            }
+            if (
+                ($requestType === 'id_request' && ($request['type'] ?? null) === 'replacement')
+                || ($requestType === 'replacement' && ($request['type'] ?? null) !== 'replacement')
+            ) {
+                throw new \RuntimeException("Request #{$requestId} does not match the selected request type.");
+            }
+            $this->persistRiskLevel($db, $lockTable, $requestType, $requestId, $riskLevel);
 
             // Create notification for new staff (with fallback values if request not found)
             $notificationData = [];
@@ -441,15 +480,20 @@ final class TaskManagerService
                 ];
             }
 
-            $this->notificationModel->createAssignmentNotification(
+            if (! $this->notificationModel->createAssignmentNotification(
                 $newStaffUserId,
                 $requestId,
                 $notificationData,
                 $requestType,
                 $assignmentStage
-            );
+            )) {
+                throw new \RuntimeException('Failed to create the reassignment notification.');
+            }
 
-            $db->transCommit();
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new \RuntimeException('The reassignment transaction failed to commit.');
+            }
+            $transactionStarted = false;
 
             return [
                 'success' => true,
@@ -458,14 +502,41 @@ final class TaskManagerService
                     ? 'Supervisor route updated successfully.'
                     : 'Task reassigned successfully.',
             ];
-        } catch (\Exception $e) {
-            $db->transRollback();
+        } catch (\Throwable $e) {
+            if ($transactionStarted) {
+                $db->transRollback();
+            }
             log_message('error', 'Reassignment failed: ' . $e->getMessage() . ' | Trace: ' . $e->getTraceAsString());
 
             return [
                 'success' => false,
                 'message' => 'Reassignment failed: ' . $e->getMessage(),
             ];
+        }
+    }
+
+    private function persistRiskLevel(
+        \CodeIgniter\Database\BaseConnection $db,
+        string $table,
+        string $requestType,
+        int $requestId,
+        ?string $riskLevel
+    ): void {
+        if ($riskLevel === null) {
+            return;
+        }
+
+        $query = $db->table($table)
+            ->where('id', $requestId)
+            ->where('deleted_at', null);
+        if ($requestType === 'id_request') {
+            $query->where('type !=', 'replacement');
+        } elseif ($requestType === 'replacement') {
+            $query->where('type', 'replacement');
+        }
+
+        if (! $query->update(['risk_level' => $riskLevel])) {
+            throw new \RuntimeException('Failed to update the request risk level.');
         }
     }
 
@@ -485,11 +556,11 @@ final class TaskManagerService
             return ['success' => false, 'message' => 'Request not found'];
         }
 
-        // Verify caller is the assigned staff member or a system administrator
+        // Verify caller is the assigned staff member or the ICT Director.
         $currentAssignment = $this->assignmentModel->getCurrentAssignment($requestId, 'repair_request', 'staff')
             ?? $this->assignmentModel->getCurrentAssignment($requestId);
         $actor = auth()->getProvider()->findById($userId);
-        $isAdminActor = $actor !== null && $actor->inGroup('superadmin', 'admin', 'ict_director');
+        $isAdminActor = $actor !== null && $actor->inGroup('ict_director');
         if (! $isAdminActor && ($currentAssignment === null || (int) ($currentAssignment['assigned_to_user_id'] ?? 0) !== $userId)) {
             return [
                 'success' => false,

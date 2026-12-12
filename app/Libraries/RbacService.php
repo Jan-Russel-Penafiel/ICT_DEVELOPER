@@ -27,11 +27,6 @@ class RbacService
      */
     public function hasPermission(User $user, string $permission): bool
     {
-        // Superadmin has all permissions
-        if ($user->inGroup('superadmin')) {
-            return true;
-        }
-
         // Check cache first
         $cacheKey = $user->id . '_' . $permission;
         if (isset($this->permissionCache[$cacheKey])) {
@@ -203,7 +198,6 @@ class RbacService
             'ict_director',
             'chief_ict',
             'chief_mis',
-            'admin'
         ]);
     }
 
@@ -240,7 +234,6 @@ class RbacService
             'ict_director',
             'chief_ict',
             'chief_mis',
-            'admin'
         ]);
     }
 
@@ -253,8 +246,8 @@ class RbacService
             return false;
         }
 
-        // Admin and ICT Director can assign to anyone
-        if ($this->hasAnyRole($user, ['admin', 'ict_director'])) {
+        // The ICT Director can assign to anyone.
+        if ($this->hasRole($user, 'ict_director')) {
             return true;
         }
 

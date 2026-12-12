@@ -14,9 +14,6 @@ use Throwable;
 
 final class StaffAccountService
 {
-    /** @var list<string> */
-    private const CAMPUS_SCOPED_GROUPS = ['registrar', 'cashier'];
-
     public function __construct(
         private readonly CampusModel $campuses = new CampusModel(),
         private readonly StaffProfileModel $profiles = new StaffProfileModel(),
@@ -58,8 +55,8 @@ final class StaffAccountService
 
     public function create(array $data): void
     {
-        $this->assertRoleHierarchy($data['group'], null);
-        $campusId = $this->campusAssignment($data['group'], $data['campus_id']);
+        $this->assertActorCanManageAccounts();
+        $campusId = $this->campusAssignment($data['campus_id']);
         $supervisorId = $this->supervisorAssignment($data['supervisor_user_id']);
         $user = new User(['username' => $this->usernameFromEmail($data['email']), 'email' => $data['email'], 'password' => $data['password'], 'active' => true]);
         $this->assertPassword($data['password'], $user);
@@ -90,7 +87,7 @@ final class StaffAccountService
     public function update(int $id, array $data): void
     {
         $user = $this->findUser($id);
-        $this->assertRoleHierarchy($data['group'], $user);
+        $this->assertActorCanManageAccounts();
         if ($id === (int) (auth()->id() ?? 0)) {
             $currentGroups = $user->getGroups() ?? [];
             if (! in_array($data['group'], $currentGroups, true)) {
@@ -101,7 +98,7 @@ final class StaffAccountService
             }
         }
         $this->assertUniqueEmail($id, $data['email']);
-        $campusId = $this->campusAssignment($data['group'], $data['campus_id']);
+        $campusId = $this->campusAssignment($data['campus_id']);
         $supervisorId = $this->supervisorAssignment($data['supervisor_user_id']);
         if ($data['password'] !== '') {
             $this->assertPassword($data['password'], $user);
@@ -130,7 +127,7 @@ final class StaffAccountService
     public function deletePermanently(int $id): void
     {
         $user = $this->findUser($id);
-        $this->assertRoleHierarchy(null, $user);
+        $this->assertActorCanManageAccounts();
         $db = db_connect();
         $db->transBegin();
         try {
@@ -167,12 +164,9 @@ final class StaffAccountService
         }
     }
 
-    private function campusAssignment(string $group, string $campusValue): ?int
+    private function campusAssignment(string $campusValue): ?int
     {
         $campusId = $campusValue === '' ? null : (int) $campusValue;
-        if (in_array($group, self::CAMPUS_SCOPED_GROUPS, true) && $campusId === null) {
-            throw new RuntimeException('Registrar and Cashier accounts require a campus assignment.');
-        }
         if ($campusId !== null && ! $this->campuses->exists($campusId)) {
             throw new RuntimeException('Choose a valid campus assignment.');
         }
@@ -238,47 +232,15 @@ final class StaffAccountService
         return $username;
     }
 
-    private function assertRoleHierarchy(?string $requestedGroup, ?User $targetUser): void
+    private function assertActorCanManageAccounts(): void
     {
         $actor = auth()->user();
         if ($actor === null) {
             throw new RuntimeException('Authentication is required to manage staff accounts.');
         }
 
-        if ($actor->inGroup('superadmin')) {
-            return;
-        }
-
-        $targetHasSuperadmin = $targetUser !== null && $targetUser->inGroup('superadmin');
-        if ($requestedGroup === 'superadmin' || $targetHasSuperadmin) {
-            throw new RuntimeException('Only a Super Administrator can assign, modify, or delete Super Administrator accounts.');
-        }
-
-        if ($actor->inGroup('admin')) {
-            return;
-        }
-
-        $targetHasAdmin = $targetUser !== null && $targetUser->inGroup('admin');
-        if ($requestedGroup === 'admin' || $targetHasAdmin) {
-            throw new RuntimeException('Only an Administrator can assign, modify, or delete Administrator accounts.');
-        }
-
-        if ($actor->inGroup('ict_director')) {
-            return;
-        }
-
-        $operationalGroups = ['ict', 'id_staff', 'information_system_analyst', 'technical_staff_ict', 'staff'];
-        if ($requestedGroup !== null && ! in_array($requestedGroup, $operationalGroups, true)) {
-            throw new RuntimeException('You do not have permission to assign that role.');
-        }
-
-        if ($targetUser !== null) {
-            $existingGroups = $targetUser->getGroups() ?? [];
-            foreach ($existingGroups as $existingGroup) {
-                if (! in_array($existingGroup, $operationalGroups, true)) {
-                    throw new RuntimeException('You do not have permission to modify or delete this account.');
-                }
-            }
+        if (! $actor->inGroup('ict_director')) {
+            throw new RuntimeException('Only the ICT Director can manage staff accounts.');
         }
     }
 

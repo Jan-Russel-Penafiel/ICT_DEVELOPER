@@ -38,14 +38,15 @@ $repairStatusTransitions = [
 <section class="table-workspace">
     <?php
     $bulkActions = [];
-    $canBulkStatus = staff_can('admin', 'ict');
+    $canBulkStatus = ! staff_can('superstaff') && staff_can('ict_director', 'ict');
     foreach ($requests as $requestItem) {
         $isChairperson = staff_can('chief_ict', 'chief_mis');
-        $isAssignedStaff = (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
+        $isAssignedStaff = ! staff_can('superstaff')
+            && (int) ($requestItem['assigned_to_user_id'] ?? 0) === (int) auth()->id();
         $isAssignedHighRiskSupervisor = $isChairperson
             && (int) ($requestItem['supervisor_user_id'] ?? 0) === (int) auth()->id()
             && strtolower((string) ($requestItem['supervisor_risk_level'] ?? '')) === 'high';
-        if ($isAssignedStaff || $isAssignedHighRiskSupervisor) {
+        if (! staff_can('superstaff') && ($isAssignedStaff || $isAssignedHighRiskSupervisor)) {
             $canBulkStatus = true;
             break;
         }
@@ -59,7 +60,7 @@ $repairStatusTransitions = [
             'fields' => [['name' => 'reason', 'label' => 'Rejection reason', 'status' => 'rejected', 'maxlength' => 2000]],
         ];
     }
-    if (staff_can('admin')) {
+    if (staff_can('ict_director')) {
         $bulkActions[] = ['value' => 'archive', 'label' => 'Archive selected'];
     }
     ?>
@@ -102,8 +103,10 @@ $repairStatusTransitions = [
                 $isAssignedHighRiskSupervisor = $isChairperson
                     && (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id()
                     && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
-                $canUpdateWorkflow = $isAssignedStaffMember || $isAssignedHighRiskSupervisor;
-                $canBulkUpdateStatus = staff_can('admin', 'ict') || $canUpdateWorkflow;
+                $canUpdateWorkflow = ! staff_can('superstaff')
+                    && ($isAssignedStaffMember || $isAssignedHighRiskSupervisor);
+                $canBulkUpdateStatus = ! staff_can('superstaff')
+                    && (staff_can('ict_director', 'ict') || $canUpdateWorkflow);
             ?>
                 <tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canBulkUpdateStatus ? 'true' : 'false' ?>">
                     <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $item['id']) ?>" aria-label="Select service request <?= esc($item['request_no']) ?>" data-bulk-checkbox></td><?php endif ?>
@@ -138,7 +141,7 @@ $repairStatusTransitions = [
                         <div class="row-actions">
                             <button type="button" class="button small outline" data-modal-open="repair-view-<?= $item['id'] ?>">View</button>
                             
-                            <?php if ($item['status'] === 'submitted' && (! $isChairperson || $canUpdateWorkflow)): ?>
+                            <?php if (! staff_can('superstaff') && $item['status'] === 'submitted' && (! $isChairperson || $canUpdateWorkflow)): ?>
                                 <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/receive') ?>" style="display: inline;">
                                     <?= csrf_field() ?>
                                     <button class="button small">Receive</button>
@@ -156,7 +159,9 @@ $repairStatusTransitions = [
                                     'requestNo' => $item['request_no'],
                                     'requestType' => 'repair',
                                     'isAssigned' => !empty($item['assigned_to_username']) || (int) ($item['supervisor_user_id'] ?? 0) === (int) auth()->id(),
+                                    'isSupervisorAssigned' => ! empty($item['supervisor_user_id']),
                                     'assignmentLabel' => 'Staff',
+                                    'riskLevel' => $item['risk_level'] ?? null,
                                 ]) ?>
                             <?php endif; ?>
                             
@@ -174,7 +179,7 @@ $repairStatusTransitions = [
                             
                             <a href="<?= site_url('repair-request/' . $item['request_no'] . '/print') ?>" target="_blank" rel="noopener" class="button small outline">Print</a>
                             
-                            <?php if (staff_can('admin')): ?>
+                            <?php if (staff_can('ict_director')): ?>
                                 <button type="button" class="button small outline" data-modal-open="repair-edit-<?= $item['id'] ?>">Edit</button>
                                 <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Archive this service request? Its audit history will be retained." style="display: inline;">
                                     <?= csrf_field() ?>
@@ -417,7 +422,7 @@ $repairStatusTransitions = [
     </div>
 </dialog>
 
-<?php if (staff_can('admin')): ?>
+<?php if (staff_can('ict_director')): ?>
 <!-- Edit Modal -->
 <dialog id="repair-edit-<?= $item['id'] ?>" class="modal modal-wide">
     <header class="modal-header">

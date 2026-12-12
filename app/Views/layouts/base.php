@@ -419,35 +419,40 @@
             body:not(.is-landing-page) .site-header,
             body.is-landing-page .site-header{position:fixed;inset:0 auto 0 0;width:var(--sidebar-collapsed-width);height:100dvh;overflow:visible;background:var(--forest);border:0;box-shadow:5px 0 22px rgba(3,42,23,.18);color:#fff;transition:width var(--sidebar-motion)}
             body:not(.is-landing-page):not(.has-top-nav) .site-header:hover,
+            body:not(.is-landing-page):not(.has-top-nav) .site-header:focus-within,
             body:not(.is-landing-page):not(.has-top-nav) .site-header:has(:focus-visible),
             body.is-landing-page:not(.has-top-nav) .site-header:hover,
+            body.is-landing-page:not(.has-top-nav) .site-header:focus-within,
             body.is-landing-page:not(.has-top-nav) .site-header:has(:focus-visible){width:var(--sidebar-expanded-width)}
             .site-header .nav-shell{width:100%;height:100%;min-height:100dvh;margin:0;padding:18px 12px;align-items:stretch;flex-direction:column;gap:0}
             .site-header .nav-toggle{display:none}
             .site-header .brand{justify-content:center;flex:0 0 auto;margin-top:12px}
             .site-header .brand-copy{display:none}
-            .site-header:hover .brand,.site-header:has(:focus-visible) .brand{justify-content:flex-start}
-            .site-header:hover .brand-copy,.site-header:has(:focus-visible) .brand-copy{display:grid}
+            .site-header:hover .brand,.site-header:focus-within .brand,.site-header:has(:focus-visible) .brand{justify-content:flex-start}
+            .site-header:hover .brand-copy,.site-header:focus-within .brand-copy,.site-header:has(:focus-visible) .brand-copy{display:grid}
             .site-header .site-nav{width:100%;min-height:0;margin:20px 0 0;flex:0 1 auto;flex-direction:column;align-items:stretch;gap:5px;overflow-y:auto}
-            .site-header .site-nav a{display:flex;justify-content:center;align-items:center;min-height:44px;padding:10px 0;border-radius:7px;color:#fff;font-size:13px}
+            .site-header .site-nav a{position:relative;display:flex;justify-content:center;align-items:center;min-height:44px;padding:10px 0;border-radius:7px;color:#fff;font-size:13px;transition:background-color .18s ease,color .18s ease,transform .18s ease}
             .site-header .site-nav a>span:not(.notification-badge){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-            .site-header:hover .site-nav a,.site-header:has(:focus-visible) .site-nav a{justify-content:flex-start;padding:10px 12px}
-            .site-header:hover .site-nav a>span:not(.notification-badge),.site-header:has(:focus-visible) .site-nav a>span:not(.notification-badge){position:static;width:auto;height:auto;padding:0;margin:0;overflow:visible;clip:auto;white-space:normal;border:0}
-            .site-header .site-nav a:hover,.site-header .site-nav a:focus-visible{background:rgba(255,255,255,.14)}
+            .site-header:hover .site-nav a,.site-header:focus-within .site-nav a,.site-header:has(:focus-visible) .site-nav a{justify-content:flex-start;padding:10px 12px}
+            .site-header:hover .site-nav a>span:not(.notification-badge),.site-header:focus-within .site-nav a>span:not(.notification-badge),.site-header:has(:focus-visible) .site-nav a>span:not(.notification-badge){position:static;width:auto;height:auto;padding:0;margin:0;overflow:visible;clip:auto;white-space:normal;border:0}
+            .site-header .site-nav a:hover,.site-header .site-nav a:focus-visible{background:rgba(255,255,255,.14);transform:translateX(2px)}
+            body:not(.has-top-nav) .site-header .site-nav a[aria-current="page"]{background:rgba(110,231,160,.16);color:#fff}
+            body:not(.has-top-nav) .site-header .site-nav a[aria-current="page"]::before{content:"";position:absolute;top:11px;bottom:11px;left:0;width:3px;border-radius:0 3px 3px 0;background:#6ee7a0}
             .site-header .site-nav .nav-action{margin-top:8px;border-color:rgba(255,255,255,.48);background:rgba(255,255,255,.16)}
             .site-header .notification-badge{left:calc(50% + 3px)}
-            .site-header:hover .notification-badge,.site-header:has(:focus-visible) .notification-badge{left:20px}
+            .site-header:hover .notification-badge,.site-header:focus-within .notification-badge,.site-header:has(:focus-visible) .notification-badge{left:20px}
             .site-header .account-menu{margin:8px 0 0}
             .site-header .account-menu summary{justify-content:center;width:40px;margin-inline:auto;color:#fff}
             .site-header .profile-name,.site-header .profile-caret{display:none}
-            .site-header:hover .account-menu summary,.site-header:has(:focus-visible) .account-menu summary{justify-content:flex-start;width:100%;margin-inline:0}
-            .site-header:hover .profile-name,.site-header:has(:focus-visible) .profile-name{display:inline}
-            .site-header:hover .profile-caret,.site-header:has(:focus-visible) .profile-caret{display:inline}
+            .site-header:hover .account-menu summary,.site-header:focus-within .account-menu summary,.site-header:has(:focus-visible) .account-menu summary{justify-content:flex-start;width:100%;margin-inline:0}
+            .site-header:hover .profile-name,.site-header:focus-within .profile-name,.site-header:has(:focus-visible) .profile-name{display:inline}
+            .site-header:hover .profile-caret,.site-header:focus-within .profile-caret,.site-header:has(:focus-visible) .profile-caret{display:inline}
             .site-header .account-menu-panel{position:absolute;top:auto;right:auto;bottom:0;left:calc(100% + 12px);width:228px;z-index:100}
             .site-header .mobile-nav-close,.site-header .mobile-nav-backdrop{display:none}
             #main-content.wrap{width:min(1320px,calc(100% - 104px));margin:26px 16px 48px max(88px,calc((100% - 1320px + 72px)/2))}
             #main-content.wrap{transition:width var(--sidebar-motion),margin-left var(--sidebar-motion)}
             body:not(.is-landing-page):not(.has-top-nav) .site-header:hover~#main-content.wrap,
+            body:not(.is-landing-page):not(.has-top-nav) .site-header:focus-within~#main-content.wrap,
             body:not(.is-landing-page):not(.has-top-nav) .site-header:has(:focus-visible)~#main-content.wrap{width:min(1320px,calc(100% - 240px));margin-left:max(224px,calc((100% - 1320px + 208px)/2))}
             body.is-landing-page .site-header{background:var(--forest);border-bottom:0;box-shadow:5px 0 22px rgba(3,42,23,.18)}
             body.is-landing-page .landing-main{width:calc(100% - 72px);margin:0 0 0 72px}
@@ -455,8 +460,10 @@
             body.is-landing-page .landing-main,
             body.is-landing-page .site-footer{transition:width var(--sidebar-motion),margin-left var(--sidebar-motion)}
             body.is-landing-page:not(.has-top-nav) .site-header:hover~.landing-main,
+            body.is-landing-page:not(.has-top-nav) .site-header:focus-within~.landing-main,
             body.is-landing-page:not(.has-top-nav) .site-header:has(:focus-visible)~.landing-main{width:calc(100% - 208px);margin-left:208px}
             body.is-landing-page:not(.has-top-nav) .site-header:hover~.site-footer,
+            body.is-landing-page:not(.has-top-nav) .site-header:focus-within~.site-footer,
             body.is-landing-page:not(.has-top-nav) .site-header:has(:focus-visible)~.site-footer{width:min(1320px,calc(100% - 240px));margin-left:max(224px,calc((100% - 1320px + 208px)/2))}
             body.has-top-nav .site-header{position:sticky;top:0;width:100%;height:auto;overflow:visible}
             body.is-landing-page.has-top-nav .site-header{position:fixed;inset:0 0 auto;width:100%;height:auto}
@@ -486,7 +493,8 @@
 $currentPath = trim(service('uri')->getPath(), '/');
 $isLoginPage = preg_match('~(?:^|/)login$~', $currentPath) === 1;
 $suppressFeedbackAlerts = $isLoginPage;
-$hasTopNavigation = ! empty($isLandingPage) || preg_match('~(?:^|/)(?:id|login)$~', $currentPath) === 1;
+$isRequester = auth()->loggedIn() && auth()->user()->inGroup('requester');
+$hasTopNavigation = ! $isRequester && (! empty($isLandingPage) || preg_match('~(?:^|/)(?:id|login)$~', $currentPath) === 1);
 $serverAlerts = [];
 $accountCreated = session('account_created') === true;
 if ($success = session('success')) {
@@ -523,7 +531,6 @@ if ($isLoginPage) {
 <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></symbol>
     <symbol id="icon-request" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/><rect x="4" y="4" width="16" height="16" rx="3"/></symbol>
-    <symbol id="icon-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
     <symbol id="icon-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
     <symbol id="icon-accounts" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1"/><circle cx="7" cy="12" r="1"/><circle cx="7" cy="18" r="1"/></symbol>
     <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 7"/><path d="M4 4v6h6"/></symbol>
@@ -539,56 +546,59 @@ if ($isLoginPage) {
 <header class="site-header">
     <div class="nav-shell">
         <button class="nav-toggle" type="button" aria-label="Open navigation menu" aria-controls="site-navigation" aria-expanded="false">&#9776;</button>
-        <a class="brand" href="<?= site_url('/') ?>" aria-label="SKSU-IOMS Service Portal">
+        <div class="brand">
             <img src="<?= base_url('ict.png') ?>" alt="">
             <span class="brand-copy"><strong>SKSU-IOMS</strong><small>Service Portal</small></span>
-        </a>
+        </div>
         <nav id="site-navigation" class="site-nav" aria-label="Main navigation">
             <button class="mobile-nav-close" type="button" aria-label="Close navigation menu">&times;</button>
             <?php if (auth()->loggedIn()): ?>
                 <?php if (auth()->user()->inGroup('requester')): ?>
                     <a href="<?= site_url('client/requests') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>My Requests</span></a>
                     <a href="<?= site_url('id') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Submit Request</span></a>
+                    <a href="<?= site_url('client/activity-logs') ?>"><svg class="nav-icon"><use href="#icon-activity"></use></svg><span>My Activity</span></a>
                     <a class="notification-nav-link" href="<?= site_url('client/notifications') ?>"><svg class="nav-icon"><use href="#icon-bell"></use></svg><span>Notifications</span><span class="notification-badge" aria-hidden="true"></span></a>
                 <?php elseif (auth()->user()->inGroup('triads')): ?>
                     <a href="<?= site_url('staff/triads/requests') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Request Supervision</span></a>
                 <?php elseif (auth()->user()->inGroup('superstaff')): ?>
-                    <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
+                    <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
+                    <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
+                    <a href="<?= site_url('staff/accounts') ?>"><svg class="nav-icon"><use href="#icon-accounts"></use></svg><span>Accounts</span></a>
+                    <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
+                    <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
                     <?php if (can('links.view')): ?>
                         <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
                     <?php endif ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
-                <?php elseif (auth()->user()->inGroup('ict_director')): ?>
-                    <!-- ICT Director Navigation - Only Overview, Accomplished Reports, Tasks Monitoring, and Staff Accounts -->
-                    <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
-                    <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplished Reports</span></a>
-                    <a href="<?= site_url('staff/tasks-monitoring') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Tasks Monitoring</span></a>
-                    <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff Accounts</span></a>
                 <?php else: ?>
                     <!-- Navigation for other staff members -->
-                    <a href="<?= site_url('staff') ?>"><svg class="nav-icon"><use href="#icon-dashboard"></use></svg><span>Overview</span></a>
+                    <?php if (auth()->user()->inGroup('ict_director')): ?>
+                        <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplished Reports</span></a>
+                        <a href="<?= site_url('staff/tasks-monitoring') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Tasks Monitoring</span></a>
+                        <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff Accounts</span></a>
+                    <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict', 'registrar', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
+                    <?php if (staff_can('ict_director', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
                         <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict', 'cashier', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
+                    <?php if (staff_can('ict_director', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
                         <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff')): ?>
+                    <?php if (staff_can('ict_director') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff')): ?>
                         <a href="<?= site_url('staff/links') ?>"><svg class="nav-icon"><use href="#icon-link"></use></svg><span>ID registration</span></a>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff', 'superuser')): ?>
+                    <?php if (staff_can('ict_director', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff')): ?>
                         <a href="<?= site_url('staff/accounts') ?>"><svg class="nav-icon"><use href="#icon-accounts"></use></svg><span>Accounts</span></a>
-                        <?php if (staff_can('admin', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
+                        <?php if (staff_can('ict_director', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
                             <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
                             <a href="<?= site_url('staff/repairs') ?>"><svg class="nav-icon"><use href="#icon-repair"></use></svg><span>Repairs</span></a>
                         <?php endif ?>
                     <?php endif ?>
                     
-                    <?php if (staff_can('admin', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'superstaff', 'information_system_analyst', 'technical_staff_ict')): ?>
+                    <?php if (staff_can('ict_director', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict')): ?>
                         <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
                     <?php endif ?>
                     
@@ -598,12 +608,8 @@ if ($isLoginPage) {
                     <a class="notification-nav-link" href="<?= site_url('staff/notifications') ?>"><svg class="nav-icon"><use href="#icon-bell"></use></svg><span>Notifications</span><span class="notification-badge" aria-hidden="true"></span></a>
                 <?php endif ?>
                 
-                <?php if (!auth()->user()->inGroup('triads', 'superstaff') && auth()->user()->inGroup('chief_ict', 'chief_mis') && !staff_can('admin')): ?>
+                <?php if (!auth()->user()->inGroup('triads', 'superstaff') && auth()->user()->inGroup('chief_ict', 'chief_mis') && !staff_can('ict_director')): ?>
                     <a href="<?= site_url('staff/my-staff') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>My Staff</span></a>
-                <?php endif ?>
-                
-                <?php if (staff_can('admin')): ?>
-                    <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff users</span></a>
                 <?php endif ?>
                 
             <?php else: ?>
@@ -617,8 +623,8 @@ if ($isLoginPage) {
                     <p><span class="account-caption">Signed in as</span><strong><?= esc($displayName) ?></strong></p>
                     <a href="<?= site_url('profile') ?>">My Profile</a>
                     <?php if (! $headerUser->inGroup('requester')): ?>
-                        <a href="<?= site_url('staff/activity-logs') ?>"><?= $headerUser->inGroup('superadmin', 'admin', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'superstaff') ? 'Activity Logs' : 'My Activity' ?></a>
-                        <?php if (staff_can('admin')): ?><a href="<?= site_url('staff/settings') ?>">Settings</a><?php endif ?>
+                        <a href="<?= site_url($headerUser->inGroup('requester') ? 'client/activity-logs' : 'staff/activity-logs') ?>"><?= $headerUser->inGroup('ict_director') ? 'Activity Logs' : 'My Activity' ?></a>
+                        <?php if (staff_can('ict_director')): ?><a href="<?= site_url('staff/settings') ?>">Settings</a><?php endif ?>
                     <?php endif ?>
                     <form class="logout-form" method="post" action="<?= site_url('logout') ?>">
                         <?= csrf_field() ?>
@@ -715,6 +721,11 @@ const navToggle = document.querySelector('.nav-toggle');
 const siteNavigation = document.querySelector('#site-navigation');
 const navClose = document.querySelector('.mobile-nav-close');
 const navBackdrop = document.querySelector('.mobile-nav-backdrop');
+const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+siteNavigation?.querySelectorAll('a[href]').forEach((link) => {
+    const linkPath = new URL(link.href, window.location.href).pathname.replace(/\/+$/, '') || '/';
+    if (linkPath === currentPath) link.setAttribute('aria-current', 'page');
+});
 function setMobileNavigation(open) {
     if (!siteNavigation || !navToggle) return;
     siteNavigation.classList.toggle('is-open', open);
@@ -779,21 +790,6 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         if (confirmed) { form.dataset.confirmed = 'true'; form.requestSubmit(); }
     });
 });
-const campusChartFilter = document.querySelector('[data-campus-chart-filter]');
-const seriesChartFilter = document.querySelector('[data-series-chart-filter]');
-function applyCampusChartFilters() {
-    const campus = campusChartFilter?.value ?? '';
-    const series = seriesChartFilter?.value ?? '';
-    document.querySelectorAll('[data-campus-chart-group]').forEach((group) => {
-        group.style.display = campus === '' || group.dataset.campusIndex === campus ? '' : 'none';
-        group.querySelectorAll('[data-chart-series]').forEach((bar) => {
-            bar.style.display = series === '' || bar.dataset.chartSeries === series ? '' : 'none';
-        });
-    });
-}
-campusChartFilter?.addEventListener('change', applyCampusChartFilters);
-seriesChartFilter?.addEventListener('change', applyCampusChartFilters);
-
 // Notification system - Poll for unread count
 <?php if (auth()->loggedIn()): ?>
 (function() {

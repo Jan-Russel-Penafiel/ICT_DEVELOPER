@@ -1,5 +1,23 @@
 # SuperStaff Role - Change Log
 
+## Version 1.3 - Status Restrictions and Accounts Table
+
+### Updates
+- SuperStaff retains request queue visibility and cross-division task assignment/rerouting, but cannot change request statuses.
+- Status restrictions are enforced in the request services as well as hidden from request-page controls.
+- Institutional Accounts now displays Risk Level and Priority as separate columns, matching ICT Service Requests.
+
+## Version 1.2 - Cross-Division Request Management (December 2026)
+
+### Updates
+- SuperStaff navigation now links to every request queue and My Tasks.
+- Request queue results include tasks assigned to staff under both MIS and MIT chiefs.
+- SuperStaff can assign or reroute active requests to eligible MIS or MIT staff.
+- Status changes and assignment/rerouting actions are added to the acting user's activity log.
+- Staff and requesters can open and export only their own activity logs; the ICT Director retains system-wide log access.
+
+No database migration is required.
+
 ## Version 1.1 - Assignment Enhancement (January 2027)
 
 ### New Features
@@ -234,5 +252,5 @@ Changes are backward compatible. Existing functionality continues to work.
 **Project**: ICT Task Management System  
 **Module**: SuperStaff Role  
 **Status**: Active Development  
-**Latest Version**: 1.1  
+**Latest Version**: 1.3
 **Last Updated**: January 2027

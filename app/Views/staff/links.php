@@ -3,9 +3,9 @@
 <?php
 $links = $links ?? [];
 $campuses = $campuses ?? [];
-$canManageLinks = staff_can('admin');
+$canManageLinks = staff_can('ict_director');
 $canCreateLinks = can('links.create');
-$canViewQr = staff_can('admin', 'registrar');
+$canViewQr = staff_can('ict_director', 'id_staff');
 ?>
 <header class="page-heading">
     <div>
