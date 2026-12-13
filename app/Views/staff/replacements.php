@@ -14,7 +14,10 @@ $replacementStatusTransitions = [
     <div>
         <h1>Lost-ID replacements</h1>
         <p class="muted">Record payments and manage replacement requests.</p>
-    </div><?php if (staff_can('ict_director', 'id_staff')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
+    </div>
+    <?php ob_start(); ?>
+    <?php if (staff_can('ict_director', 'id_staff')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
+    <?php $replacementToolbarActions = trim(ob_get_clean()); ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'replacements-table',
@@ -66,6 +69,8 @@ $replacementStatusTransitions = [
         'title' => 'Replacement requests',
         'count' => count($requests),
         'searchPlaceholder' => 'Search replacement requests',
+        'searchFixed' => true,
+        'actionsAfterBulk' => $replacementToolbarActions,
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'replacements-table', 'requestType' => 'replacement', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">

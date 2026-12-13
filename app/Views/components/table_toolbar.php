@@ -3,6 +3,9 @@ $tableId = (string) ($tableId ?? '');
 $title = (string) ($title ?? 'Records');
 $count = (int) ($count ?? 0);
 $searchPlaceholder = (string) ($searchPlaceholder ?? 'Search records');
+$searchFixed = ! empty($searchFixed);
+$leadingToolbar = $leadingToolbar ?? '';
+$actionsAfterBulk = trim((string) ($actionsAfterBulk ?? ''));
 $bulkToolbar = $bulkToolbar ?? '';
 ?>
 <header class="table-toolbar">
@@ -11,7 +14,13 @@ $bulkToolbar = $bulkToolbar ?? '';
         <span class="table-count" data-table-count="<?= esc($tableId) ?>"><?= $count ?> shown</span>
     </div>
     <div class="table-tools">
+        <?php if ($leadingToolbar !== ''): ?>
+            <div class="table-toolbar-actions"><?= $leadingToolbar ?></div>
+        <?php endif; ?>
         <?= $bulkToolbar ?>
-        <input class="table-search" type="search" data-table-search="<?= esc($tableId) ?>" placeholder="<?= esc($searchPlaceholder) ?>" aria-label="<?= esc($searchPlaceholder) ?>">
+        <?php if ($actionsAfterBulk !== ''): ?>
+            <div class="table-toolbar-actions"><?= $actionsAfterBulk ?></div>
+        <?php endif; ?>
+        <input class="table-search<?= $searchFixed ? ' table-search-fixed' : '' ?>" type="search" data-table-search="<?= esc($tableId) ?>" placeholder="<?= esc($searchPlaceholder) ?>" aria-label="<?= esc($searchPlaceholder) ?>">
     </div>
 </header>

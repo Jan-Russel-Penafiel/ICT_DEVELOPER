@@ -71,7 +71,6 @@ if (! is_array($profileErrors)) {
 
             <div class="form-actions">
                 <button class="button" type="submit">Save changes</button>
-                <a class="button secondary" href="<?= site_url('/') ?>">Cancel</a>
             </div>
         </form>
     </div>

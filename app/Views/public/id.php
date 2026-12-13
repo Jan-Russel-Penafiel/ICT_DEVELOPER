@@ -49,7 +49,7 @@ if (! array_key_exists($selectedRequest, $requestChoices)) {
             <?php if ($registrationLinks === []): ?>
                 <div class="registration-empty" role="status">
                     <h2>No registration links are open</h2>
-                    <p class="muted">Your campus Registrar will publish a link here when registration is available.</p>
+                    <p class="muted">No registration links are currently open. Check back later for a link for your campus.</p>
                 </div>
             <?php else: ?>
                 <div class="registration-link-list">

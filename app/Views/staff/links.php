@@ -11,7 +11,10 @@ $canViewQr = staff_can('ict_director', 'id_staff');
     <div>
         <h1>ID registration links</h1>
         <p class="muted"><?= $canManageLinks ? 'Manage campus registration windows.' : ($canCreateLinks ? 'View and create campus registration windows.' : 'View campus registration windows.') ?></p>
-    </div><?php if ($canCreateLinks): ?><button type="button" class="button" data-modal-open="create-link">Create registration link</button><?php endif ?>
+    </div>
+    <?php ob_start(); ?>
+    <?php if ($canCreateLinks): ?><button type="button" class="button" data-modal-open="create-link">Create registration link</button><?php endif ?>
+    <?php $registrationLinkToolbarActions = trim(ob_get_clean()); ?>
 </header>
 <?php $years = array_unique(array_column($links, 'school_year')); sort($years); ?>
 <?= view('components/filter_bar', [
@@ -35,7 +38,14 @@ $canViewQr = staff_can('ict_director', 'id_staff');
     </div>
 </dialog><?php endif ?>
 <section class="table-workspace">
-    <?= view('components/table_toolbar', ['tableId' => 'registration-links-table', 'title' => 'Registration windows', 'count' => count($links), 'searchPlaceholder' => 'Search campus or school year']) ?>
+    <?= view('components/table_toolbar', [
+        'tableId' => 'registration-links-table',
+        'title' => 'Registration windows',
+        'count' => count($links),
+        'searchPlaceholder' => 'Search campus or school year',
+        'searchFixed' => true,
+        'actionsAfterBulk' => $registrationLinkToolbarActions,
+    ]) ?>
     <div class="table-wrap">
         <table id="registration-links-table" class="data-table">
             <thead>

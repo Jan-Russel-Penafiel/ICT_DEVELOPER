@@ -95,7 +95,7 @@
                     </div>
                 </div>
                 <h3>Campus ID</h3>
-                <p>Register for an available Campus ID cycle published by your Registrar.</p>
+                <p>Register through an available Campus ID link for your campus.</p>
                 <span class="landing-service-cta">View registration links <span class="landing-service-cta-arrow" aria-hidden="true">&rarr;</span></span>
             </a>
 

@@ -5,6 +5,9 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 $routes->get('id', 'Home::id');
+$routes->post('assistant/chat', 'AssistantController::chat', ['filter' => 'throttle:10,60,public_assistant']);
+$routes->post('assistant/faq', 'AssistantController::faq', ['filter' => 'throttle:10,60,public_assistant']);
+$routes->post('assistant/search', 'AssistantController::search', ['filter' => ['auth', 'throttle:60,60,internal_search']]);
 $routes->get('profile', 'ProfileController::index', ['filter' => 'auth']);
 $routes->post('profile', 'ProfileController::update', ['filter' => 'auth']);
 $routes->get('privacy-policy', 'PolicyController::privacy');
@@ -110,13 +113,13 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->get('my-staff/(:num)/details', 'Staff\StaffManagementController::getStaffDetails/$1', ['filter' => 'group:ict_director,chief_ict,chief_mis,superstaff']);
 
     // My Task routes for operational staff members.
-    $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
-    $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
-    $routes->post('my-task/take', 'Staff\MyTaskController::takeTask', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
-    $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
-    $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->post('my-task/take', 'Staff\MyTaskController::takeTask', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
 
-    // Accomplished Reports for ICT Director
+    // Accomplishments for ICT Director
     $routes->get('accomplished-reports', 'Staff\AccomplishedReportsController::index', ['filter' => 'group:ict_director']);
 
     // Tasks Monitoring for ICT Director

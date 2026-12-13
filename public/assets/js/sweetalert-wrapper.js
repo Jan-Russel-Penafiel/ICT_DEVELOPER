@@ -77,7 +77,7 @@ window.ictNotify = function(options) {
 
     const defaults = {
         toast: true,
-        position: 'top-end',
+        position: 'bottom-end',
         showConfirmButton: false,
         timer: 3000,
         timerProgressBar: true,
@@ -90,7 +90,12 @@ window.ictNotify = function(options) {
         }
     };
 
-    return Swal.fire({...defaults, ...options});
+    return Swal.fire({
+        ...defaults,
+        ...options,
+        toast: true,
+        position: 'bottom-end'
+    });
 };
 
 // Backward compatibility - convert standard alert() to SweetAlert2

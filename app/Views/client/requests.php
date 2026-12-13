@@ -37,7 +37,7 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
                 <tbody>
                     <?php foreach ($requests as $request): ?>
                         <?php $riskLevel = in_array($request['risk_level'], ['high', 'low'], true) ? $request['risk_level'] : 'unset' ?>
-                        <tr>
+                        <tr data-assistant-target="<?= esc($request['request_type'] . '-' . $request['id']) ?>">
                             <td><strong><?= esc($request['reference_no']) ?></strong></td>
                             <td><?= esc($request['label']) ?></td>
                             <td><span class="chip"><?= esc(ucwords(str_replace('_', ' ', (string) $request['status']))) ?></span></td>

@@ -12,12 +12,48 @@ final class IdRequestModel extends BaseIctModel
     protected $useSoftDeletes = true;
     protected $allowedFields = ['student_id', 'requester_user_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
 
+    public function accessibleRequests(
+        ?int $campusId,
+        ?string $type = null,
+        ?int $filterByAssignedUserId = null,
+        ?array $supervisedStaffIds = null
+    ): array {
+        $query = $this->detailsQuery($campusId, $type);
+        $this->applyTypeFilter($query, $type);
+
+        if ($filterByAssignedUserId !== null || $supervisedStaffIds !== null) {
+            $visibleStaffIds = $supervisedStaffIds ?? [$filterByAssignedUserId];
+            if ($visibleStaffIds === []) {
+                $visibleStaffIds = [-1];
+            }
+
+            $query->groupStart()
+                ->whereIn('ta.assigned_to_user_id', $visibleStaffIds);
+
+            $user = auth()->user();
+            if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {
+                $query->orWhere('supervisor_assignment.assigned_to_user_id', (int) $user->id)
+                    ->orGroupStart()
+                    ->where('ta.assigned_to_user_id', null)
+                    ->where('supervisor_assignment.assigned_to_user_id', null)
+                    ->where('id_requests.risk_level', 'low')
+                    ->groupEnd();
+            } elseif ($filterByAssignedUserId !== null) {
+                $query->orWhere('supervisor_assignment.assigned_to_user_id', $filterByAssignedUserId);
+            } else {
+                $query->orWhereIn('supervisor_assignment.assigned_to_user_id', $visibleStaffIds);
+            }
+
+            $query->groupEnd();
+        }
+
+        return $query->orderBy('id_requests.created_at', 'DESC')->findAll();
+    }
+
     public function accessibleCounts(?int $campusId = null, ?string $type = null): array
     {
         $query = $this->detailsQuery($campusId, $type);
-        if ($type !== null) {
-            $query->where('id_requests.type', $type);
-        }
+        $this->applyTypeFilter($query, $type);
 
         return [
             'id' => $query->where('id_requests.status', 'open')->countAllResults(),
@@ -27,10 +63,7 @@ final class IdRequestModel extends BaseIctModel
     public function accessibleRequest(int $id, ?int $campusId, ?string $type = null): ?array
     {
         $query = $this->detailsQuery($campusId, $type)->where('id_requests.id', $id);
-
-        if ($type !== null) {
-            $query->where('id_requests.type', $type);
-        }
+        $this->applyTypeFilter($query, $type);
 
         return $query->first();
     }
@@ -67,5 +100,12 @@ final class IdRequestModel extends BaseIctModel
         }
 
         return $query;
+    }
+
+    private function applyTypeFilter(self $query, ?string $type): void
+    {
+        if ($type !== null) {
+            $query->where('id_requests.type', $type);
+        }
     }
 }

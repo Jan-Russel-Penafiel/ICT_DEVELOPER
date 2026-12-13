@@ -1,17 +1,20 @@
-<?= $this->extend('layouts/base') ?><?= $this->section('content') ?><header class="page-heading">
+<?= $this->extend('layouts/base') ?><?= $this->section('content') ?><?php ob_start(); ?><button type="button" class="button" data-modal-open="settings-modal">Edit settings</button><?php $settingsToolbarActions = trim(ob_get_clean()); ?><header class="page-heading">
     <div>
         <h1>Settings</h1>
         <p class="muted">Manage the operational defaults used by ICT service workflows.</p>
-    </div><button type="button" class="button" data-modal-open="settings-modal">Edit settings</button>
+    </div>
 </header>
 <section class="table-workspace">
-    <header class="table-toolbar">
-        <div class="table-title">
-            <h2>Current configuration</h2>
-        </div>
-    </header>
+    <?= view('components/table_toolbar', [
+        'tableId' => 'settings-table',
+        'title' => 'Current configuration',
+        'count' => 3,
+        'searchPlaceholder' => 'Search settings',
+        'leadingToolbar' => $settingsToolbarActions,
+        'searchFixed' => true,
+    ]) ?>
     <div class="table-wrap">
-        <table class="data-table">
+        <table id="settings-table" class="data-table">
             <thead>
                 <tr>
                     <th>Setting</th>

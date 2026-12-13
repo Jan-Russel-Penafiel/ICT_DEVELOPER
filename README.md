@@ -11,6 +11,14 @@ CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-acco
    `php spark shield:user create -n ict-director -e ict-director@your-school.edu -g ict_director`
 5. Sign in as the ICT Director and open **Staff Accounts** to create additional staff accounts.
 
+## Support Chat and portal search
+
+The signed-in search bar searches repair requests, institutional email requests, password-reset tickets, Campus ID registrations, and replacement requests directly in the application database. Clients search their own requests; regular staff search assigned work; supervisors search their supervised staff's work and eligible low-risk queue records; ICT Directors, Triads, and superstaff can search broader queues. Search results link to the matching page with the record highlighted. Internal search terms and record data are not sent to Gemini.
+
+Support Chat is available to signed-in and public visitors. Responses are grounded only in the portal's FAQ knowledge catalog; questions outside that system information receive a notice instead of a general-knowledge answer. It does not access account records or perform portal actions. Chat messages, recent conversation history, and the FAQ catalog are sent to Google Gemini, so users should not enter passwords or sensitive personal information. Requests are rate limited.
+
+Set `GEMINI_API_KEY` in the server's ignored `.env` file; never place the key in browser code or commit it. Support Chat automatically tries Gemini 2.5 Flash, then Gemini 2.5 Flash-Lite when the first model is unavailable, rate-limited, or temporarily failing. Configure their order with `GEMINI_MODELS`; only these supported Gemini 2.5 free-tier models are accepted. The older `GEMINI_MODEL` setting remains supported as the first-choice model when `GEMINI_MODELS` is unset. Google currently limits Gemini 2.5 API access to projects that have actively used those models before, and free-tier availability and quotas can change; check Google's [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and [deprecation notes](https://ai.google.dev/gemini-api/docs/deprecations) before deployment. Gemini 2.0 API models were shut down on June 1, 2026.
+
 ## Docker
 
 Docker Compose starts the app on Apache/PHP 8.2 and a persistent MySQL 8.4 database:

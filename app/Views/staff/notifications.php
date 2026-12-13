@@ -16,14 +16,9 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
         <p class="muted">Stay updated on new requests, task assignments, and status changes.</p>
     </div>
     <div class="notification-page-actions">
-        <div class="desktop-notification-controls">
-            <button type="button" class="button secondary" id="enable-desktop-notifications">
-                Enable Desktop Alerts
-            </button>
-            <span class="muted" id="desktop-notification-status" role="status" aria-live="polite">
-                Keep this app open in a browser tab to receive alerts.
-            </span>
-        </div>
+        <button type="button" class="button secondary" id="enable-desktop-notifications">
+            Enable Desktop Alerts
+        </button>
         <?php if (!empty($notifications)): ?>
             <button type="button" class="button" id="mark-all-read">
                 Mark All as Read
@@ -158,22 +153,10 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
 /* Notification-specific styling */
 .notification-page-actions {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 12px;
-}
-
-.desktop-notification-controls {
-    display: grid;
-    justify-items: end;
-    gap: 5px;
-}
-
-#desktop-notification-status {
-    max-width: 290px;
-    font-size: 11px;
-    text-align: right;
 }
 
 #enable-desktop-notifications:disabled {
@@ -203,39 +186,29 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
     .notification-page-actions {
         justify-content: flex-start;
     }
-
-    .desktop-notification-controls {
-        justify-items: start;
-    }
-
-    #desktop-notification-status {
-        text-align: left;
-    }
 }
 </style>
 
 <script <?= csp_script_nonce() ?>>
 document.addEventListener('DOMContentLoaded', function() {
     const desktopNotificationButton = document.getElementById('enable-desktop-notifications');
-    const desktopNotificationStatus = document.getElementById('desktop-notification-status');
 
     function updateDesktopNotificationControls() {
         if (!('Notification' in window)) {
             desktopNotificationButton.disabled = true;
-            desktopNotificationStatus.textContent = 'Desktop alerts are not supported by this browser.';
+            desktopNotificationButton.textContent = 'Desktop Alerts Unsupported';
             return;
         }
 
         if (Notification.permission === 'granted') {
             desktopNotificationButton.disabled = true;
             desktopNotificationButton.textContent = 'Desktop Alerts Enabled';
-            desktopNotificationStatus.textContent = 'New notifications will appear on your computer while this app is open.';
         } else if (Notification.permission === 'denied') {
             desktopNotificationButton.disabled = true;
-            desktopNotificationStatus.textContent = 'Desktop alerts are blocked. Change this site notification permission in your browser settings.';
+            desktopNotificationButton.textContent = 'Desktop Alerts Blocked';
         } else {
             desktopNotificationButton.disabled = false;
-            desktopNotificationStatus.textContent = 'Allow browser notifications to receive alerts while this app is open.';
+            desktopNotificationButton.textContent = 'Enable Desktop Alerts';
         }
     }
 
@@ -249,7 +222,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch (error) {
             desktopNotificationButton.disabled = false;
-            desktopNotificationStatus.textContent = 'Use Enable Desktop Alerts to allow notifications in your browser.';
             console.error('Failed to request desktop notification permission:', error);
         }
     }
@@ -425,14 +397,22 @@ document.addEventListener('DOMContentLoaded', function() {
         if (<?= $isRequester ? 'true' : 'false' ?>) {
             targetUrl = '<?= site_url('client/requests') ?>' + '?highlight=' + encodeURIComponent(requestId);
         } else if (isTriadsNewRequest) {
+            const triadsRequestType = {
+                reset_request: 'reset',
+                repair: 'repair_request'
+            }[requestType] || requestType;
             const triadsPanelByRequestType = {
                 id_request: 'ids',
                 replacement: 'replacements',
                 reset: 'resets',
-                repair_request: 'services'
+                repair_request: 'services',
+                institutional_email_request: 'email'
             };
-            const panel = triadsPanelByRequestType[requestType] || 'ids';
-            targetUrl = '<?= site_url('staff/triads/requests') ?>?highlight=' + encodeURIComponent(requestId) + '#triads-panel-' + panel;
+            const panel = triadsPanelByRequestType[triadsRequestType] || 'ids';
+            targetUrl = '<?= site_url('staff/triads/requests') ?>?highlight='
+                + encodeURIComponent(requestId)
+                + '&highlight_type=' + encodeURIComponent(triadsRequestType)
+                + '#triads-panel-' + panel;
         } else if (requestType === 'repair_request') {
             targetUrl = '<?= site_url('staff/repairs') ?>';
         } else if (requestType === 'id_request') {

@@ -21,7 +21,9 @@ $staffAccountRoles = [
         <h1>Staff accounts</h1>
         <p class="muted">Manage sign-in access, roles, and campus assignments.</p>
     </div>
+    <?php ob_start(); ?>
     <button type="button" class="button" data-modal-open="create-account">Create staff account</button>
+    <?php $staffAccountToolbarActions = trim(ob_get_clean()); ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'staff-users-table',
@@ -49,7 +51,14 @@ $staffAccountRoles = [
     </div>
 </dialog>
 <section class="table-workspace">
-    <?= view('components/table_toolbar', ['tableId' => 'staff-users-table', 'title' => 'User accounts', 'count' => count($users), 'searchPlaceholder' => 'Search staff accounts']) ?>
+    <?= view('components/table_toolbar', [
+        'tableId' => 'staff-users-table',
+        'title' => 'User accounts',
+        'count' => count($users),
+        'searchPlaceholder' => 'Search staff accounts',
+        'searchFixed' => true,
+        'actionsAfterBulk' => $staffAccountToolbarActions,
+    ]) ?>
     <div class="table-wrap">
         <table id="staff-users-table" class="data-table">
             <thead>

@@ -53,9 +53,13 @@ final class NotificationsController extends BaseController
     /**
      * Get all notifications with pagination
      */
-    public function index(): string
+    public function index(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = auth()->user();
+        if ($user->inGroup('ict_director')) {
+            return redirect()->to(site_url('staff/tasks-monitoring'));
+        }
+
         $page = (int) ($this->request->getGet('page') ?? 1);
         $perPage = 25;
 

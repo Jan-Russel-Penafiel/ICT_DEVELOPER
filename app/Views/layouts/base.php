@@ -7,6 +7,7 @@
     <meta name="csrf-header" content="<?= csrf_header() ?>">
     <title><?= esc($title ?? 'SKSU-IOMS Service Portal') ?></title>
     <link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/assistant.css?v=12') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.css">
     <link rel="stylesheet" href="<?= base_url('assets/lib/select2/css/select2.min.css') ?>">
     <style <?= csp_style_nonce() ?>>
@@ -23,6 +24,13 @@
     </style>
     <style <?= csp_style_nonce() ?>>
         .table-toolbar .table-tools{flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto}.table-toolbar .table-search{width:min(290px,38vw);min-width:140px;flex:0 1 290px}.table-tools .bulk-request-actions{display:flex;align-items:center;flex-wrap:nowrap;flex:0 0 auto;gap:8px;padding:0;border:0;background:transparent;white-space:nowrap}.table-tools .bulk-request-actions label{min-width:120px;max-width:190px;gap:3px;color:#405349;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.table-tools .bulk-request-actions select,.table-tools .bulk-request-actions input{min-height:34px;padding:6px 8px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}.table-tools .bulk-request-actions select[data-bulk-action]{min-width:150px}.table-tools .bulk-request-actions [hidden]{display:none!important}.table-tools .bulk-request-actions .muted{font-size:11px;white-space:nowrap}.table-tools .bulk-request-actions .button{white-space:nowrap}.table-tools .bulk-request-actions .error{font-size:11px}.data-table input[type=checkbox]{width:auto;min-height:auto;padding:0;accent-color:var(--forest)}@media(max-width:850px){.table-toolbar .table-tools{width:100%}.table-toolbar .table-search{width:auto;flex:0 1 290px}.table-tools .bulk-request-actions{flex:0 0 auto}}@media(max-width:520px){.table-tools .bulk-request-actions{align-items:center;flex-direction:row;width:auto}.table-tools .bulk-request-actions label{max-width:none}.table-tools .bulk-request-actions .button{width:auto}}
+    </style>
+    <style <?= csp_style_nonce() ?>>
+        .table-toolbar-actions{display:flex;align-items:center;flex:0 0 auto;gap:8px;white-space:nowrap}
+        .table-toolbar-actions .button{white-space:nowrap}
+        .table-toolbar-actions .filter-print-controls{flex-wrap:nowrap}
+        .table-toolbar .table-search-fixed{flex:0 0 min(290px,38vw)}
+        @media(max-width:850px){.table-toolbar .table-search-fixed{flex-basis:290px}}
     </style>
     <style <?= csp_style_nonce() ?>>
         .public-form-page{width:min(640px,100%);margin-inline:auto}.repair-form-page{width:min(980px,100%)}.auth-form-page{margin-top:28px}.inline-request-form{margin:20px auto 0}.centered-form{justify-items:center}.centered-form label{width:100%;text-align:left}.remember-me{display:flex;align-items:center;gap:8px;font-weight:600}.remember-me input{width:auto;min-height:auto}.field-optional{color:var(--muted);font-size:11px;font-weight:500}.form-actions{display:flex;justify-content:flex-end;margin-top:2px}.registration-directory{width:min(760px,100%);margin-inline:auto}.registration-directory-heading{text-align:center;margin-bottom:22px}.registration-directory-heading h1{margin-bottom:6px}.registration-directory-heading p{margin:0}.registration-link-list{display:grid;gap:10px}.registration-link{display:grid;grid-template-columns:1fr auto;gap:3px 16px;align-items:center;padding:16px 18px;border:1px solid #cfe1d6;border-radius:7px;background:#f8fcf9;color:var(--ink);text-decoration:none}.registration-link:hover,.registration-link:focus-visible{border-color:#58a87b;background:var(--mint);outline:0}.registration-link-campus{font-size:14px;font-weight:800}.registration-link-detail{color:var(--muted);font-size:12px}.registration-link-action{grid-column:2;grid-row:1 / span 2;color:var(--forest);font-size:12px;font-weight:800}.registration-empty{padding:26px 20px;text-align:center;border:1px dashed #c7d8ce;border-radius:7px;background:#f8fcf9}.registration-empty h2{margin-bottom:5px;font-size:16px}.registration-empty p{margin:0}.registration-modal{width:min(980px,calc(100% - 40px))}.registration-form-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}.registration-form-grid label{grid-column:span 4}.registration-form-grid .registration-field-wide{grid-column:span 6}.registration-form-grid .registration-field-narrow{grid-column:span 3}.registration-form-grid .full{grid-column:1/-1}.swal2-popup.ict-toast{width:min(320px,calc(100vw - 24px));padding:10px 14px;border-radius:8px;font-size:12px;box-shadow:0 10px 28px rgba(15,35,26,.18)}.swal2-popup.ict-toast .swal2-title{margin:0 0 2px;font-size:13px}.swal2-popup.ict-toast .swal2-html-container{margin:0;font-size:12px;line-height:1.35}.swal2-popup.ict-toast .swal2-icon{width:22px;height:22px;margin:0 9px 0 0;border-width:2px}.swal2-popup.ict-toast .swal2-icon .swal2-icon-content{font-size:15px}.swal2-popup.ict-toast .swal2-close{display:flex;align-items:center;justify-content:center;line-height:1}@media(max-width:900px){.registration-form-grid label,.registration-form-grid .registration-field-wide,.registration-form-grid .registration-field-narrow{grid-column:span 6}}@media(max-width:520px){.form-actions .button{width:100%}.registration-link{padding:14px}.registration-link-campus{font-size:13px}.registration-modal{width:calc(100% - 20px)}.registration-form-grid label,.registration-form-grid .registration-field-wide,.registration-form-grid .registration-field-narrow{grid-column:1/-1}.swal2-popup.ict-toast{width:calc(100vw - 20px)}}
@@ -73,7 +81,7 @@
             .brand{min-width:0}
             .brand-copy strong{font-size:11px}
             .nav-toggle{display:inline-grid;place-items:center;width:38px;height:34px;margin:0;padding:0;border:1px solid rgba(255,255,255,.45);border-radius:7px;background:rgba(255,255,255,.12);color:inherit;font-size:21px;line-height:1;cursor:pointer}
-            .site-nav{position:fixed;z-index:100;inset:0 auto 0 0;display:flex;width:min(290px,86vw);height:100dvh;flex-direction:column;align-items:stretch;gap:5px;padding:76px 16px 20px;overflow-y:auto;background:var(--forest-dark);box-shadow:14px 0 35px rgba(0,0,0,.22);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+            .site-nav{position:fixed;z-index:100;inset:0 auto 0 0;display:flex;width:min(290px,86vw);height:100dvh;flex-direction:column;align-items:stretch;gap:5px;padding:76px 16px 20px;overflow-x:hidden;overflow-y:auto;background:var(--forest-dark);box-shadow:14px 0 35px rgba(0,0,0,.22);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
             .site-nav.is-open{transform:translateX(0);visibility:visible}
             .site-nav::before{content:"Menu";position:absolute;top:22px;left:16px;color:#fff;font-size:17px;font-weight:800;letter-spacing:.02em}
             .site-nav a{display:flex;align-items:center;min-height:44px;flex:0 0 auto;padding:10px 12px;border-radius:7px;color:#fff;font-size:13px}
@@ -140,7 +148,7 @@
             .panel{padding:28px}
         }
     </style>
-    <link rel="stylesheet" href="<?= base_url('assets/css/ui-components.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/ui-components.css?v=4') ?>">
     <style <?= csp_style_nonce() ?>>
         /* SweetAlert2 Custom Styling */
         .ict-alert-popup {
@@ -430,7 +438,7 @@
             .site-header .brand-copy{display:none}
             .site-header:hover .brand,.site-header:focus-within .brand,.site-header:has(:focus-visible) .brand{justify-content:flex-start}
             .site-header:hover .brand-copy,.site-header:focus-within .brand-copy,.site-header:has(:focus-visible) .brand-copy{display:grid}
-            .site-header .site-nav{width:100%;min-height:0;margin:20px 0 0;flex:0 1 auto;flex-direction:column;align-items:stretch;gap:5px;overflow-y:auto}
+            .site-header .site-nav{width:100%;min-height:0;margin:20px 0 0;flex:0 1 auto;flex-direction:column;align-items:stretch;gap:5px;overflow-x:hidden;overflow-y:auto}
             .site-header .site-nav a{position:relative;display:flex;justify-content:center;align-items:center;min-height:44px;padding:10px 0;border-radius:7px;color:#fff;font-size:13px;transition:background-color .18s ease,color .18s ease,transform .18s ease}
             .site-header .site-nav a>span:not(.notification-badge){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
             .site-header:hover .site-nav a,.site-header:focus-within .site-nav a,.site-header:has(:focus-visible) .site-nav a{justify-content:flex-start;padding:10px 12px}
@@ -488,13 +496,23 @@
             }
         }
     </style>
+    <style <?= csp_style_nonce() ?>>
+        @media(min-width:901px){
+            body:not(.is-landing-page):not(.has-top-nav) #main-content.wrap:has(.table-workspace){width:calc(100% - 104px);max-width:none;margin-right:16px;margin-left:88px}
+            body:not(.is-landing-page):not(.has-top-nav) .site-header:hover~#main-content.wrap:has(.table-workspace),
+            body:not(.is-landing-page):not(.has-top-nav) .site-header:focus-within~#main-content.wrap:has(.table-workspace),
+            body:not(.is-landing-page):not(.has-top-nav) .site-header:has(:focus-visible)~#main-content.wrap:has(.table-workspace){width:calc(100% - 240px);margin-left:224px}
+            body.has-top-nav #main-content.wrap:has(.table-workspace){width:calc(100% - 32px);max-width:none;margin:26px 16px 48px}
+        }
+    </style>
 </head>
 <?php
 $currentPath = trim(service('uri')->getPath(), '/');
 $isLoginPage = preg_match('~(?:^|/)login$~', $currentPath) === 1;
+$showAssistantChat = ! empty($isLandingPage) || preg_match('~(?:^|/)id$~', $currentPath) === 1 || $isLoginPage;
 $suppressFeedbackAlerts = $isLoginPage;
 $isRequester = auth()->loggedIn() && auth()->user()->inGroup('requester');
-$hasTopNavigation = ! $isRequester && (! empty($isLandingPage) || preg_match('~(?:^|/)(?:id|login)$~', $currentPath) === 1);
+$hasTopNavigation = ! $isRequester && $showAssistantChat;
 $serverAlerts = [];
 $accountCreated = session('account_created') === true;
 if ($success = session('success')) {
@@ -542,6 +560,7 @@ if ($isLoginPage) {
     <symbol id="icon-report" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 12h6M9 16h6"/></symbol>
     <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0v5c0 .6-.4 1.2-.9 1.6l-1.6 1.2c-.4.4-.5 1-.2 1.5.2.4.7.7 1.2.7h15c.5 0 1-.3 1.2-.7.3-.5.2-1.1-.2-1.5l-1.6-1.2c-.5-.4-.9-1-.9-1.6V8Z"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
     <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></symbol>
 </svg>
 <header class="site-header">
     <div class="nav-shell">
@@ -573,7 +592,7 @@ if ($isLoginPage) {
                 <?php else: ?>
                     <!-- Navigation for other staff members -->
                     <?php if (auth()->user()->inGroup('ict_director')): ?>
-                        <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplished Reports</span></a>
+                        <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplishments</span></a>
                         <a href="<?= site_url('staff/tasks-monitoring') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Tasks Monitoring</span></a>
                         <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff Accounts</span></a>
                     <?php endif ?>
@@ -598,13 +617,13 @@ if ($isLoginPage) {
                         <?php endif ?>
                     <?php endif ?>
                     
-                    <?php if (staff_can('ict_director', 'ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict')): ?>
+                    <?php if (! auth()->user()->inGroup('ict_director') && (staff_can('ict', 'id_staff') || auth()->user()->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'))): ?>
                         <a href="<?= site_url('staff/my-task') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>My Tasks</span></a>
                     <?php endif ?>
                     
                 <?php endif ?>
 
-                <?php if (!auth()->user()->inGroup('requester')): ?>
+                <?php if (!auth()->user()->inGroup('requester', 'ict_director')): ?>
                     <a class="notification-nav-link" href="<?= site_url('staff/notifications') ?>"><svg class="nav-icon"><use href="#icon-bell"></use></svg><span>Notifications</span><span class="notification-badge" aria-hidden="true"></span></a>
                 <?php endif ?>
                 
@@ -651,6 +670,10 @@ if ($isLoginPage) {
         </nav>
     </footer>
 <?php endif ?>
+
+<?php if (service('uri')->getSegment(1) !== 'profile'): ?>
+    <?= view('components/assistant_widget', ['showAssistantChat' => $showAssistantChat]) ?>
+<?php endif; ?>
 
 <script src="<?= base_url('assets/js/ui-components.js') ?>"></script>
 <script <?= csp_script_nonce() ?>>
@@ -956,6 +979,7 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 (function() {
     const urlParams = new URLSearchParams(window.location.search);
     const highlightId = urlParams.get('highlight');
+    const highlightType = urlParams.get('highlight_type');
     
     if (!highlightId) return;
     
@@ -963,7 +987,13 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
     const escapedHighlightId = (window.CSS && typeof window.CSS.escape === 'function')
         ? window.CSS.escape(highlightId)
         : highlightId.replace(/["\\#.\[\]:]/g, '\\$&');
-    const selectors = [
+    const escapedHighlightType = highlightType && (window.CSS && typeof window.CSS.escape === 'function')
+        ? window.CSS.escape(highlightType)
+        : (highlightType || '').replace(/["\\#.\[\]:]/g, '\\$&');
+    const selectors = highlightType ? [
+        `tr[data-request-id="${escapedHighlightId}"][data-request-type="${escapedHighlightType}"]`
+    ] : [
+        `[data-assistant-target="${escapedHighlightId}"]`,
         `tr[data-request-id="${escapedHighlightId}"]`,
         `tr[data-id="${escapedHighlightId}"]`,
         `[data-repair-id="${escapedHighlightId}"]`,
@@ -979,7 +1009,9 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
     
     if (!targetRow) {
         // Try to find by request number in the first cell
-        const allRows = document.querySelectorAll('.data-table tbody tr');
+        const allRows = document.querySelectorAll(highlightType
+            ? `.data-table tbody tr[data-request-type="${escapedHighlightType}"]`
+            : '.data-table tbody tr');
         for (const row of allRows) {
             const firstCell = row.querySelector('td');
             if (firstCell && firstCell.textContent.includes(highlightId)) {
@@ -1004,6 +1036,7 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         // Clean up URL (remove highlight parameter) but keep the highlight
         const url = new URL(window.location);
         url.searchParams.delete('highlight');
+        url.searchParams.delete('highlight_type');
         window.history.replaceState({}, '', url);
     }
 })();
@@ -1016,7 +1049,7 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 <!-- Select2 -->
 <script src="<?= base_url('assets/lib/select2/js/select2.min.js') ?>"></script>
 <!-- Custom Scripts -->
-<script src="<?= base_url('assets/js/sweetalert-wrapper.js') ?>"></script>
+<script src="<?= base_url('assets/js/sweetalert-wrapper.js?v=2') ?>"></script>
 <script src="<?= base_url('assets/js/select2-init.js') ?>"></script>
 <script <?= csp_script_nonce() ?>>
 // Force Select2 initialization after everything loads

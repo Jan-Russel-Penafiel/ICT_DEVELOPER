@@ -36,6 +36,7 @@ foreach ($staff as $member) {
             <?php endif; ?>
         </p>
     </div>
+    <?php ob_start(); ?>
     <div class="heading-actions">
         <button type="button" class="button" data-modal-open="create-staff-account-modal">
             <svg class="nav-icon"><use href="#icon-users"></use></svg>
@@ -47,6 +48,7 @@ foreach ($staff as $member) {
             </button>
         <?php endif; ?>
     </div>
+    <?php $myStaffToolbarActions = trim(ob_get_clean()); ?>
 </header>
 
 <?php if ($viewType === 'all'): ?>
@@ -76,7 +78,8 @@ foreach ($staff as $member) {
             ? 'MIT Chief Staff'
             : ($supervisorFilter === 'chief_mis' ? 'MIS Chief Staff' : 'Staff members'),
         'count' => count($filteredStaff),
-        'searchPlaceholder' => 'Search staff members...'
+        'searchPlaceholder' => 'Search staff members...',
+        'leadingToolbar' => $myStaffToolbarActions,
     ]) ?>
     <div class="table-wrap">
         <table id="staff-table" class="data-table">

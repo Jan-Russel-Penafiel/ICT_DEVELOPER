@@ -16,7 +16,9 @@ $idStatusTransitions = [
         <h1>ID queue</h1>
         <p class="muted">Review, produce, and release student identification requests.</p>
     </div>
+    <?php ob_start(); ?>
     <?php if (staff_can('ict_director', 'ict')): ?><form method="get" action="<?= site_url('staff/ids/export') ?>"><button type="submit" class="button">Export production CSV</button></form><?php endif ?>
+    <?php $idQueueToolbarActions = trim(ob_get_clean()); ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'id-requests-table',
@@ -57,6 +59,8 @@ $idStatusTransitions = [
         'title' => 'ID requests',
         'count' => count($requests),
         'searchPlaceholder' => 'Search reference or student',
+        'searchFixed' => true,
+        'actionsAfterBulk' => $idQueueToolbarActions,
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'id-requests-table', 'requestType' => 'id_request', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">

@@ -19,16 +19,16 @@ $completedCount = $completedCount ?? 0;
         <h1>Tasks Monitoring</h1>
         <p class="muted">Monitor all tasks assigned to ICT staff members with real-time status tracking.</p>
     </div>
+    <?php ob_start(); ?>
     <div class="filter-print-controls">
         <button type="button" class="button small outline print-btn" onclick="printTasksMonitoring()">
-            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;">
-                <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                <rect x="6" y="14" width="12" height="8"></rect>
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4h2m2 4h6a2 2 0 002-2v-4H9v4a2 2 0 002 2zm6-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
             </svg>
             Print
         </button>
     </div>
+    <?php $tasksMonitoringToolbarActions = trim(ob_get_clean()); ?>
 </header>
 
 <?= view('components/filter_bar', [
@@ -82,7 +82,9 @@ $completedCount = $completedCount ?? 0;
         'tableId' => 'tasks-monitoring-table', 
         'title' => $statusFilter === 'active' ? 'Active tasks' : ($statusFilter === 'completed' ? 'Completed tasks' : 'All tasks'), 
         'count' => count($tasks), 
-        'searchPlaceholder' => 'Search tasks'
+        'searchPlaceholder' => 'Search tasks',
+        'leadingToolbar' => $tasksMonitoringToolbarActions,
+        'searchFixed' => true,
     ]) ?>
     <div class="table-wrap">
         <table id="tasks-monitoring-table" class="data-table">
@@ -204,9 +206,9 @@ $completedCount = $completedCount ?? 0;
 }
 
 @media (max-width: 640px) {
-    .filter-print-controls {
-        width: 100%;
-        justify-content: flex-end;
+    .table-toolbar-actions .filter-print-controls {
+        width: auto;
+        justify-content: flex-start;
     }
 }
 

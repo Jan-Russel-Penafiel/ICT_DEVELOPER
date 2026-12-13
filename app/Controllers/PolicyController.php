@@ -45,7 +45,8 @@ final class PolicyController extends BaseController
                 'heading' => 'Who may receive information',
                 'paragraphs' => [
                     'Access is intended for the authenticated requester and authorized University staff who process the selected service. The portal may send request details to staff through the configured email service; the production email, hosting, and database providers have not been identified in this project.',
-                    'Google is used as an identity provider for staff and clients who choose Google sign-in. The portal also loads SweetAlert2 assets from jsDelivr. Review the University’s production vendor and cross-border transfer arrangements before finalizing this section.',
+                    'Support Chat is available to public visitors and signed-in users. The current message, recent conversation history, and the portal FAQ knowledge catalog are sent to the Google Gemini API to generate an AI response. Responses are instructed to rely only on that system information. Support Chat does not access account records or perform portal actions. Signed-in users can search records available to their role; this search runs against the application database and does not send its query or records to Gemini. Do not enter passwords or sensitive personal information in Support Chat. Google processes chat submissions under its applicable terms and privacy practices.',
+                    'Google is also used as an identity provider for staff and clients who choose Google sign-in. The portal loads SweetAlert2 assets from jsDelivr. The University must confirm the Gemini service terms, lawful basis, retention and cross-border transfer arrangements, and approved vendors before enabling Support Chat in production.',
                 ],
             ],
             [
@@ -67,6 +68,7 @@ final class PolicyController extends BaseController
                 'items' => [
                     'Confirm the University’s formal Personal Information Controller and Data Protection Officer identity and contact.',
                     'Document the lawful basis, specific purposes, recipients/processors, and retention schedule for each service.',
+                    'Review and approve Support Chat’s data-sharing, provider terms, and retention settings before enabling it in production.',
                     'Confirm whether minors may use registration forms and what age-appropriate notice or guardian process is required.',
                     'Review the public tracking function and reference-number protections before exposing request status.',
                 ],
@@ -134,7 +136,7 @@ final class PolicyController extends BaseController
             [
                 'heading' => 'Third-party resources',
                 'paragraphs' => [
-                    'SweetAlert2 styling and scripts are loaded from jsDelivr, and Google is contacted only when a staff member or client chooses Google sign-in. These services may receive ordinary connection data such as an IP address and browser metadata. No optional cookie or analytics use by the production configuration was found in the reviewed application.',
+                    'SweetAlert2 styling and scripts are loaded from jsDelivr. Google is contacted when a staff member or client chooses Google sign-in and when a user submits a message to Support Chat. Chat messages, recent conversation history, and the portal FAQ knowledge catalog are sent to Google; signed-in database searches remain within the application. These services may receive ordinary connection data such as an IP address and browser metadata. No optional cookie or analytics use by the production configuration was found in the reviewed application.',
                 ],
             ],
             [

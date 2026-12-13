@@ -10,9 +10,10 @@ $totalCount = $totalCount ?? 0;
 ?>
 <header class="page-heading">
     <div>
-        <h1>Accomplished Reports</h1>
+        <h1>Accomplishments</h1>
         <p class="muted">View finished tasks by all ICT staff members with monthly and yearly filters.</p>
     </div>
+    <?php ob_start(); ?>
     <div class="filter-print-controls">
         <label for="accomplished-filter" class="filter-label">
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -47,6 +48,7 @@ $totalCount = $totalCount ?? 0;
             Print
         </button>
     </div>
+    <?php $accomplishedToolbarActions = trim(ob_get_clean()); ?>
 </header>
 
 <?= view('components/filter_bar', [
@@ -90,7 +92,9 @@ $totalCount = $totalCount ?? 0;
         'tableId' => 'accomplished-tasks-table', 
         'title' => 'Accomplished tasks', 
         'count' => count($accomplishedTasks), 
-        'searchPlaceholder' => 'Search accomplished tasks'
+        'searchPlaceholder' => 'Search accomplished tasks',
+        'leadingToolbar' => $accomplishedToolbarActions,
+        'searchFixed' => true,
     ]) ?>
     <div class="table-wrap">
         <table id="accomplished-tasks-table" class="data-table">
@@ -410,9 +414,8 @@ $totalCount = $totalCount ?? 0;
 }
 
 @media (max-width: 640px) {
-    .page-heading > .filter-print-controls {
-        width: 100%;
-        justify-content: space-between;
+    .table-toolbar-actions .filter-print-controls {
+        flex-wrap: nowrap;
     }
 
     .table-wrap {

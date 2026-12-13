@@ -43,6 +43,10 @@ final class MyTaskController extends BaseController
     public function index(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = auth()->user();
+        if ($user->inGroup('ict_director')) {
+            return redirect()->to(site_url('staff/tasks-monitoring'));
+        }
+
         if ($user->inGroup('superstaff')) {
             return redirect()->to(site_url('staff/ids'));
         }

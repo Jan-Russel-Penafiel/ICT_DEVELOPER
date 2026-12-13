@@ -24,11 +24,6 @@ $isAdminLevel = $isAdminLevel ?? false;
             <?php endif ?>
         </p>
     </div>
-    <div class="row-actions">
-        <a href="<?= site_url('staff/activity-logs/export' . ($filters ? '?' . http_build_query($filters) : '')) ?>" class="button">
-            Export CSV
-        </a>
-    </div>
 </header>
 
 <form method="get" action="<?= site_url('staff/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
@@ -98,6 +93,11 @@ $isAdminLevel = $isAdminLevel ?? false;
             <span class="table-count"><?= number_format($total) ?></span>
         </div>
         <div class="table-tools">
+            <div class="table-toolbar-actions">
+                <a href="<?= site_url('staff/activity-logs/export' . ($filters ? '?' . http_build_query($filters) : '')) ?>" class="button">
+                    Export CSV
+                </a>
+            </div>
             <input 
                 type="search" 
                 class="table-search" 

@@ -15,9 +15,11 @@ $statusTransitions = [
         <h1>Institutional accounts</h1>
         <p class="muted">Institutional email repair requests submitted through the public request form.</p>
     </div>
+    <?php ob_start(); ?>
     <?php if (staff_can('ict_director', 'ict')): ?>
         <button type="button" class="button" data-modal-open="institutional-email-create">Add request</button>
     <?php endif; ?>
+    <?php $institutionalAccountToolbarActions = trim(ob_get_clean()); ?>
 </header>
 
 <?= view('components/filter_bar', [
@@ -66,6 +68,8 @@ $statusTransitions = [
         'title' => 'Institutional email repair requests',
         'count' => count($requests),
         'searchPlaceholder' => 'Search email, requester, reference...',
+        'searchFixed' => true,
+        'actionsAfterBulk' => $institutionalAccountToolbarActions,
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'institutional-email-requests-table', 'requestType' => 'institutional_email_request', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">

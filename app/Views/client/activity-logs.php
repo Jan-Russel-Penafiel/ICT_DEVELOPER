@@ -17,9 +17,6 @@ $query = static fn (array $changes = []): string => http_build_query(array_merge
         <h1>My Activity</h1>
         <p class="muted">View your own activity history and track actions recorded for your account.</p>
     </div>
-    <div class="row-actions">
-        <a href="<?= site_url('client/activity-logs/export' . ($filters ? '?' . $query() : '')) ?>" class="button">Export CSV</a>
-    </div>
 </header>
 
 <form method="get" action="<?= site_url('client/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
@@ -70,6 +67,9 @@ $query = static fn (array $changes = []): string => http_build_query(array_merge
             <span class="table-count"><?= number_format($total) ?></span>
         </div>
         <div class="table-tools">
+            <div class="table-toolbar-actions">
+                <a href="<?= site_url('client/activity-logs/export' . ($filters ? '?' . $query() : '')) ?>" class="button">Export CSV</a>
+            </div>
             <input
                 type="search"
                 class="table-search"

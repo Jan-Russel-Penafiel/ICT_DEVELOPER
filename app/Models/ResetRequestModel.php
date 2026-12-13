@@ -39,7 +39,7 @@ final class ResetRequestModel extends BaseIctModel
 
         // Chiefs also see unassigned Low Risk requests from the shared queue.
         if ($supervisedStaffIds !== null) {
-            $supervisedIds = $supervisedStaffIds === [] ? [-1] : $supervisedIds;
+            $supervisedIds = $supervisedStaffIds === [] ? [-1] : $supervisedStaffIds;
             $query->groupStart()->whereIn('ta.assigned_to_user_id', $supervisedIds);
             $user = auth()->user();
             if ($user !== null && $user->inGroup('chief_ict', 'chief_mis')) {

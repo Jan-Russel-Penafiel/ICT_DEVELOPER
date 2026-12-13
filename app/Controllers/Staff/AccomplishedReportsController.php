@@ -228,7 +228,7 @@ final class AccomplishedReportsController extends BaseController
         $displayTasks = $accomplishedTasks;
 
         return view('staff/accomplished_reports', [
-            'title' => 'Accomplished Reports',
+            'title' => 'Accomplishments',
             'staffMembers' => $staffMembers,
             'accomplishedTasks' => $displayTasks,
             'staffCounts' => $staffCounts,
