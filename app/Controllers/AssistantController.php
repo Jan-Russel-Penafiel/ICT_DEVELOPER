@@ -24,12 +24,13 @@ final class AssistantController extends BaseController
 
     public function chat(): ResponseInterface
     {
-        $question = $this->question();
+        $data = $this->submittedData();
+        $question = $this->question($data['question'] ?? null);
         if ($question instanceof ResponseInterface) {
             return $question;
         }
 
-        $history = $this->conversationHistory();
+        $history = $this->conversationHistory($data['history'] ?? []);
         if ($history instanceof ResponseInterface) {
             return $history;
         }
@@ -69,10 +70,8 @@ final class AssistantController extends BaseController
     /**
      * @return list<array{role: 'user'|'model', text: string}>|ResponseInterface
      */
-    private function conversationHistory(): array|ResponseInterface
+    private function conversationHistory(mixed $history): array|ResponseInterface
     {
-        $body = $this->request->getJSON(true);
-        $history = is_array($body) ? ($body['history'] ?? []) : [];
         if (! is_array($history) || count($history) > 8 || count($history) % 2 !== 0) {
             return $this->response->setJSON([
                 'success' => false,
@@ -114,7 +113,8 @@ final class AssistantController extends BaseController
 
     public function search(): ResponseInterface
     {
-        $query = $this->searchTerm();
+        $data = $this->submittedData();
+        $query = $this->searchTerm($data['query'] ?? $data['question'] ?? null);
         if ($query instanceof ResponseInterface) {
             return $query;
         }
@@ -141,13 +141,8 @@ final class AssistantController extends BaseController
         ]);
     }
 
-    private function question(): string|ResponseInterface
+    private function question(mixed $question): string|ResponseInterface
     {
-        $body = $this->request->getJSON(true);
-        if (! is_array($body)) {
-            $body = [];
-        }
-        $question = $body['question'] ?? $this->request->getPost('question');
         if (! is_string($question)) {
             return $this->response->setJSON([
                 'success' => false,
@@ -156,7 +151,7 @@ final class AssistantController extends BaseController
         }
 
         $question = trim($question);
-            if ($question === '' || mb_strlen($question) > 1000) {
+        if ($question === '' || mb_strlen($question) > 1000) {
             return $this->response->setJSON([
                 'success' => false,
                     'message' => 'Enter a message of 1 to 1000 characters.',
@@ -166,14 +161,8 @@ final class AssistantController extends BaseController
         return $question;
     }
 
-    private function searchTerm(): string|ResponseInterface
+    private function searchTerm(mixed $query): string|ResponseInterface
     {
-        $body = $this->request->getJSON(true);
-        if (! is_array($body)) {
-            $body = [];
-        }
-
-        $query = $body['query'] ?? $body['question'] ?? $this->request->getPost('query') ?? $this->request->getPost('question');
         if (! is_string($query)) {
             return $this->response->setJSON([
                 'success' => false,

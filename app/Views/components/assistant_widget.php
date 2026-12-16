@@ -1,7 +1,8 @@
 <?php
 $assistantIsSignedIn = auth()->loggedIn();
+$hidePortalSearch = $hidePortalSearch ?? false;
 ?>
-<?php if ($assistantIsSignedIn): ?>
+<?php if ($assistantIsSignedIn && ! $hidePortalSearch): ?>
     <section
         class="portal-search-widget"
         data-portal-search

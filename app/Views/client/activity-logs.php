@@ -19,7 +19,7 @@ $query = static fn (array $changes = []): string => http_build_query(array_merge
     </div>
 </header>
 
-<form method="get" action="<?= site_url('client/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
+<form id="activity-log-filters" method="get" action="<?= site_url('client/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
     <label>
         Module
         <select name="module">
@@ -72,10 +72,13 @@ $query = static fn (array $changes = []): string => http_build_query(array_merge
             </div>
             <input
                 type="search"
+                name="search"
+                form="activity-log-filters"
                 class="table-search"
-                placeholder="Search activity..."
-                data-table-search
-                value="<?= esc($filters['search'] ?? '') ?>"
+                aria-label="Search activity"
+                placeholder="Search activity"
+                maxlength="100"
+                value="<?= esc($filters['search'] ?? '', 'attr') ?>"
             >
         </div>
     </div>
@@ -313,31 +316,4 @@ $query = static fn (array $changes = []): string => http_build_query(array_merge
 }
 </style>
 
-<script <?= csp_script_nonce() ?>>
-document.addEventListener('DOMContentLoaded', () => {
-    const searchInput = document.querySelector('[data-table-search]');
-
-    if (searchInput) {
-        let searchTimeout;
-
-        searchInput.addEventListener('input', (event) => {
-            clearTimeout(searchTimeout);
-
-            searchTimeout = setTimeout(() => {
-                const searchValue = event.target.value.trim();
-                const url = new URL(window.location.href);
-
-                if (searchValue) {
-                    url.searchParams.set('search', searchValue);
-                } else {
-                    url.searchParams.delete('search');
-                }
-
-                url.searchParams.delete('page');
-                window.location.href = url.toString();
-            }, 500);
-        });
-    }
-});
-</script>
 <?= $this->endSection() ?>

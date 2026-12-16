@@ -85,13 +85,6 @@ final class MyTaskController extends BaseController
         }
         $builder->groupEnd();
 
-        // Apply request type filter
-        if ($requestTypeFilter === 'completed') {
-            // Don't filter by request_type for completed - we'll filter by status later
-        } elseif ($requestTypeFilter !== 'all') {
-            $builder->where('task_assignments.request_type', $requestTypeFilter);
-        }
-
         // Note: Date filtering is now handled client-side in JavaScript for better UX
         // Server-side filtering removed to allow instant filtering without page reload
 
@@ -217,14 +210,7 @@ final class MyTaskController extends BaseController
             }
         }
 
-        // Filter tasks based on request type filter
-        if ($requestTypeFilter === 'completed') {
-            $tasks = $completedTasks;
-        } elseif ($requestTypeFilter !== 'all') {
-            // Tasks are already filtered by request_type in the query
-        }
-
-        // Count tasks by type (excluding completed)
+        // Count tasks by type for the request filter tabs.
         $typeCounts = [
             'repair_request' => 0,
             'institutional_email_request' => 0,
@@ -235,14 +221,18 @@ final class MyTaskController extends BaseController
         
         foreach ($tasks as $task) {
             $type = $task['request_type'];
-            $status = strtolower($task['status']);
-            
-            // Don't count completed tasks in type counts
-            if (!in_array($status, ['completed', 'rejected', 'released', 'cancelled'], true)) {
-                if (isset($typeCounts[$type])) {
-                    $typeCounts[$type]++;
-                }
+            if (isset($typeCounts[$type])) {
+                $typeCounts[$type]++;
             }
+        }
+
+        if ($requestTypeFilter === 'completed') {
+            $tasks = $completedTasks;
+        } elseif ($requestTypeFilter !== 'all') {
+            $tasks = array_values(array_filter(
+                $tasks,
+                static fn (array $task): bool => $task['request_type'] === $requestTypeFilter
+            ));
         }
 
         // Only offer active peers who report to the same supervisor.
@@ -260,6 +250,21 @@ final class MyTaskController extends BaseController
         $visibleRequests = $pageView === 'visible'
             ? $this->getVisibleRequests($this->visibleRiskLevel())
             : [];
+        $visibleTypeCounts = [
+            'repair_request' => 0,
+            'institutional_email_request' => 0,
+            'id_request' => 0,
+            'replacement' => 0,
+            'reset' => 0,
+        ];
+        foreach ($visibleRequests as $request) {
+            $type = $request['request_type'];
+            if (isset($visibleTypeCounts[$type])) {
+                $visibleTypeCounts[$type]++;
+            }
+        }
+        $visibleTypeCounts['all'] = count($visibleRequests);
+
         if ($visibleRequestTypeFilter !== 'all') {
             $visibleRequests = array_values(array_filter(
                 $visibleRequests,
@@ -275,6 +280,7 @@ final class MyTaskController extends BaseController
             'tasks' => $tasks,
             'typeCounts' => $typeCounts,
             'completedCount' => count($completedTasks),
+            'visibleTypeCounts' => $visibleTypeCounts,
             'requestTypeFilter' => $requestTypeFilter,
             'visibleRequestTypeFilter' => $visibleRequestTypeFilter,
             'dateFilter' => $dateFilter,
@@ -474,7 +480,7 @@ final class MyTaskController extends BaseController
      */
     public function takeTask(): \CodeIgniter\HTTP\ResponseInterface
     {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $data = $this->submittedData();
 
         $rules = [
             'request_id' => 'required|integer',
@@ -652,7 +658,7 @@ final class MyTaskController extends BaseController
      */
     public function routeTask(): \CodeIgniter\HTTP\ResponseInterface
     {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $data = $this->submittedData();
 
         $rules = [
             'task_assignment_id' => 'required|integer',

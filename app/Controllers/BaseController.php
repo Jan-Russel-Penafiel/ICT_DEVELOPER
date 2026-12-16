@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use CodeIgniter\Controller;
+use CodeIgniter\HTTP\Exceptions\HTTPException;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Psr\Log\LoggerInterface;
@@ -41,6 +42,21 @@ abstract class BaseController extends Controller
 
         // Initialize RBAC service
         $this->rbac = service('rbac');
+    }
+
+    protected function submittedData(): array
+    {
+        if (! $this->request->is('json')) {
+            return $this->request->getPost();
+        }
+
+        try {
+            $data = $this->request->getJSON(true);
+        } catch (HTTPException) {
+            return [];
+        }
+
+        return is_array($data) ? $data : [];
     }
 
     /**

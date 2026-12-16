@@ -1,0 +1,75 @@
+.role-dashboard .page-heading {
+    flex-wrap: wrap;
+}
+
+.dashboard-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0 0 16px;
+    padding: 0;
+}
+
+.dashboard-metrics > div {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-width: 0;
+    padding: 12px clamp(8px, 2vw, 20px);
+    overflow-wrap: anywhere;
+}
+
+.dashboard-metrics > div + div {
+    border-inline-start: 1px solid var(--line);
+}
+
+.dashboard-metrics dt {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.dashboard-metrics a {
+    color: var(--forest-dark);
+}
+
+.dashboard-metrics dd {
+    margin: 4px 0 0;
+    font-size: 20px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+.role-dashboard .data-table {
+    min-width: 0;
+}
+
+.role-dashboard .data-table td {
+    overflow-wrap: anywhere;
+}
+
+.role-dashboard .data-table .chip {
+    white-space: normal;
+}
+
+.dashboard-breakdown :is(th, td):last-child {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 850px) {
+    .dashboard-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .role-dashboard .data-table :is(th, td) {
+        padding-inline: 10px;
+    }
+}

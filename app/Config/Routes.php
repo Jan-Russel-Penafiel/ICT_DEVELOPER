@@ -1,6 +1,7 @@
 <?php
 
 use CodeIgniter\Router\RouteCollection;
+use Config\AuthGroups;
 
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
@@ -35,6 +36,7 @@ $routes->post('repair-request', 'PublicPortal::storeRepairRequest');
 $routes->get('repair-request/(:segment)/print', 'PublicPortal::printRepair/$1');
 
 $routes->group('client', ['filter' => ['auth', 'group:requester']], static function ($routes) {
+    $routes->get('dashboard', 'DashboardController::index');
     $routes->get('requests', 'ClientRequestsController::index');
     $routes->get('activity-logs', 'ClientActivityLogsController::index');
     $routes->get('activity-logs/export', 'ClientActivityLogsController::export');
@@ -46,7 +48,10 @@ $routes->group('client', ['filter' => ['auth', 'group:requester']], static funct
 });
 
 $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($routes) {
+    $queueView = ['filter' => 'group:' . implode(',', AuthGroups::REQUEST_QUEUE_VIEW_GROUPS)];
+
     $routes->get('', 'Staff\StaffHomeController::index');
+    $routes->get('dashboard', 'DashboardController::index');
     $routes->get('triads/requests', 'Staff\TriadsRequestsController::index', ['filter' => 'group:triads']);
     $routes->post('bulk-requests/apply', 'Staff\BulkRequestController::apply', ['filter' => 'auth']);
     $routes->get('links', 'Staff\IdController::links', ['filter' => 'group:ict_director,chief_ict,chief_mis,superstaff']);
@@ -54,21 +59,21 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->post('links/(:num)/edit', 'Staff\IdController::updateLink/$1', ['filter' => 'group:ict_director']);
     $routes->post('links/(:num)/delete', 'Staff\IdController::deleteLink/$1', ['filter' => 'group:ict_director']);
     $routes->get('links/(:num)/qr', 'Staff\IdController::qr/$1', ['filter' => 'group:ict_director,ict']);
-    $routes->get('ids', 'Staff\IdController::index', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,information_system_analyst,technical_staff_ict']);
+    $routes->get('ids', 'Staff\IdController::index', $queueView);
+    $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict']);
     $routes->post('ids/(:num)/edit', 'Staff\IdController::updateRequest/$1', ['filter' => 'group:ict_director,ict']);
     $routes->post('ids/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:ict_director']);
     $routes->get('ids/export', 'Staff\IdController::export', ['filter' => 'group:ict_director,ict']);
-    $routes->get('replacements', 'Staff\IdController::replacements', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
+    $routes->get('replacements', 'Staff\IdController::replacements', $queueView);
     $routes->post('replacements', 'Staff\IdController::recordReplacement', ['filter' => 'group:ict_director,ict,id_staff']);
     $routes->post('replacements/(:num)/mark-paid', 'Staff\IdController::markReplacementPaid/$1', ['filter' => 'group:ict_director,ict,id_staff']);
     $routes->get('replacements/(:num)/receipt', 'Staff\IdController::printReplacementReceipt/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff']);
     $routes->post('replacements/(:num)/edit', 'Staff\IdController::updateReplacement/$1', ['filter' => 'group:ict_director,ict,id_staff']);
     $routes->post('replacements/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:ict_director']);
-    $routes->get('accounts', 'Staff\AccountsController::index', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('accounts', 'Staff\AccountsController::index', ['filter' => $queueView['filter'] . ',staff']);
     $routes->post('accounts/institutional-email', 'Staff\AccountsController::createInstitutionalEmailRequest', ['filter' => 'group:ict_director,ict']);
     $routes->post('accounts/institutional-email/(:num)/edit', 'Staff\AccountsController::updateInstitutionalEmailRequest/$1', ['filter' => 'group:ict_director,ict']);
-    $routes->post('accounts/institutional-email/(:num)/status', 'Staff\AccountsController::changeInstitutionalEmailStatus/$1', ['filter' => 'group:ict,chief_ict,chief_mis,superstaff,ict_director,information_system_analyst,technical_staff_ict']);
+    $routes->post('accounts/institutional-email/(:num)/status', 'Staff\AccountsController::changeInstitutionalEmailStatus/$1', ['filter' => 'group:ict,chief_ict,chief_mis,superstaff,ict_director,it_officer,information_system_analyst,technical_staff_ict']);
     $routes->post('accounts/institutional-email/(:num)/delete', 'Staff\AccountsController::deleteInstitutionalEmailRequest/$1', ['filter' => 'group:ict_director']);
     $routes->post('accounts/individual', 'Staff\AccountsController::createIndividual', ['filter' => 'group:ict_director,ict']);
     $routes->post('accounts/individual/(:num)/edit', 'Staff\AccountsController::updateIndividual/$1', ['filter' => 'group:ict_director,ict']);
@@ -85,16 +90,16 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->post('users', 'Staff\StaffAccountsController::create', ['filter' => 'group:ict_director']);
     $routes->post('users/(:num)/edit', 'Staff\StaffAccountsController::update/$1', ['filter' => 'group:ict_director']);
     $routes->post('users/(:num)/delete', 'Staff\StaffAccountsController::delete/$1', ['filter' => 'group:ict_director']);
-    $routes->get('resets', 'Staff\AccountsController::resets', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('resets/(:num)/status', 'Staff\AccountsController::changeReset/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,information_system_analyst,technical_staff_ict']);
+    $routes->get('resets', 'Staff\AccountsController::resets', $queueView);
+    $routes->post('resets/(:num)/status', 'Staff\AccountsController::changeReset/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict']);
     $routes->post('resets/(:num)/edit', 'Staff\AccountsController::updateReset/$1', ['filter' => 'group:ict_director,ict']);
     $routes->post('resets/(:num)/delete', 'Staff\AccountsController::deleteReset/$1', ['filter' => 'group:ict_director']);
-    $routes->get('repairs', 'Staff\RepairsController::index', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('repairs/(:num)/receive', 'Staff\RepairsController::receive/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('repairs/(:num)/diagnosis', 'Staff\RepairsController::diagnosis/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('repairs/(:num)/assessment', 'Staff\RepairsController::assessment/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('repairs/(:num)/conforme', 'Staff\RepairsController::conforme/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
-    $routes->post('repairs/(:num)/reject', 'Staff\RepairsController::reject/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,information_system_analyst,technical_staff_ict']);
+    $routes->get('repairs', 'Staff\RepairsController::index', $queueView);
+    $routes->post('repairs/(:num)/receive', 'Staff\RepairsController::receive/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict']);
+    $routes->post('repairs/(:num)/diagnosis', 'Staff\RepairsController::diagnosis/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict']);
+    $routes->post('repairs/(:num)/assessment', 'Staff\RepairsController::assessment/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict']);
+    $routes->post('repairs/(:num)/conforme', 'Staff\RepairsController::conforme/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict']);
+    $routes->post('repairs/(:num)/reject', 'Staff\RepairsController::reject/$1', ['filter' => 'group:ict_director,ict,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict']);
     $routes->post('repairs/(:num)/edit', 'Staff\RepairsController::update/$1', ['filter' => 'group:ict_director,ict']);
     $routes->post('repairs/(:num)/delete', 'Staff\RepairsController::delete/$1', ['filter' => 'group:ict_director']);
     $routes->get('settings', 'Staff\StaffHomeController::settings', ['filter' => 'group:ict_director']);

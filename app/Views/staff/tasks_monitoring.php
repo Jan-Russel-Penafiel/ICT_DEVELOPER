@@ -3,8 +3,11 @@
 <?php
 $tasks = $tasks ?? [];
 $staffMembers = $staffMembers ?? [];
+$staffGroups = $staffGroups ?? [];
+$teamCounts = $teamCounts ?? [];
 $staffCounts = $staffCounts ?? [];
 $tasksByStaff = $tasksByStaff ?? [];
+$roleFilter = $roleFilter ?? '';
 $staffFilter = $staffFilter ?? 'all';
 $statusFilter = $statusFilter ?? 'active';
 $monthFilter = $monthFilter ?? '';
@@ -31,49 +34,35 @@ $completedCount = $completedCount ?? 0;
     <?php $tasksMonitoringToolbarActions = trim(ob_get_clean()); ?>
 </header>
 
-<?= view('components/filter_bar', [
-    'tableId' => 'tasks-monitoring-table',
-    'ariaLabel' => 'Task filters',
-    'summary' => 'Matching tasks',
-    'count' => count($tasks),
-    'filters' => [
-        ['label' => 'Type', 'column' => 1, 'options' => [
-            ['value' => '', 'label' => 'All types'],
-            ['value' => 'ICT Service', 'label' => 'ICT Service'],
-            ['value' => 'ID Request', 'label' => 'ID Request'],
-            ['value' => 'ID Replacement', 'label' => 'ID Replacement'],
-        ]],
-        ['label' => 'Assigned To', 'column' => 2, 'options' => array_merge(
-            [['value' => '', 'label' => 'All staff']], 
-            array_map(static fn ($staff) => ['value' => $staff['username'], 'label' => staff_account_label($staff)], $staffMembers)
-        )],
-        ['label' => 'Office / Campus', 'column' => 4, 'options' => array_merge(
-            [['value' => '', 'label' => 'All offices']], 
-            array_map(static fn ($office) => ['value' => $office, 'label' => $office], 
-                array_values(array_unique(array_column($tasks, 'office'))))
-        )],
-        ['label' => 'Status', 'column' => 5, 'options' => [
-            ['value' => '', 'label' => 'All statuses'],
-            ['value' => 'Pending', 'label' => 'Pending'],
-            ['value' => 'Received', 'label' => 'Received'],
-            ['value' => 'In progress', 'label' => 'In Progress'],
-            ['value' => 'For assessment', 'label' => 'For Assessment'],
-            ['value' => 'For conforme', 'label' => 'For Conforme'],
-            ['value' => 'Completed', 'label' => 'Completed'],
-            ['value' => 'Rejected', 'label' => 'Rejected'],
-            ['value' => 'Released', 'label' => 'Released'],
-            ['value' => 'Cancelled', 'label' => 'Cancelled'],
-            ['value' => 'For printing', 'label' => 'For Printing'],
-            ['value' => 'Ready for release', 'label' => 'Ready for Release'],
-        ]],
-        ['label' => 'Priority', 'column' => 6, 'options' => [
-            ['value' => '', 'label' => 'All priorities'],
-            ['value' => 'High Priority', 'label' => 'High Priority'],
-            ['value' => 'Normal', 'label' => 'Normal'],
-        ]],
-    ],
-]) ?>
-
+<nav class="account-tabs" aria-label="Select MIT or MIS staff">
+    <a href="<?= site_url('staff/tasks-monitoring') . '?role=chief_ict' ?>"
+       class="account-tab <?= $roleFilter === 'chief_ict' ? 'is-active' : '' ?>">
+        MIT
+        <span><?= $teamCounts['chief_ict'] ?? 0 ?></span>
+    </a>
+    <a href="<?= site_url('staff/tasks-monitoring') . '?role=chief_mis' ?>"
+       class="account-tab <?= $roleFilter === 'chief_mis' ? 'is-active' : '' ?>">
+        MIS
+        <span><?= $teamCounts['chief_mis'] ?? 0 ?></span>
+    </a>
+</nav>
+<?php if (isset($staffGroups[$roleFilter])): ?>
+    <?php $teamLabel = $roleFilter === 'chief_ict' ? 'MIT' : 'MIS'; ?>
+    <nav class="account-tabs" aria-label="Filter tasks by <?= esc($teamLabel) ?> staff">
+        <a href="<?= site_url('staff/tasks-monitoring') . '?role=' . rawurlencode($roleFilter) ?>"
+           class="account-tab <?= $staffFilter === 'all' ? 'is-active' : '' ?>">
+            All <?= esc($teamLabel) ?> Staff
+            <span><?= $totalCount ?></span>
+        </a>
+        <?php foreach ($staffGroups[$roleFilter] as $staff): ?>
+            <a href="<?= site_url('staff/tasks-monitoring') . '?role=' . rawurlencode($roleFilter) . '&staff=' . rawurlencode($staff['username']) ?>"
+               class="account-tab <?= $staffFilter === $staff['username'] ? 'is-active' : '' ?>">
+                <?= esc(staff_account_label($staff)) ?>
+                <span><?= $staffCounts[$staff['user_id']] ?? 0 ?></span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
 
 
 <!-- Tasks Table -->
@@ -180,15 +169,19 @@ $completedCount = $completedCount ?? 0;
                         $monthName = $monthFilter ? date('F', mktime(0, 0, 0, (int)$monthFilter, 1)) : '';
                         $statusLabel = $statusFilter === 'active' ? 'active' : ($statusFilter === 'completed' ? 'completed' : '');
                         ?>
-                        No <?= $statusLabel ?> tasks found
-                        <?php if ($staffFilter !== 'all'): ?>
-                            for the selected staff member
+                        <?php if ($roleFilter === ''): ?>
+                            Select MIT or MIS above to view their staff tasks.
+                        <?php else: ?>
+                            No <?= $statusLabel ?> tasks found
+                            <?php if ($staffFilter !== 'all'): ?>
+                                for the selected staff member
+                            <?php endif; ?>
+                            <?php if ($monthName): ?>
+                                in <?= esc($monthName) ?> <?= esc($yearFilter) ?>
+                            <?php elseif ($yearFilter): ?>
+                                in <?= esc($yearFilter) ?>
+                            <?php endif; ?>.
                         <?php endif; ?>
-                        <?php if ($monthName): ?>
-                            in <?= esc($monthName) ?> <?= esc($yearFilter) ?>
-                        <?php elseif ($yearFilter): ?>
-                            in <?= esc($yearFilter) ?>
-                        <?php endif; ?>.
                     </td>
                 </tr>
             <?php endif; ?>
@@ -257,22 +250,6 @@ $completedCount = $completedCount ?? 0;
 .account-tab.is-active span {
     background: var(--forest);
     color: #fff;
-}
-
-/* Keep filters in single row */
-.filter-bar {
-    flex-wrap: nowrap;
-}
-
-.filter-bar label {
-    flex: 1 1 140px;
-    min-width: 0;
-}
-
-@media(max-width:1200px){
-    .filter-bar {
-        flex-wrap: wrap;
-    }
 }
 
 /* Task Type Badges */
@@ -410,7 +387,6 @@ $completedCount = $completedCount ?? 0;
 @media print {
     .table-toolbar,
     .account-tabs,
-    .panel.filter-bar,
     .row-actions,
     .button {
         display: none !important;

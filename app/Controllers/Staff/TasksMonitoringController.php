@@ -45,29 +45,32 @@ final class TasksMonitoringController extends BaseController
             return redirect()->to('staff')->with('error', 'Access denied. Only ICT Director can view this page.');
         }
 
-        // Get filters from query params
+        // Get selected team and staff from query params.
+        $roleFilter = $this->request->getGet('role') ?? '';
+        if (! in_array($roleFilter, ['chief_ict', 'chief_mis'], true)) {
+            $roleFilter = '';
+        }
         $staffFilter = $this->request->getGet('staff') ?? 'all'; // Can be 'all' or username
         $statusFilter = $this->request->getGet('status') ?? 'active';
         $monthFilter = $this->request->getGet('month') ?? '';
         $yearFilter = $this->request->getGet('year') ?? date('Y');
 
-        // Get all staff members who have tasks assigned (from task_assignments table)
-        // This ensures we only show tabs for staff who actually have tasks
-        $db = \Config\Database::connect();
-        $staffQuery = $db->query("
-            SELECT DISTINCT u.id as user_id, u.username,
-                COALESCE(NULLIF(u.full_name, ''), u.username) AS full_name,
-                (SELECT GROUP_CONCAT(agu.group SEPARATOR ',')
-                 FROM auth_groups_users agu WHERE agu.user_id = u.id) AS roles
-            FROM task_assignments ta
-            JOIN users u ON u.id = ta.assigned_to_user_id
-            WHERE ta.assignment_stage = 'staff' AND ta.deleted_at IS NULL
-            ORDER BY full_name ASC
-        ");
-        $staffMembers = $staffQuery->getResultArray();
+        // Match My Staff: include all active staff assigned to each chief.
+        $staffGroups = [];
+        foreach (['chief_ict', 'chief_mis'] as $supervisorRole) {
+            $staffGroups[$supervisorRole] = $this->profileModel->getStaffBySupervisorRole($supervisorRole);
+            usort($staffGroups[$supervisorRole], static function ($left, $right) {
+                return strcasecmp($left['full_name'], $right['full_name']);
+            });
+        }
+        $staffMembers = array_merge($staffGroups['chief_ict'], $staffGroups['chief_mis']);
+        $teamCounts = [
+            'chief_ict' => count($staffGroups['chief_ict']),
+            'chief_mis' => count($staffGroups['chief_mis']),
+        ];
 
-        // Debug: log staff members count
-        log_message('debug', 'Staff members with tasks found: ' . count($staffMembers));
+        // Debug: log staff members available for the tabs.
+        log_message('debug', 'Staff members available for task monitoring: ' . count($staffMembers));
         foreach ($staffMembers as $staff) {
             log_message('debug', 'Staff: ' . $staff['username'] . ' (ID: ' . $staff['user_id'] . ')');
         }
@@ -78,26 +81,12 @@ final class TasksMonitoringController extends BaseController
             ->where('task_assignments.assignment_stage', 'staff')
             ->distinct();
 
-        // Apply staff filter - now accepts username instead of user_id
-        if ($staffFilter !== 'all') {
-            // Find user_id by username
-            $selectedStaff = array_filter($staffMembers, function($staff) use ($staffFilter) {
-                return $staff['username'] === $staffFilter;
-            });
-            
-            if (!empty($selectedStaff)) {
-                $selectedStaff = reset($selectedStaff);
-                $builder->where('task_assignments.assigned_to_user_id', (int) $selectedStaff['user_id']);
-            } else {
-                // Invalid username, show no results
-                $builder->where('1=0', null, false);
-            }
+        // Load only tasks for the selected team.
+        $staffIds = array_column($staffGroups[$roleFilter] ?? [], 'user_id');
+        if (!empty($staffIds)) {
+            $builder->whereIn('task_assignments.assigned_to_user_id', $staffIds);
         } else {
-            // Get all staff user IDs who have tasks
-            $staffIds = array_column($staffMembers, 'user_id');
-            if (!empty($staffIds)) {
-                $builder->whereIn('task_assignments.assigned_to_user_id', $staffIds);
-            }
+            $builder->where('1=0', null, false);
         }
 
         // Apply date filters
@@ -251,8 +240,11 @@ final class TasksMonitoringController extends BaseController
 
         // Count tasks by staff
         $staffCounts = [];
+        $countType = $statusFilter === 'completed'
+            ? 'completed'
+            : ($statusFilter === 'active' ? 'active' : 'total');
         foreach ($staffMembers as $staff) {
-            $staffCounts[$staff['user_id']] = $tasksByStaff[$staff['user_id']]['total'] ?? 0;
+            $staffCounts[$staff['user_id']] = $tasksByStaff[$staff['user_id']][$countType] ?? 0;
         }
 
         // Get available years for filter
@@ -271,18 +263,40 @@ final class TasksMonitoringController extends BaseController
             $displayTasks = $allTasks;
         }
 
+        $teamStaffIds = array_map('intval', array_column($staffGroups[$roleFilter] ?? [], 'user_id'));
+        $displayTasks = $roleFilter === ''
+            ? []
+            : array_values(array_filter($displayTasks, static function ($task) use ($teamStaffIds) {
+                return in_array((int) $task['assigned_to_user_id'], $teamStaffIds, true);
+            }));
+        $totalDisplayCount = count($displayTasks);
+        if ($roleFilter !== '' && $staffFilter !== 'all') {
+            $selectedStaff = array_values(array_filter($staffGroups[$roleFilter], static function ($staff) use ($staffFilter) {
+                return $staff['username'] === $staffFilter;
+            }));
+            $selectedUserId = $selectedStaff[0]['user_id'] ?? null;
+            $displayTasks = $selectedUserId === null
+                ? []
+                : array_values(array_filter($displayTasks, static function ($task) use ($selectedUserId) {
+                    return (int) $task['assigned_to_user_id'] === (int) $selectedUserId;
+                }));
+        }
+
         return view('staff/tasks_monitoring', [
             'title' => 'Tasks Monitoring',
             'staffMembers' => $staffMembers,
+            'staffGroups' => $staffGroups,
+            'teamCounts' => $teamCounts,
             'tasks' => $displayTasks,
             'staffCounts' => $staffCounts,
             'tasksByStaff' => $tasksByStaff,
+            'roleFilter' => $roleFilter,
             'staffFilter' => $staffFilter,
             'statusFilter' => $statusFilter,
             'monthFilter' => $monthFilter,
             'yearFilter' => $yearFilter,
             'availableYears' => $availableYears,
-            'totalCount' => count($displayTasks),
+            'totalCount' => $totalDisplayCount,
             'activeCount' => count($activeTasks),
             'completedCount' => count($completedTasks),
         ]);

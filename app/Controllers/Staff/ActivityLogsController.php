@@ -6,6 +6,7 @@ namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
 use App\Services\ActivityLogService;
+use CodeIgniter\HTTP\ResponseInterface;
 
 final class ActivityLogsController extends BaseController
 {
@@ -16,97 +17,47 @@ final class ActivityLogsController extends BaseController
         $this->activityLogService = new ActivityLogService();
     }
 
-    /**
-     * Display activity logs page
-     */
     public function index(): string
     {
-        // Get filter parameters
-        $filters = [
-            'module' => $this->request->getGet('module') ?? '',
-            'action' => $this->request->getGet('action') ?? '',
-            'user_id' => $this->request->getGet('user_id') ?? '',
-            'date_from' => $this->request->getGet('date_from') ?? '',
-            'date_to' => $this->request->getGet('date_to') ?? '',
-            'search' => $this->request->getGet('search') ?? '',
-        ];
-
-        // Remove empty filters
-        $filters = array_filter($filters, fn($value) => $value !== '');
-
-        // Get page number
-        $page = max(1, (int) ($this->request->getGet('page') ?? 1));
-        $perPage = 50;
-
-        // Only the ICT Director can view all system audit logs.
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('ict_director');
-
-        // Get logs based on user role
-        if ($isAdminLevel) {
-            $data = $this->activityLogService->getFiltered($filters, $page, $perPage);
-        } else {
-            // Non-admin staff and supervisors see only their own activity logs unless supervisor-scoped.
-            $filters['user_id'] = (string) auth()->id();
-            $data = $this->activityLogService->getFiltered($filters, $page, $perPage);
-        }
-
-        // Get filter options
-        $modules = $this->activityLogService->getAvailableModules();
-        $actions = $this->activityLogService->getAvailableActions();
-        
-        // Only show user filter for admin level users
-        if ($isAdminLevel) {
-            $users = $this->activityLogService->getActiveUsers();
-        } else {
-            $users = [];
-        }
+        $isAdminLevel = $user?->inGroup('ict_director') ?? false;
+        $userId = $isAdminLevel ? null : (int) $user?->id;
+        $filters = $this->scopedFilters($userId);
+        $page = filter_var($this->request->getGet('page'), FILTER_VALIDATE_INT) ?: 1;
+        $data = $this->activityLogService->getFiltered($filters, $page, 50);
+        $this->response->noCache();
 
         return view('staff/activity-logs', [
-            'logs' => $data['logs'],
-            'total' => $data['total'],
-            'page' => $data['page'],
-            'perPage' => $data['perPage'],
-            'totalPages' => $data['totalPages'],
-            'filters' => $filters,
-            'modules' => $modules,
-            'actions' => $actions,
-            'users' => $users,
+            ...$data,
+            'filters' => $isAdminLevel ? $filters : array_diff_key($filters, ['user_id' => true]),
+            'modules' => $this->activityLogService->getAvailableModules($userId),
+            'actions' => $this->activityLogService->getAvailableActions($userId),
+            'users' => $isAdminLevel ? $this->activityLogService->getActiveUsers() : [],
             'isAdminLevel' => $isAdminLevel,
         ]);
     }
 
-    /**
-     * Export activity logs as CSV
-     */
-    public function export()
+    public function export(): ResponseInterface
     {
-        // Get filter parameters
-        $filters = [
-            'module' => $this->request->getGet('module') ?? '',
-            'action' => $this->request->getGet('action') ?? '',
-            'user_id' => $this->request->getGet('user_id') ?? '',
-            'date_from' => $this->request->getGet('date_from') ?? '',
-            'date_to' => $this->request->getGet('date_to') ?? '',
-            'search' => $this->request->getGet('search') ?? '',
-        ];
-
-        // Remove empty filters
-        $filters = array_filter($filters, fn($value) => $value !== '');
-
         $user = auth()->user();
-        $isAdminLevel = $user->inGroup('ict_director');
-        if (!$isAdminLevel) {
-            $filters['user_id'] = (string) $user->id;
-        }
-
-        $csv = $this->activityLogService->exportCsv($filters);
-        
+        $userId = $user?->inGroup('ict_director') ? null : (int) $user?->id;
+        $csv = $this->activityLogService->exportCsv($this->scopedFilters($userId));
         $filename = 'activity-logs-' . date('Y-m-d-His') . '.csv';
-        
+
         return $this->response
+            ->noCache()
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
             ->setBody($csv);
+    }
+
+    private function scopedFilters(?int $userId): array
+    {
+        $filters = activity_log_filters($this->request->getGet());
+        if ($userId !== null) {
+            $filters['user_id'] = $userId;
+        }
+
+        return $filters;
     }
 }

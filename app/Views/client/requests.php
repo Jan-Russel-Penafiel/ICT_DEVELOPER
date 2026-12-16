@@ -3,6 +3,7 @@
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
+$requestCounts = $requestCounts ?? [];
 $requestTypeFilter = $requestTypeFilter ?? 'all';
 $filterTabs = $filterTabs ?? ['all' => 'All requests'];
 ?>
@@ -19,7 +20,7 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
             href="<?= $filter === 'all' ? site_url('client/requests') : site_url('client/requests?type=' . rawurlencode($filter)) ?>"
             class="account-tab <?= $requestTypeFilter === $filter ? 'is-active' : '' ?>"
             <?= $requestTypeFilter === $filter ? 'aria-current="page"' : '' ?>
-        ><?= esc($label) ?></a>
+        ><?= esc($label) ?> <span><?= number_format((int) ($requestCounts[$filter] ?? 0)) ?></span></a>
     <?php endforeach ?>
 </nav>
 
@@ -155,6 +156,21 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
 .client-request-tabs .account-tab.is-active {
     border-bottom-color: var(--forest);
     color: var(--forest-dark);
+}
+
+.client-request-tabs .account-tab span {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #e7f2eb;
+    color: var(--forest-dark);
+    font-size: 11px;
+}
+
+.client-request-tabs .account-tab.is-active span {
+    background: var(--forest);
+    color: #fff;
 }
 
 .client-request-modal {

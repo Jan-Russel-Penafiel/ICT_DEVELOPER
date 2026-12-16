@@ -10,7 +10,7 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 <header class="page-heading">
     <div>
         <h1>Request supervision</h1>
-        <p class="muted">Review incoming requests and assign each one to the Chief - Information Communication Technology or Chief - Management Information System.</p>
+        <p class="muted">Review incoming requests and assign each one to the Chief - ICT or Chief - MIS</p>
     </div>
 </header>
 

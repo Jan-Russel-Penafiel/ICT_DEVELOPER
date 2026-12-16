@@ -8,6 +8,18 @@ use CodeIgniter\Shield\Config\AuthGroups as ShieldAuthGroups;
 
 class AuthGroups extends ShieldAuthGroups
 {
+    public const REQUEST_QUEUE_VIEW_GROUPS = [
+        'ict_director',
+        'ict',
+        'id_staff',
+        'chief_ict',
+        'chief_mis',
+        'superstaff',
+        'it_officer',
+        'information_system_analyst',
+        'technical_staff_ict',
+    ];
+
     public string $defaultGroup = 'requester';
 
     public array $groups = [

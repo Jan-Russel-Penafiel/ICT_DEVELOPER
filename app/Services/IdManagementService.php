@@ -427,12 +427,12 @@ final class IdManagementService
             'student_no' => trim((string) $data['student_no']),
             'first_name' => trim((string) $data['first_name']),
             'last_name' => trim((string) $data['last_name']),
-            'middle_name' => trim((string) $data['middle_name']) ?: null,
+            'middle_name' => trim((string) ($data['middle_name'] ?? '')) ?: null,
             'program_strand' => trim((string) $data['program_strand']),
             'year_level' => trim((string) $data['year_level']),
             'section' => trim((string) $data['section']),
             'contact_no' => trim((string) $data['contact_no']),
-            'email' => trim((string) $data['email']) ?: null,
+            'email' => trim((string) ($data['email'] ?? '')) ?: null,
         ];
     }
     

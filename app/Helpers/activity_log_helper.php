@@ -23,33 +23,55 @@ if (!function_exists('log_activity')) {
         ?int $userId = null
     ): bool {
         try {
-            $service = new ActivityLogService();
-            $request = service('request');
-            
-            // Use provided user ID or get from auth
-            if ($userId === null && auth()->loggedIn()) {
-                $userId = auth()->id();
-            }
-            
-            // Don't log if no user ID
-            if ($userId === null) {
+            $userId ??= (int) auth()->id();
+            if ($userId <= 0) {
                 return false;
             }
-            
-            return $service->log(
+
+            if ((new ActivityLogService())->log(
                 $userId,
                 $action,
                 $module,
                 $description,
                 $recordId,
-                $request
-            );
-        } catch (\Exception $e) {
-            // Log error but don't break the application
-            log_message('error', 'Activity log failed: ' . $e->getMessage());
-            return false;
+                service('request')
+            )) {
+                return true;
+            }
+
+            log_message('error', 'Activity log insert failed.');
+        } catch (\Throwable $exception) {
+            log_message('error', 'Activity log failed ({exceptionType}).', ['exceptionType' => $exception::class]);
+        }
+
+        return false;
+    }
+}
+
+function activity_log_filters(array $query): array
+{
+    $filters = [];
+    foreach (['module' => 50, 'action' => 100, 'search' => 100] as $key => $maxLength) {
+        $value = $query[$key] ?? null;
+        if (is_string($value) && trim($value) !== '') {
+            $filters[$key] = mb_substr(trim($value), 0, $maxLength);
         }
     }
+
+    foreach (['date_from', 'date_to'] as $key) {
+        $value = $query[$key] ?? null;
+        if (is_string($value) && preg_match('/^([1-9][0-9]{3})-([0-9]{2})-([0-9]{2})$/D', $value, $parts)
+            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            $filters[$key] = $value;
+        }
+    }
+
+    $userId = $query['user_id'] ?? null;
+    if (is_string($userId) && filter_var($userId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false) {
+        $filters['user_id'] = (string) (int) $userId;
+    }
+
+    return $filters;
 }
 
 if (!function_exists('get_user_role_display')) {

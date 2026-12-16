@@ -15,7 +15,7 @@ final class StaffOnlyFilter implements FilterInterface
         $user = auth()->user();
 
         if ($user !== null && $user->inGroup('requester')) {
-            return redirect()->to(site_url('client/requests'));
+            return redirect()->to(site_url('client/dashboard'));
         }
 
         return null;

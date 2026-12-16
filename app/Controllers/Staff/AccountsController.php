@@ -50,7 +50,7 @@ final class AccountsController extends BaseController
         }
 
         try {
-            $reference = $this->publicPortal->createInstitutionalEmailRequest($data);
+            $reference = $this->publicPortal->createInstitutionalEmailRequest($data, submittedByStaff: true);
         } catch (RuntimeException $exception) {
             return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'institutional-email-create');
         }

@@ -70,7 +70,14 @@ class Auth extends ShieldAuth
     public bool $allowMagicLinkLogins = false;
 
     public array $redirects = [
-        'register' => '/', 'login' => 'staff', 'logout' => 'login',
+        'register' => '/', 'login' => 'staff/dashboard', 'logout' => 'login',
         'force_reset' => 'staff', 'permission_denied' => 'staff', 'group_denied' => 'staff',
     ];
+
+    public function loginRedirect(): string
+    {
+        session()->removeTempdata('beforeLoginUrl');
+
+        return site_url(auth()->user()?->inGroup('requester') ? 'client/dashboard' : 'staff/dashboard');
+    }
 }

@@ -11,6 +11,12 @@ CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-acco
    `php spark shield:user create -n ict-director -e ict-director@your-school.edu -g ict_director`
 5. Sign in as the ICT Director and open **Staff Accounts** to create additional staff accounts.
 
+Existing installations should back up the database and run `php spark migrate --all` before serving the updated code. The migration copies legacy portal settings into `ict_settings` and keeps the source rows. If you roll the code back after editing settings, restore the settings from a backup or copy the current values back to the legacy storage before resuming writes.
+
+## Role dashboards
+
+After password or Google sign-in, clients land at `/client/dashboard` and staff land at `/staff/dashboard`, including when they started from another protected page. The **Dashboard** navigation link returns to the overview from any signed-in page. Clients see their own requests. ICT Directors, Triads, and Super Staff see service queue summaries. The other staff roles see their own assignments, including supervisor assignments for the ICT and MIS chiefs. Each dashboard shows open and closed requests, recent status, and unread notifications.
+
 ## Support Chat and portal search
 
 The signed-in search bar searches repair requests, institutional email requests, password-reset tickets, Campus ID registrations, and replacement requests directly in the application database. Clients search their own requests; regular staff search assigned work; supervisors search their supervised staff's work and eligible low-risk queue records; ICT Directors, Triads, and superstaff can search broader queues. Search results link to the matching page with the record highlighted. Internal search terms and record data are not sent to Gemini.

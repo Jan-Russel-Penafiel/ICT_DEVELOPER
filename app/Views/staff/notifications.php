@@ -19,11 +19,6 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
         <button type="button" class="button secondary" id="enable-desktop-notifications">
             Enable Desktop Alerts
         </button>
-        <?php if (!empty($notifications)): ?>
-            <button type="button" class="button" id="mark-all-read">
-                Mark All as Read
-            </button>
-        <?php endif; ?>
     </div>
 </header>
 
@@ -41,7 +36,8 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
             'tableId' => 'notifications-table',
             'title' => 'Notifications',
             'count' => count($notifications),
-            'searchPlaceholder' => 'Search notifications'
+            'searchPlaceholder' => 'Search notifications',
+            'leadingToolbar' => '<button type="button" class="button" id="mark-all-read">Mark All as Read</button>',
         ]) ?>
         <div class="table-wrap">
             <table id="notifications-table" class="data-table">

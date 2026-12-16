@@ -4,6 +4,7 @@
 $tasks = $tasks ?? [];
 $typeCounts = $typeCounts ?? [];
 $completedCount = $completedCount ?? 0;
+$visibleTypeCounts = $visibleTypeCounts ?? [];
 $requestTypeFilter = $requestTypeFilter ?? 'all';
 $pageView = $pageView ?? 'tasks';
 $canViewVisibleRequests = $canViewVisibleRequests ?? true;
@@ -89,31 +90,31 @@ $taskRequestPages = [
 <nav class="account-tabs" aria-label="Task type views">
     <a href="<?= site_url('staff/my-task') ?>" 
        class="account-tab <?= $requestTypeFilter === 'all' || !$requestTypeFilter ? 'is-active' : '' ?>">
-        All Tasks
+       All Tasks <span><?= number_format(array_sum($typeCounts)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?type=repair_request') ?>" 
        class="account-tab <?= $requestTypeFilter === 'repair_request' ? 'is-active' : '' ?>">
-        ICT Service Requests
+        ICT Service Requests <span><?= number_format((int) ($typeCounts['repair_request'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?type=institutional_email_request') ?>"
        class="account-tab <?= $requestTypeFilter === 'institutional_email_request' ? 'is-active' : '' ?>">
-        Institutional Email Repairs
+        Institutional Email Repairs <span><?= number_format((int) ($typeCounts['institutional_email_request'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?type=id_request') ?>" 
        class="account-tab <?= $requestTypeFilter === 'id_request' ? 'is-active' : '' ?>">
-        ID Queue
+        ID Queue <span><?= number_format((int) ($typeCounts['id_request'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?type=replacement') ?>" 
        class="account-tab <?= $requestTypeFilter === 'replacement' ? 'is-active' : '' ?>">
-        Lost-ID Replacements
+        Lost-ID Replacements <span><?= number_format((int) ($typeCounts['replacement'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?type=reset') ?>"
        class="account-tab <?= $requestTypeFilter === 'reset' ? 'is-active' : '' ?>">
-        Password Resets
+        Password Resets <span><?= number_format((int) ($typeCounts['reset'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?type=completed') ?>" 
        class="account-tab <?= $requestTypeFilter === 'completed' ? 'is-active' : '' ?>">
-        Completed Tasks
+        Completed Tasks <span><?= number_format((int) $completedCount) ?></span>
     </a>
 </nav>
 
@@ -283,32 +284,32 @@ $taskRequestPages = [
     <a href="<?= site_url('staff/my-task?view=visible') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'all' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'all' ? 'aria-current="page"' : '' ?>>
-        All Requests
+        All Requests <span><?= number_format((int) ($visibleTypeCounts['all'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?view=visible&visible_type=repair_request') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'repair_request' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'repair_request' ? 'aria-current="page"' : '' ?>>
-        ICT Service Requests
+        ICT Service Requests <span><?= number_format((int) ($visibleTypeCounts['repair_request'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?view=visible&visible_type=institutional_email_request') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'institutional_email_request' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'institutional_email_request' ? 'aria-current="page"' : '' ?>>
-        Institutional Email Repairs
+        Institutional Email Repairs <span><?= number_format((int) ($visibleTypeCounts['institutional_email_request'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?view=visible&visible_type=id_request') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'id_request' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'id_request' ? 'aria-current="page"' : '' ?>>
-        ID Queue
+        ID Queue <span><?= number_format((int) ($visibleTypeCounts['id_request'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?view=visible&visible_type=replacement') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'replacement' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'replacement' ? 'aria-current="page"' : '' ?>>
-        Lost-ID Replacements
+        Lost-ID Replacements <span><?= number_format((int) ($visibleTypeCounts['replacement'] ?? 0)) ?></span>
     </a>
     <a href="<?= site_url('staff/my-task?view=visible&visible_type=reset') ?>"
        class="account-tab <?= $visibleRequestTypeFilter === 'reset' ? 'is-active' : '' ?>"
        <?= $visibleRequestTypeFilter === 'reset' ? 'aria-current="page"' : '' ?>>
-        Password Resets
+        Password Resets <span><?= number_format((int) ($visibleTypeCounts['reset'] ?? 0)) ?></span>
     </a>
 </nav>
 

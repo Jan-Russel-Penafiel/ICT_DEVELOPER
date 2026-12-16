@@ -205,7 +205,7 @@ final class SystemAssistantService
             'mis_chairperson',
             'superstaff'
         );
-        $campusId = $campusScoped ? ($profileModel->campusIdForUser($userId) ?? -1) : null;
+        $campusId = $campusScoped ? $profileModel->campusScopeForUser($userId) : null;
 
         $specifications = [
             [

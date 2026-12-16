@@ -117,11 +117,32 @@ final class PublicPortalService
         $now = date('Y-m-d H:i:s'); $reference = 'ID-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $db = db_connect(); $db->transBegin();
         try {
-            $requesterName = trim((string) $data['first_name'] . ' ' . (string) ($data['middle_name'] ?? '') . ' ' . (string) $data['last_name']);
+            $middleName = trim((string) ($data['middle_name'] ?? ''));
+            $requesterName = implode(' ', array_filter([
+                trim((string) $data['first_name']),
+                $middleName,
+                trim((string) $data['last_name']),
+            ], static fn (string $name): bool => $name !== ''));
             $requesterUserId = $this->clientAccounts->resolveForSubmission((string) $data['account_email'], $requesterName);
-            $studentId = $this->students->insert(['student_no'=>$studentNo,'first_name'=>trim((string) $data['first_name']),'last_name'=>trim((string) $data['last_name']),'middle_name'=>trim((string) $data['middle_name']) ?: null,'campus_id'=>$link['campus_id'],'program_strand'=>trim((string) $data['program_strand']),'year_level'=>trim((string) $data['year_level']),'section'=>trim((string) $data['section']),'contact_no'=>trim((string) $data['contact_no']),'email'=>trim((string) $data['email']) ?: null,'photo_path'=>$photoPath,'consent_at'=>$now], true);
+            $studentId = $this->students->insert([
+                'student_no' => $studentNo,
+                'first_name' => trim((string) $data['first_name']),
+                'last_name' => trim((string) $data['last_name']),
+                'middle_name' => $middleName !== '' ? $middleName : null,
+                'campus_id' => $link['campus_id'],
+                'program_strand' => trim((string) $data['program_strand']),
+                'year_level' => trim((string) $data['year_level']),
+                'section' => trim((string) $data['section']),
+                'contact_no' => trim((string) $data['contact_no']),
+                'email' => trim((string) ($data['email'] ?? '')) ?: null,
+                'photo_path' => $photoPath,
+                'consent_at' => $now,
+            ], true);
+            if ($studentId === false) {
+                throw new RuntimeException('Your registration could not be submitted. Please try again.');
+            }
             $requestId = $this->idRequests->insert(['student_id'=>$studentId,'requester_user_id'=>$requesterUserId,'registration_link_id'=>$link['id'],'reference_no'=>$reference,'type'=>'new','status'=>'submitted'], true);
-            if ($studentId === false || $requestId === false) {
+            if ($requestId === false) {
                 throw new RuntimeException('Your registration could not be submitted. Please try again.');
             }
             $this->statusLogs->record('id_request', (int) $requestId, 'submitted');
@@ -134,7 +155,7 @@ final class PublicPortalService
         }
         $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'id_request', [
             'request_no' => $reference,
-            'requester_name' => trim((string) $data['first_name'] . ' ' . (string) ($data['middle_name'] ?? '') . ' ' . (string) $data['last_name']),
+            'requester_name' => $requesterName,
         ]);
         return $reference;
     }
@@ -229,13 +250,13 @@ final class PublicPortalService
         return $reference;
     }
 
-    public function createInstitutionalEmailRequest(array $data): string
+    public function createInstitutionalEmailRequest(array $data, bool $submittedByStaff = false): string
     {
         $reference = 'IER-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $db = db_connect();
         $db->transBegin();
         try {
-            $requesterUserId = $this->clientAccounts->resolveForSubmission(
+            $requesterUserId = $submittedByStaff ? null : $this->clientAccounts->resolveForSubmission(
                 (string) $data['account_email'],
                 trim((string) $data['client_name'])
             );

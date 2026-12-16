@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Model;
 
 final class ActivityLogModel extends Model
@@ -55,163 +56,110 @@ final class ActivityLogModel extends Model
     protected $beforeDelete = [];
     protected $afterDelete = [];
 
-    /**
-     * Get all activity logs with user information
-     */
     public function getAllWithUsers(int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
-            ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
-            ->groupBy('activity_logs.id')
-            ->orderBy('activity_logs.created_at', 'DESC')
-            ->orderBy('activity_logs.id', 'DESC')
-            ->limit($limit, $offset)
-            ->findAll();
+        return $this->getFiltered([], $limit, $offset);
     }
 
-    /**
-     * Get activity logs for specific user groups
-     */
     public function getByUserGroups(array $groups, int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
-            ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
-            ->whereIn('auth_groups_users.group', $groups)
-            ->groupBy('activity_logs.id')
-            ->orderBy('activity_logs.created_at', 'DESC')
-            ->orderBy('activity_logs.id', 'DESC')
-            ->limit($limit, $offset)
-            ->findAll();
+        return $groups === [] ? [] : $this->getFiltered(['groups' => $groups], $limit, $offset);
     }
 
-    /**
-     * Get activity logs by module
-     */
     public function getByModule(string $module, int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
-            ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
-            ->where('activity_logs.module', $module)
-            ->groupBy('activity_logs.id')
-            ->orderBy('activity_logs.created_at', 'DESC')
-            ->orderBy('activity_logs.id', 'DESC')
-            ->limit($limit, $offset)
-            ->findAll();
+        return $this->getFiltered(['module' => $module], $limit, $offset);
     }
 
-    /**
-     * Get activity logs by user
-     */
     public function getByUser(int $userId, int $limit = 100, int $offset = 0): array
     {
-        return $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
-            ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
-            ->where('activity_logs.user_id', $userId)
-            ->groupBy('activity_logs.id')
-            ->orderBy('activity_logs.created_at', 'DESC')
-            ->orderBy('activity_logs.id', 'DESC')
-            ->limit($limit, $offset)
-            ->findAll();
+        return $this->getFiltered(['user_id' => $userId], $limit, $offset);
     }
 
-    /**
-     * Get activity logs with filters
-     */
     public function getFiltered(array $filters = [], int $limit = 100, int $offset = 0): array
     {
-        $builder = $this->select('activity_logs.*, users.username, COALESCE(NULLIF(users.full_name, \'\'), users.username) AS full_name, auth_identities.secret as email, GROUP_CONCAT(DISTINCT auth_groups_users.group SEPARATOR \',\') AS roles')
-            ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left');
-
-        if (!empty($filters['module'])) {
-            $builder->where('activity_logs.module', $filters['module']);
-        }
-
-        if (!empty($filters['action'])) {
-            $builder->where('activity_logs.action', $filters['action']);
-        }
-
-        if (!empty($filters['user_id'])) {
-            $builder->where('activity_logs.user_id', $filters['user_id']);
-        }
-
-        if (!empty($filters['date_from'])) {
-            $builder->where('activity_logs.created_at >=', $filters['date_from']);
-        }
-
-        if (!empty($filters['date_to'])) {
-            $builder->where('activity_logs.created_at <=', $filters['date_to'] . ' 23:59:59');
-        }
-
-        if (!empty($filters['search'])) {
-            $searchTerm = mb_substr(trim((string) $filters['search']), 0, 100);
-            $builder->groupStart()
-                ->like('activity_logs.description', $searchTerm)
-                ->orLike('auth_identities.secret', $searchTerm)
-                ->orLike('users.username', $searchTerm)
-                ->orLike('users.full_name', $searchTerm)
-                ->orLike('auth_groups_users.group', $searchTerm)
-                ->groupEnd();
-        }
-
-        return $builder->groupBy('activity_logs.id')
+        return $this->selectActor($this->filteredQuery($filters)->select('activity_logs.*'))
             ->orderBy('activity_logs.created_at', 'DESC')
             ->orderBy('activity_logs.id', 'DESC')
             ->limit($limit, $offset)
-            ->findAll();
+            ->get()
+            ->getResultArray();
     }
 
-    /**
-     * Count filtered logs
-     */
     public function countFiltered(array $filters = []): int
     {
-        $builder = $this->builder()
-            ->select('COUNT(DISTINCT activity_logs.id) AS total', false)
-            ->join('users', 'users.id = activity_logs.user_id', 'left')
-            ->join('auth_identities', 'auth_identities.user_id = users.id AND auth_identities.type = "email_password"', 'left')
-            ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left');
+        return $this->filteredQuery($filters)->countAllResults();
+    }
 
-        if (!empty($filters['module'])) {
-            $builder->where('activity_logs.module', $filters['module']);
+    public function getActiveUsers(): array
+    {
+        $builder = $this->db->table('users actor')
+            ->select('actor.id')
+            ->whereIn('actor.id', $this->db->table($this->table)->select('user_id'))
+            ->orderBy('actor.username', 'ASC');
+
+        return $this->selectActor($builder)->get()->getResultArray();
+    }
+
+    private function selectActor(BaseBuilder $builder): BaseBuilder
+    {
+        $roles = $this->db->table('auth_groups_users membership')
+            ->select('GROUP_CONCAT(DISTINCT membership.' . $this->db->escapeIdentifiers('group') . ')', false)
+            ->where('membership.user_id = actor.id', null, false);
+        $email = $this->emailIdentities()
+            ->selectMin('email_identity.secret')
+            ->where('email_identity.user_id = actor.id', null, false);
+
+        return $builder->select("actor.username, COALESCE(NULLIF(actor.full_name, ''), actor.username) AS full_name")
+            ->selectSubquery($email, 'email')
+            ->selectSubquery($roles, 'roles');
+    }
+
+    private function emailIdentities(): BaseBuilder
+    {
+        return $this->db->table('auth_identities email_identity')->where('email_identity.type', 'email_password');
+    }
+
+    private function filteredQuery(array $filters): BaseBuilder
+    {
+        $builder = $this->db->table($this->table)
+            ->join('users actor', 'actor.id = activity_logs.user_id', 'left');
+
+        foreach (['module', 'action', 'user_id'] as $field) {
+            if (isset($filters[$field])) {
+                $builder->where('activity_logs.' . $field, $filters[$field]);
+            }
         }
 
-        if (!empty($filters['action'])) {
-            $builder->where('activity_logs.action', $filters['action']);
+        if (! empty($filters['groups'])) {
+            $members = $this->db->table('auth_groups_users')
+                ->select('user_id')
+                ->whereIn('group', $filters['groups']);
+            $builder->whereIn('activity_logs.user_id', $members);
         }
 
-        if (!empty($filters['user_id'])) {
-            $builder->where('activity_logs.user_id', $filters['user_id']);
-        }
-
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
             $builder->where('activity_logs.created_at >=', $filters['date_from']);
         }
 
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
             $builder->where('activity_logs.created_at <=', $filters['date_to'] . ' 23:59:59');
         }
 
-        if (!empty($filters['search'])) {
-            $searchTerm = mb_substr(trim((string) $filters['search']), 0, 100);
+        if (isset($filters['search']) && trim($filters['search']) !== '') {
+            $term = mb_substr(trim($filters['search']), 0, 100);
+            $emailMatches = $this->emailIdentities()->select('email_identity.user_id')->like('email_identity.secret', $term);
+            $roleMatches = $this->db->table('auth_groups_users')->select('user_id')->like('group', $term);
+
             $builder->groupStart()
-                ->like('activity_logs.description', $searchTerm)
-                ->orLike('auth_identities.secret', $searchTerm)
-                ->orLike('users.username', $searchTerm)
-                ->orLike('users.full_name', $searchTerm)
-                ->orLike('auth_groups_users.group', $searchTerm)
+                ->like('activity_logs.description', $term)
+                ->orLike('actor.username', $term)
+                ->orLike('actor.full_name', $term)
+                ->orWhereIn('activity_logs.user_id', $emailMatches)
+                ->orWhereIn('activity_logs.user_id', $roleMatches)
                 ->groupEnd();
         }
 
-        return (int) ($builder->get()->getRow()->total ?? 0);
+        return $builder;
     }
 }

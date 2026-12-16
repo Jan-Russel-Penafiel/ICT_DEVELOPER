@@ -12,25 +12,7 @@ final class StaffHomeController extends BaseController
     public function __construct(private readonly SettingsService $settingsService = new SettingsService()) {}
     public function index(): \CodeIgniter\HTTP\RedirectResponse
     {
-        $user = auth()->user();
-
-        if ($user->inGroup('triads')) {
-            return redirect()->to(site_url('staff/triads/requests'));
-        }
-
-        if ($user->inGroup('ict_director')) {
-            return redirect()->to(site_url('staff/accomplished-reports'));
-        }
-
-        if ($user->inGroup('superstaff')) {
-            return redirect()->to(site_url('staff/ids'));
-        }
-
-        if ($user->inGroup('chief_ict', 'chief_mis')) {
-            return redirect()->to(site_url('staff/my-staff'));
-        }
-
-        return redirect()->to(site_url('staff/my-task'));
+        return redirect()->to(site_url('staff/dashboard'));
     }
     public function settings(): string { return view('staff/settings', ['settings'=>$this->settingsService->settings()]); }
     public function saveSettings()

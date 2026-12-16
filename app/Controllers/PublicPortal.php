@@ -29,6 +29,8 @@ final class PublicPortal extends BaseController
             'student_no'     => 'required|max_length[50]',
             'first_name'     => 'required|max_length[80]',
             'last_name'      => 'required|max_length[80]',
+            'middle_name'    => 'permit_empty|max_length[80]',
+            'email'          => 'permit_empty|valid_email|max_length[160]',
             'program_strand' => 'required|max_length[120]',
             'year_level'     => 'required|max_length[30]',
             'section'        => 'required|max_length[50]',

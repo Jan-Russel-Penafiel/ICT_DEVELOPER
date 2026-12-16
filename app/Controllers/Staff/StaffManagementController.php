@@ -127,7 +127,7 @@ final class StaffManagementController extends BaseController
      */
     public function addStaff(): \CodeIgniter\HTTP\ResponseInterface
     {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $data = $this->submittedData();
         $user = auth()->user();
 
         $rules = [
@@ -200,12 +200,12 @@ final class StaffManagementController extends BaseController
      */
     public function createStaffAccount(): \CodeIgniter\HTTP\ResponseInterface
     {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $data = $this->submittedData();
         $user = auth()->user();
 
         $tables = config('Auth')->tables;
         $rules = [
-            'username' => 'required|min_length[3]|max_length[50]|is_unique[' . $tables['users'] . '.username]',
+            'username' => 'required|min_length[3]|max_length[30]|is_unique[' . $tables['users'] . '.username]',
             'email' => 'required|valid_email|is_unique[' . $tables['identities'] . '.secret]',
             'password' => 'required|min_length[8]',
             'role' => 'required|in_list[' . implode(',', array_keys(self::ASSIGNABLE_STAFF_ROLES)) . ']',

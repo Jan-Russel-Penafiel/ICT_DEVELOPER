@@ -166,12 +166,10 @@ final class BulkRequestController extends BaseController
         }
 
         return match ($type) {
-            'id_request' => staff_can('ict_director', 'ict', 'id_staff')
-                || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
-            'replacement' => staff_can('ict_director', 'ict', 'id_staff')
-                || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
+            'id_request', 'replacement' => staff_can('ict_director', 'ict', 'id_staff')
+                || $user->inGroup('chief_ict', 'chief_mis', 'it_officer', 'information_system_analyst', 'technical_staff_ict'),
             'reset', 'institutional_email_request' => staff_can('ict_director', 'ict')
-                || $user->inGroup('chief_ict', 'chief_mis', 'information_system_analyst', 'technical_staff_ict'),
+                || $user->inGroup('chief_ict', 'chief_mis', 'it_officer', 'information_system_analyst', 'technical_staff_ict'),
             'repair' => $this->can('repairs.update'),
             default => false,
         };

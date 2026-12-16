@@ -5,6 +5,8 @@ namespace Config;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Exceptions\FrameworkException;
 use CodeIgniter\HotReloader\HotReloader;
+use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\Shield\Entities\User;
 
 /*
  * --------------------------------------------------------------------
@@ -54,4 +56,17 @@ Events::on('pre_system', static function (): void {
             });
         }
     }
+});
+
+Events::on('login', static function (User $user): void {
+    $request = service('request');
+    $description = $request instanceof IncomingRequest && $request->getPath() === 'auth/google/callback'
+        ? 'Signed in with Google'
+        : 'Signed in';
+
+    log_activity('login', 'auth', $description, null, (int) $user->id);
+});
+
+Events::on('logout', static function (User $user): void {
+    log_activity('logout', 'auth', 'Signed out', null, (int) $user->id);
 });

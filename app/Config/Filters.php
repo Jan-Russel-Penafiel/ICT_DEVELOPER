@@ -4,7 +4,7 @@ namespace Config;
 
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
-use CodeIgniter\Filters\CSRF;
+use App\Filters\PortalCsrfFilter;
 use CodeIgniter\Filters\DebugToolbar;
 use CodeIgniter\Filters\ForceHTTPS;
 use CodeIgniter\Filters\Honeypot;
@@ -25,7 +25,7 @@ class Filters extends BaseFilters
      * or [filter_name => [classname1, classname2, ...]]
      */
     public array $aliases = [
-        'csrf'          => CSRF::class,
+        'csrf'          => PortalCsrfFilter::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
@@ -88,7 +88,12 @@ class Filters extends BaseFilters
         'after' => [
             // 'honeypot',
             'securityheaders',
-            'activitylog',
+            'activitylog' => ['except' => [
+                'login', 'login/*', 'logout', 'auth/google', 'auth/google/*',
+                'client/activity-logs', 'staff/activity-logs',
+                'client/notifications/unread-count', 'client/notifications/recent',
+                'staff/notifications/unread-count', 'staff/notifications/recent',
+            ]],
         ],
     ];
 

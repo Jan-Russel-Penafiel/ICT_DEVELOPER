@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filters;
 
 use CodeIgniter\Filters\FilterInterface;
+use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -19,30 +20,42 @@ final class ActivityLogFilter implements FilterInterface
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
-        unset($arguments);
-
-        if (! auth()->loggedIn()) {
+        if (! $request instanceof IncomingRequest) {
             return;
         }
 
-        $path = trim($request->getUri()->getPath(), '/');
-
+        $path = trim($request->getPath(), '/');
+        $status = $response->getStatusCode();
         $method = strtoupper($request->getMethod());
-        $action = match ($method) {
-            'GET', 'HEAD' => 'viewed',
-            'POST' => 'submitted',
-            'PUT', 'PATCH' => 'updated',
-            'DELETE' => 'deleted',
-            default => 'accessed',
+        $action = match (true) {
+            $status >= 400 => 'failed',
+            $status === 200 && str_ends_with($path, '/activity-logs/export') => 'exported',
+            default => match ($method) {
+                'GET', 'HEAD' => 'viewed',
+                'POST' => 'submitted',
+                'PUT', 'PATCH' => 'updated',
+                'DELETE' => 'deleted',
+                default => 'accessed',
+            },
         };
 
         $segments = explode('/', $path);
-        $module = $segments[0] === 'staff' ? ($segments[1] ?? 'staff') : ($segments[0] ?: 'home');
+        $module = match ($segments[0]) {
+            'staff', 'client' => $segments[1] ?? $segments[0],
+            '' => 'home',
+            default => $segments[0],
+        };
+
+        $loggedPath = match ($segments[0]) {
+            'register' => '/register/[link]',
+            'repair-request' => count($segments) > 1 ? '/repair-request/[reference]/print' : '/repair-request',
+            default => '/' . $path,
+        };
 
         log_activity(
             $action,
-            substr($module, 0, 50),
-            $method . ' ' . ($path === '' ? '/' : '/' . $path) . ' (' . $response->getStatusCode() . ')'
+            mb_substr($module, 0, 50),
+            $method . ' ' . mb_substr($loggedPath, 0, 512) . ' (' . $status . ')'
         );
     }
 }

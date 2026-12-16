@@ -8,6 +8,7 @@ use App\Controllers\BaseController;
 use App\Services\TaskManagerService;
 use App\Models\TaskAssignmentModel;
 use App\Models\StaffProfileModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 /**
  * TaskAssignmentController
@@ -246,7 +247,7 @@ final class TaskAssignmentController extends BaseController
                     throw new \RuntimeException((string) ($result['message'] ?? 'Assignment failed.'));
                 }
                 $succeeded[] = $id;
-            } catch (\RuntimeException $exception) {
+            } catch (PageNotFoundException | \RuntimeException $exception) {
                 $failed[$id] = $exception->getMessage();
             }
         }
@@ -276,16 +277,7 @@ final class TaskAssignmentController extends BaseController
      */
     public function assign(): \CodeIgniter\HTTP\ResponseInterface
     {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
-        if (! is_array($data)) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Invalid assignment request.',
-            ])->setStatusCode(400);
-        }
-
-        // Log incoming data for debugging
-        log_message('debug', 'Task Assignment Request Data: ' . json_encode($data));
+        $data = $this->submittedData();
 
         // Map request type to internal format if needed
         $hasRequestType = isset($data['request_type']);
@@ -330,14 +322,21 @@ final class TaskAssignmentController extends BaseController
         }
 
         $action = $data['action'] ?? 'assign_supervisor';
-        $requestId = (int) ($data['request_id'] ?? 0);
-        $assignedToUserId = isset($data['assigned_to_user_id']) ? (int) $data['assigned_to_user_id'] : 0;
+        $requestId = filter_var($data['request_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $assignedToUserId = filter_var($data['assigned_to_user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $notes = $data['assignment_notes'] ?? null;
         $requestType = $data['request_type'] ?? 'repair_request';
         $riskLevel = isset($data['risk_level']) && in_array($data['risk_level'], ['high', 'low'], true)
             ? $data['risk_level']
             : null;
         $user = auth()->user();
+
+        if ($requestId === false || ($notes !== null && (! is_string($notes) || mb_strlen($notes) > 1000))) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Choose a valid request and keep assignment notes within 1,000 characters.',
+            ])->setStatusCode(400);
+        }
 
         if (in_array($action, ['assign_staff', 'assign_visible_staff'], true)) {
             if ($user === null || ! $user->inGroup('chief_ict', 'chief_mis')) {
@@ -402,22 +401,27 @@ final class TaskAssignmentController extends BaseController
             ])->setStatusCode(403);
         }
 
-        // ---- LOW RISK: Mark Risk only (no staff assignment) ----
-        if ($action === 'mark_risk' || $riskLevel === 'low') {
-            $this->setRequestRiskLevel($requestType, $requestId, 'low');
+        if ($action === 'mark_risk' && $riskLevel !== 'low') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Select a supervisor to mark a request as High Risk.',
+            ])->setStatusCode(400);
+        }
+
+        if ($riskLevel === 'low') {
+            try {
+                $this->setRequestRiskLevel($requestType, $requestId, 'low');
+            } catch (PageNotFoundException) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'The selected request could not be found.',
+                ])->setStatusCode(404);
+            }
             return $this->response->setJSON([
                 'success' => true,
                 'action' => 'mark_risk',
                 'message' => 'Request marked as Low Risk. It is now visible to all staff.',
             ]);
-        }
-
-        // ---- HIGH RISK: Assign to Supervisor ----
-        if ($riskLevel !== 'high') {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Invalid risk level for supervisor assignment.',
-            ])->setStatusCode(400);
         }
 
         // Validate assigned_to_user_id is present for High Risk
@@ -623,7 +627,7 @@ final class TaskAssignmentController extends BaseController
         }
 
         if ($query->countAllResults() < 1) {
-            throw new \RuntimeException('Request not found or access denied.');
+            throw PageNotFoundException::forPageNotFound('The selected request could not be found.');
         }
 
         $query = $db->table($table)

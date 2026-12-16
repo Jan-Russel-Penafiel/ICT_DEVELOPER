@@ -45,8 +45,7 @@ if (! function_exists('staff_campus_id')) {
     {
         $user = auth()->user();
         if ($user === null || $user->inGroup('ict', 'ict_director', 'triads', 'chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson', 'superstaff')) return null;
-        $campusId = (new StaffProfileModel())->campusIdForUser((int) $user->id);
-        return $campusId ?? -1;
+        return (new StaffProfileModel())->campusScopeForUser((int) $user->id);
     }
 }
 

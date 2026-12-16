@@ -28,13 +28,31 @@ final class ClientRequestsController extends BaseController
             $requestTypeFilter = 'all';
         }
 
+        $requests = $this->requests->requestsForUser(
+            (int) $user->id,
+            (string) $user->email
+        );
+        $requestCounts = array_fill_keys(array_keys($filterTabs), 0);
+        $requestCounts['all'] = count($requests);
+
+        foreach ($requests as $request) {
+            $type = $request['request_type'];
+            if (isset($requestCounts[$type])) {
+                $requestCounts[$type]++;
+            }
+        }
+
+        if ($requestTypeFilter !== 'all') {
+            $requests = array_values(array_filter(
+                $requests,
+                static fn (array $request): bool => $request['request_type'] === $requestTypeFilter
+            ));
+        }
+
         return view('client/requests', [
             'title' => 'My Requests | SKSU-IOMS Service Portal',
-            'requests' => $this->requests->requestsForUser(
-                (int) $user->id,
-                (string) $user->email,
-                $requestTypeFilter
-            ),
+            'requests' => $requests,
+            'requestCounts' => $requestCounts,
             'requestTypeFilter' => $requestTypeFilter,
             'filterTabs' => $filterTabs,
         ]);

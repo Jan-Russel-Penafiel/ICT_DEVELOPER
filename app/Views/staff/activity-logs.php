@@ -20,13 +20,13 @@ $isAdminLevel = $isAdminLevel ?? false;
             <?php if ($isAdminLevel): ?>
                 Track activity across all user roles.
             <?php else: ?>
-                View your own activity history and track all actions you've performed in the system.
+                View activity recorded for your account.
             <?php endif ?>
         </p>
     </div>
 </header>
 
-<form method="get" action="<?= site_url('staff/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
+<form id="activity-log-filters" method="get" action="<?= site_url('staff/activity-logs') ?>" class="panel filter-bar" aria-label="Activity log filters">
     <label>
         Module
         <select name="module" data-select2>
@@ -98,13 +98,15 @@ $isAdminLevel = $isAdminLevel ?? false;
                     Export CSV
                 </a>
             </div>
-            <input 
-                type="search" 
-                class="table-search" 
-                placeholder="Search description, user..." 
-                data-table-search 
-                data-target="activity-logs-table"
-                value="<?= esc($filters['search'] ?? '') ?>"
+            <input
+                type="search"
+                name="search"
+                form="activity-log-filters"
+                class="table-search"
+                aria-label="Search description or user"
+                placeholder="Search description or user"
+                maxlength="100"
+                value="<?= esc($filters['search'] ?? '', 'attr') ?>"
             >
         </div>
     </div>
@@ -375,33 +377,5 @@ $isAdminLevel = $isAdminLevel ?? false;
     }
 }
 </style>
-
-<script <?= csp_script_nonce() ?>>
-document.addEventListener('DOMContentLoaded', () => {
-    const searchInput = document.querySelector('[data-table-search]');
-    
-    if (searchInput) {
-        let searchTimeout;
-        
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(searchTimeout);
-            
-            searchTimeout = setTimeout(() => {
-                const searchValue = e.target.value.trim();
-                const url = new URL(window.location.href);
-                
-                if (searchValue) {
-                    url.searchParams.set('search', searchValue);
-                } else {
-                    url.searchParams.delete('search');
-                }
-                
-                url.searchParams.delete('page');
-                window.location.href = url.toString();
-            }, 500);
-        });
-    }
-});
-</script>
 
 <?= $this->endSection() ?>

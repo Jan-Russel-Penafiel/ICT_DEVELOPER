@@ -18,7 +18,7 @@ class GoogleAuth extends BaseController
     public function redirectToGoogle(): RedirectResponse
     {
         if (auth()->loggedIn()) {
-            return redirect()->to($this->authenticatedHome(auth()->user()));
+            return redirect()->to(config('Auth')->loginRedirect());
         }
 
         $client = $this->createGoogleClient();
@@ -40,7 +40,7 @@ class GoogleAuth extends BaseController
         if (auth()->loggedIn()) {
             session()->remove(self::STATE_SESSION_KEY);
 
-            return redirect()->to($this->authenticatedHome(auth()->user()));
+            return redirect()->to(config('Auth')->loginRedirect());
         }
 
         $expectedState = session()->get(self::STATE_SESSION_KEY);
@@ -208,22 +208,7 @@ class GoogleAuth extends BaseController
 
         auth()->getAuthenticator()->login($user);
 
-        if (! log_activity('login', 'auth', 'Signed in with Google', null, (int) $user->id)) {
-            log_message(
-                'error',
-                'Google sign-in succeeded but activity logging failed for user ID {userId}.',
-                ['userId' => $user->id]
-            );
-        }
-
-        return redirect()->to($this->authenticatedHome($user));
-    }
-
-    private function authenticatedHome(?\CodeIgniter\Shield\Entities\User $user): string
-    {
-        return $user !== null && $user->inGroup('requester')
-            ? site_url('client/requests')
-            : site_url('staff');
+        return redirect()->to(config('Auth')->loginRedirect());
     }
 
     private function createGoogleClient(): ?GoogleClient

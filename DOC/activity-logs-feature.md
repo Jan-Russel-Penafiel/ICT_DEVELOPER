@@ -1,12 +1,14 @@
 # Activity Logs Feature
 
 ## Overview
-The Activity Logs feature tracks all activities performed by Superusers, ICT Director, MIS/MIT Chairpersons, and their staff members within the SKSU-IOMS Service Portal.
+The Activity Logs feature records authenticated activity in the SKSU-IOMS Service Portal.
 
 ## Features
 
 ### 1. Comprehensive Activity Tracking
-- Logs user actions across all major modules
+- Records successful sign-ins, sign-outs, CSV exports, and authenticated requests across portal modules
+- Uses route paths relative to the portal so entries show the same modules on root and subdirectory installations
+- Leaves history page views and notification polling out of the activity history
 - Captures action type (created, updated, deleted, viewed, etc.)
 - Records module/section where action occurred
 - Stores detailed descriptions of actions
@@ -14,27 +16,25 @@ The Activity Logs feature tracks all activities performed by Superusers, ICT Dir
 - Timestamps all activities
 
 ### 2. User Access Control
-- **Superadmin/Admin**: View all logs from target user groups
-- **ICT Director**: View logs with full filtering capabilities
-- **MIS/MIT Chairpersons**: View logs with filtering capabilities
-- Access controlled via route filters
+- The ICT Director can view and export activity across user roles.
+- Other staff and requesters can view and export their own activity from **My Activity**.
 
 ### 3. Advanced Filtering
 - Filter by module (accounts, id_requests, resets, repairs, etc.)
 - Filter by action type (created, updated, deleted, etc.)
-- Filter by specific user
+- The ICT Director can filter by a specific user.
 - Filter by date range (from/to dates)
-- Real-time search across descriptions and user information
+- Search across descriptions and user information. Press Enter in the search field or select **Apply** to submit the filters.
 
 ### 4. Pagination
-- 50 records per page by default
+- 50 records per staff page and 30 per requester page
 - Smart pagination with ellipsis for large datasets
 - Page navigation with Previous/Next buttons
 - Shows current range and total count
 
 ### 5. Export Functionality
 - Export filtered logs to CSV
-- Includes all log details
+- Includes up to 10,000 matching entries, newest first
 - Timestamped filenames
 - Respects current filter settings
 
@@ -71,6 +71,7 @@ The Activity Logs feature tracks all activities performed by Superusers, ICT Dir
 
 #### Controllers
 - `app/Controllers/Staff/ActivityLogsController.php` - Request handling
+- `app/Controllers/ClientActivityLogsController.php` - Requester activity history and export
 
 #### Views
 - `app/Views/staff/activity-logs.php` - UI template
@@ -82,13 +83,9 @@ The Activity Logs feature tracks all activities performed by Superusers, ICT Dir
 - `app/Database/Migrations/2027-01-25-000001_CreateActivityLogsTable.php`
 
 ### Routes
-```php
-// Activity Logs routes
-$routes->get('staff/activity-logs', 'Staff\ActivityLogsController::index', 
-    ['filter' => 'group:superadmin,admin,ict_director,mit_chairperson,mis_chairperson']);
-$routes->get('staff/activity-logs/export', 'Staff\ActivityLogsController::export', 
-    ['filter' => 'group:superadmin,admin,ict_director,mit_chairperson,mis_chairperson']);
-```
+- Staff history and export use `/staff/activity-logs` and `/staff/activity-logs/export`.
+- Requester history and export use `/client/activity-logs` and `/client/activity-logs/export`.
+- The existing activity log migration provides the schema. Previously recorded entries retain their original descriptions and module labels.
 
 ## Usage
 
@@ -189,8 +186,10 @@ The activity logs page is fully responsive:
 ## Security
 - All routes protected by authentication
 - Role-based access control via group filters
-- CSRF protection on all forms
-- Input validation on all filters
+- The authenticated account sets the scope for personal history, filter options, and exports.
+- Audit descriptions omit query strings and mask registration links and repair print references.
+- CSV fields are escaped for spreadsheet formula safety, and history responses use `Cache-Control: no-store`.
+- Filter inputs accept scalar values and valid calendar dates.
 - SQL injection prevention via parameterized queries
 
 ## Performance Considerations

@@ -52,11 +52,16 @@ final class StaffProfileModel extends BaseIctModel
         $this->insert($data);
     }
 
-    public function campusIdForUser(int $userId): ?int
+    /** A null campus on an active profile allows all campuses. A missing profile allows none. */
+    public function campusScopeForUser(int $userId): ?int
     {
         $profile = $this->select('campus_id')->where('user_id', $userId)->first();
 
-        return $profile === null ? null : (int) $profile['campus_id'];
+        if ($profile === null) {
+            return -1;
+        }
+
+        return $profile['campus_id'] === null ? null : (int) $profile['campus_id'];
     }
 
     /**
