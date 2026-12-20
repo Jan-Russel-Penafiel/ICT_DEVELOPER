@@ -4,11 +4,22 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use CodeIgniter\Database\BaseBuilder;
+
 final class StaffProfileModel extends BaseIctModel
 {
     protected $table = 'staff_profiles';
     protected $useSoftDeletes = true;
     protected $allowedFields = ['user_id', 'campus_id', 'supervisor_user_id', 'deleted_at'];
+
+    public static function staffUserIds(): BaseBuilder
+    {
+        $roles = array_diff(array_keys(config('AuthGroups')->groups), ['requester']);
+
+        return db_connect()->table(config('Auth')->tables['groups_users'])
+            ->select('user_id')
+            ->whereIn('group', $roles);
+    }
 
     public function replaceCampusAssignment(int $userId, ?int $campusId): void
     {

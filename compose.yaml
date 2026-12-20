@@ -22,6 +22,28 @@ services:
     volumes:
       - writable:/var/www/html/writable
 
+  email-worker:
+    build:
+      context: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CI_ENVIRONMENT: "${CI_ENVIRONMENT:-production}"
+      database_default_hostname: db
+      database_default_database: "${MYSQL_DATABASE:-ict}"
+      database_default_username: "${MYSQL_USER:-ict}"
+      database_default_password: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}"
+      database_default_port: "3306"
+    command: ["php", "spark", "email:queue", "25", "--watch"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    user: www-data
+    volumes:
+      - writable:/var/www/html/writable
+
   db:
     image: mysql:8.4
     environment:

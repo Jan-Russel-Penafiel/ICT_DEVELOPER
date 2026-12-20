@@ -28,7 +28,7 @@ $hidePortalSearch = $hidePortalSearch ?? false;
             <ul class="portal-search-list" data-portal-search-list></ul>
         </div>
     </section>
-    <script src="<?= base_url('assets/js/portal-search.js?v=3') ?>" defer></script>
+    <script src="<?= base_url('assets/js/portal-search.js?v=5') ?>" defer></script>
 <?php endif ?>
 <?php if (! empty($showAssistantChat)): ?>
 <section

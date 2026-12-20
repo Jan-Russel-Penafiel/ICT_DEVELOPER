@@ -25,9 +25,18 @@ final class IdManagementService
 
     public function queueData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null, ?string $type = null): array
     {
+        $campuses = $this->campuses->alphabetical();
+        if ($campusId !== null) {
+            $campuses = array_values(array_filter(
+                $campuses,
+                static fn (array $campus): bool => (int) $campus['id'] === $campusId
+            ));
+        }
+
         return [
             'requests' => $this->requests->accessibleRequests($campusId, $type, $filterByAssignedUserId, $supervisedStaffIds),
-            'campuses' => $this->campuses->alphabetical(),
+            'campuses' => $campuses,
+            'registrationLinks' => $this->availableRegistrationLinks($campusId),
         ];
     }
 
@@ -97,9 +106,8 @@ final class IdManagementService
 
     public function archiveRequest(int $id, ?int $campusId, ?string $type = null): void
     {
-        $this->findRequest($id, $campusId, $type);
-        if (! $this->requests->delete($id)) {
-            throw new RuntimeException('Could not archive the ID request.');
+        if (! $this->requests->archiveAccessible($id, $campusId, $type)) {
+            throw PageNotFoundException::forPageNotFound();
         }
     }
 
@@ -206,7 +214,18 @@ final class IdManagementService
 
     public function replacementsData(?int $campusId, ?int $filterByAssignedUserId = null, ?array $supervisedStaffIds = null): array
     {
-        return ['requests' => $this->requests->accessibleRequests($campusId, 'replacement', $filterByAssignedUserId, $supervisedStaffIds)];
+        $campuses = $this->campuses->alphabetical();
+        if ($campusId !== null) {
+            $campuses = array_values(array_filter(
+                $campuses,
+                static fn (array $campus): bool => (int) $campus['id'] === $campusId
+            ));
+        }
+
+        return [
+            'requests' => $this->requests->accessibleRequests($campusId, 'replacement', $filterByAssignedUserId, $supervisedStaffIds),
+            'campuses' => $campuses,
+        ];
     }
 
     public function replacementReceiptForPrint(int $id, ?int $campusId): array
@@ -392,6 +411,19 @@ final class IdManagementService
         return $link;
     }
 
+    private function availableRegistrationLinks(?int $campusId): array
+    {
+        $links = $this->links->newestWithCampus();
+        if ($campusId === null) {
+            return $links;
+        }
+
+        return array_values(array_filter(
+            $links,
+            static fn (array $link): bool => (int) $link['campus_id'] === $campusId
+        ));
+    }
+
     private function assertCampus(int $campusId): void
     {
         if (! $this->campuses->exists($campusId)) {
@@ -405,6 +437,10 @@ final class IdManagementService
         $closesAt = strtotime((string) $data['closes_at']);
         if ($opensAt === false || $closesAt === false || $closesAt <= $opensAt) {
             throw new RuntimeException('Closing time must be after opening time.');
+        }
+
+        if ($data['release_date'] < date('Y-m-d', $opensAt)) {
+            throw new RuntimeException('Release date cannot be earlier than the registration opening date.');
         }
 
         $schoolYear = trim((string) $data['school_year']);

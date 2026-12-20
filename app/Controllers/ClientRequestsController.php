@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Models\RequestTypeModel;
 use App\Services\ClientRequestService;
+use App\Services\RequestTabs;
 
 final class ClientRequestsController extends BaseController
 {
@@ -22,38 +24,15 @@ final class ClientRequestsController extends BaseController
             'id_request' => 'Campus ID registrations',
             'replacement' => 'Lost-ID replacements',
             'reset_request' => 'Password resets',
-        ];
-        $requestTypeFilter = (string) $this->request->getGet('type');
-        if (! array_key_exists($requestTypeFilter, $filterTabs)) {
-            $requestTypeFilter = 'all';
-        }
-
-        $requests = $this->requests->requestsForUser(
-            (int) $user->id,
-            (string) $user->email
-        );
-        $requestCounts = array_fill_keys(array_keys($filterTabs), 0);
-        $requestCounts['all'] = count($requests);
-
-        foreach ($requests as $request) {
-            $type = $request['request_type'];
-            if (isset($requestCounts[$type])) {
-                $requestCounts[$type]++;
-            }
-        }
-
-        if ($requestTypeFilter !== 'all') {
-            $requests = array_values(array_filter(
-                $requests,
-                static fn (array $request): bool => $request['request_type'] === $requestTypeFilter
-            ));
-        }
+        ] + (new RequestTypeModel())->customTabs();
+        $requests = $this->requests->requestsForUser((int) $user->id, (string) $user->email);
+        $tabs = RequestTabs::filter($requests, $filterTabs, $this->request->getGet('type'));
 
         return view('client/requests', [
             'title' => 'My Requests | SKSU-IOMS Service Portal',
-            'requests' => $requests,
-            'requestCounts' => $requestCounts,
-            'requestTypeFilter' => $requestTypeFilter,
+            'requests' => $tabs['records'],
+            'requestCounts' => $tabs['counts'],
+            'requestTypeFilter' => $tabs['selected'],
             'filterTabs' => $filterTabs,
         ]);
     }

@@ -18,7 +18,7 @@
     }
 
     .login-card{
-        width:min(430px,100%);
+        width:min(640px,100%);
         padding:32px 36px;
         border-radius:20px;
         background:#ffffff;
@@ -302,7 +302,7 @@
         <h1>Account sign in</h1>
         <p class="login-sub">Staff and clients can sign in to the SKSU-IOMS Service Portal with their SKSU account.</p>
 
-        <form method="post" id="loginForm" novalidate>
+        <form method="post" id="loginForm">
             <?= csrf_field() ?>
 
             <!-- Email field -->
@@ -312,7 +312,7 @@
                     <input
                         id="email"
                         type="email"
-                        name="email"
+                        name="email" maxlength="254"
                         value="<?= esc(old('email')) ?>"
                         autocomplete="email"
                         required

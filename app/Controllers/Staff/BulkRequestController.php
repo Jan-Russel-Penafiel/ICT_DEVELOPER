@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Validation\PortalRules;
 use App\Services\IdManagementService;
 use App\Services\InstitutionalEmailRequestService;
 use App\Services\RepairRequestService;
@@ -42,7 +43,7 @@ final class BulkRequestController extends BaseController
             return redirect()->back()->with('error', 'Select a supported bulk action.');
         }
 
-        if ($action === 'archive' && ! $this->canArchive($type)) {
+        if ($action === 'archive' && ! staff_can('ict_director')) {
             return redirect()->back()->with('error', 'You do not have permission to archive these requests.');
         }
         if ($action === 'mark_paid' && ($type !== 'replacement' || ! staff_can('ict_director', 'ict', 'id_staff'))) {
@@ -67,6 +68,13 @@ final class BulkRequestController extends BaseController
         }
         if ($action === 'status' && $type === 'repair' && $status === 'rejected' && $reason === '') {
             return redirect()->back()->with('error', 'A rejection reason is required.');
+        }
+
+        if (! $this->validateData($data, [
+            'received_by' => 'permit_empty|max_length[160]|personName',
+            'reason' => 'permit_empty|max_length[2000]',
+        ])) {
+            return redirect()->back()->with('errors', $this->validator->getErrors());
         }
 
         $succeeded = [];
@@ -117,7 +125,7 @@ final class BulkRequestController extends BaseController
 
         $ids = [];
         foreach ($value as $item) {
-            if (! is_scalar($item) || ! ctype_digit((string) $item) || (int) $item < 1) {
+            if (! PortalRules::validId($item)) {
                 return null;
             }
             $ids[] = (int) $item;
@@ -147,15 +155,6 @@ final class BulkRequestController extends BaseController
         $value = $data[$key] ?? '';
 
         return is_scalar($value) ? trim((string) $value) : '';
-    }
-
-    private function canArchive(string $type): bool
-    {
-        return match ($type) {
-            'repair' => $this->can('repairs.delete'),
-            'replacement', 'id_request', 'reset', 'institutional_email_request' => staff_can('ict_director'),
-            default => false,
-        };
     }
 
     private function canChangeStatus(string $type): bool

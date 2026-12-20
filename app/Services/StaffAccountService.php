@@ -32,6 +32,7 @@ final class StaffAccountService
             ->join('staff_profiles sp', 'sp.user_id = u.id', 'left')
             ->join('campuses c', 'c.id = sp.campus_id', 'left')
             ->join($tables['users'] . ' supervisor', 'supervisor.id = sp.supervisor_user_id', 'left')
+            ->whereIn('u.id', StaffProfileModel::staffUserIds())
             ->where('u.deleted_at', null)
             ->groupBy(['u.id', 'u.username', 'u.full_name', 'u.active', 'i.secret', 'c.name', 'sp.campus_id', 'sp.supervisor_user_id', 'supervisor.username', 'supervisor.full_name'])
             ->orderBy('full_name')
@@ -124,43 +125,39 @@ final class StaffAccountService
         }
     }
 
-    public function deletePermanently(int $id): void
+    public function archive(int $id): void
     {
-        $user = $this->findUser($id);
         $this->assertActorCanManageAccounts();
+        if ($id === (int) auth()->id()) {
+            throw new RuntimeException('You cannot delete your own signed-in account.');
+        }
+
         $db = db_connect();
-        $db->transBegin();
+        $tables = config('Auth')->tables;
+        $now = date('Y-m-d H:i:s');
+        if (! $db->transBegin()) {
+            throw new RuntimeException('The staff account could not be moved to the Recycle Bin.');
+        }
+
         try {
-            $db->table('task_assignments')
-                ->groupStart()
-                    ->where('assigned_to_user_id', $id)
-                    ->orWhere('assigned_by_user_id', $id)
-                ->groupEnd()
-                ->delete();
-            $db->table('notifications')->where('user_id', $id)->delete();
-            // Preserve audit trails by detaching user_id instead of hard-deleting status logs
-            $db->table('status_logs')->where('user_id', $id)->update(['user_id' => null]);
-
-            $db->table('staff_profiles')->where('supervisor_user_id', $id)->update(['supervisor_user_id' => null]);
-            $db->table('staff_profiles')->where('user_id', $id)->delete();
-
-            $db->table('repair_requests')->where('received_by_staff_id', $id)->update(['received_by_staff_id' => null]);
-            $db->table('repair_requests')->where('assessed_by_staff_id', $id)->update(['assessed_by_staff_id' => null]);
-            $db->table('reset_requests')->where('verified_by', $id)->update(['verified_by' => null]);
-            $db->table('registration_links')->where('created_by', $id)->update(['created_by' => null]);
-            $db->table('account_batches')->where('created_by', $id)->update(['created_by' => null]);
-
-            if ($this->userModel()->delete($user->id, true) === false || $db->transStatus() === false) {
-                throw new RuntimeException('The staff account deletion transaction failed.');
+            $archived = $db->table($tables['users'])
+                ->where('id', $id)
+                ->whereIn('id', StaffProfileModel::staffUserIds())
+                ->where('deleted_at', null)
+                ->update(['deleted_at' => $now, 'updated_at' => $now]);
+            if (! $archived || $db->affectedRows() !== 1) {
+                throw new RuntimeException('No matching staff account.');
             }
 
-            if ($db->transCommit() === false) {
-                throw new RuntimeException('The staff account deletion could not be committed.');
+            // Old remember-me cookies must not regain access after restoration.
+            if (! $db->table($tables['remember_tokens'])->where('user_id', $id)->delete()
+                || ! $db->transStatus() || ! $db->transCommit()) {
+                throw new RuntimeException('Staff account archive transaction failed.');
             }
         } catch (Throwable $exception) {
             $db->transRollback();
-            log_message('error', 'Staff account deletion failed: {message}', ['message' => $exception->getMessage()]);
-            throw new RuntimeException('The staff account and its related data could not be permanently deleted.');
+            log_message('error', 'Staff account archive failed for user {id} ({type}).', ['id' => $id, 'type' => $exception::class]);
+            throw new RuntimeException('The staff account could not be moved to the Recycle Bin.');
         }
     }
 

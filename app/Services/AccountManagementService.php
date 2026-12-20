@@ -52,7 +52,7 @@ final class AccountManagementService
         $domain = ltrim((string) ($this->settings->find('email_domain')['value'] ?? ''), '@');
         if ($domain === '') throw new RuntimeException('Configure the institutional email domain before creating an account.');
         $email = $this->buildStudentEmail($student, $domain);
-        if ($this->accounts->where('email', $email)->first()) {
+        if ($this->accounts->withDeleted()->where('email', $email)->first()) {
             throw new RuntimeException('This student already has an institutional account.');
         }
 
@@ -82,6 +82,9 @@ final class AccountManagementService
         if (! $this->campuses->find($campusId)) throw new RuntimeException('Choose a valid campus.');
         $section = trim($section);
         if ($section === '') throw new RuntimeException('Choose the section for this student list.');
+        if (! $file->isValid() || $file->hasMoved() || $file->getSize() > 10 * 1024 * 1024) {
+            throw new RuntimeException('Choose a valid CSV or XLSX file under 10 MB.');
+        }
         $extension = strtolower($file->getClientExtension());
         $detectedMime = strtolower((string) $file->getMimeType());
         $allowedMimesByExt = [
@@ -89,9 +92,7 @@ final class AccountManagementService
             'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'],
         ];
         if (
-            ! $file->isValid()
-            || $file->getSizeByUnit('mb') > 10
-            || ! isset($allowedMimesByExt[$extension])
+            ! isset($allowedMimesByExt[$extension])
             || ! in_array($detectedMime, $allowedMimesByExt[$extension], true)
         ) {
             throw new RuntimeException('Choose a valid CSV or XLSX file under 10 MB.');
@@ -109,9 +110,13 @@ final class AccountManagementService
         if (count($rows) < 2) throw new RuntimeException('The file does not contain records.');
         $studentKey = $this->studentNumberColumn(array_shift($rows));
         $studentNumbers = [];
+        $rules = new \App\Validation\PortalRules();
         foreach ($rows as $row) {
             $studentNo = trim((string) ($row[$studentKey] ?? ''));
             if ($studentNo === '') continue;
+            if (mb_strlen($studentNo) > 50 || ! $rules->studentNumber($studentNo)) {
+                throw new RuntimeException('The roster contains an invalid student number.');
+            }
             if (isset($studentNumbers[$studentNo])) throw new RuntimeException("The student number {$studentNo} appears more than once.");
             $studentNumbers[$studentNo] = true;
         }
@@ -133,7 +138,7 @@ final class AccountManagementService
         if ($missingStudents !== []) throw new RuntimeException('Every student number must belong to the selected campus and section.');
 
         $domain = $this->settings->find('email_domain')['value'] ?? 'example.edu.ph';
-        $existingEmails = $this->accounts
+        $existingEmails = $this->accounts->withDeleted()
             ->whereIn('email', array_map(function (string $studentNo) use ($studentsByNumber, $domain): string { return $this->buildStudentEmail($studentsByNumber[$studentNo], $domain); }, array_keys($studentNumbers)))
             ->findAll();
         if ($existingEmails !== []) throw new RuntimeException('One or more students in this section already have an institutional account.');
@@ -308,19 +313,9 @@ final class AccountManagementService
     {
         $batch = $this->batches->find($id);
         if (! $batch) throw PageNotFoundException::forPageNotFound();
-        $db = db_connect(); $db->transStart(); $this->accounts->deleteForBatch($id); $this->batches->delete($id); $db->transComplete();
-        if (! $db->transStatus()) throw new RuntimeException('The account batch could not be archived.');
-        if (! empty($batch['source_path'])) {
-            $baseDir = realpath(WRITEPATH . 'uploads/account-batches');
-            $resolvedPath = realpath(WRITEPATH . 'uploads/' . ltrim((string) $batch['source_path'], '/\\'));
-            if (
-                $baseDir !== false
-                && $resolvedPath !== false
-                && is_file($resolvedPath)
-                && str_starts_with($resolvedPath, $baseDir . DIRECTORY_SEPARATOR)
-            ) {
-                @unlink($resolvedPath);
-            }
+        // The batch controls access to its export, child accounts and source file.
+        if (! $this->batches->delete($id)) {
+            throw new RuntimeException('The account batch could not be archived.');
         }
     }
 }

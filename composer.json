@@ -44,7 +44,11 @@
         "preferred-install": "dist",
         "sort-packages": true
     },
+    "extra": {
+        "google/apiclient-services": ["Oauth2"]
+    },
     "scripts": {
+        "pre-autoload-dump": "Google\\Task\\Composer::cleanup",
         "test": "phpunit"
     }
 }

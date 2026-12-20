@@ -167,7 +167,7 @@ class AuthGroups extends ShieldAuthGroups
         'id_staff' => [
             'ids.manage', 'ids.view', 'ids.update',
             'links.view',
-            'repairs.view',
+            'repairs.view', 'repairs.update',
             'tasks.view', 'tasks.route',
             'notifications.view',
         ],

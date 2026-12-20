@@ -14,15 +14,10 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
     </div>
 </header>
 
-<nav class="account-tabs client-request-tabs" aria-label="Request type filters">
-    <?php foreach ($filterTabs as $filter => $label): ?>
-        <a
-            href="<?= $filter === 'all' ? site_url('client/requests') : site_url('client/requests?type=' . rawurlencode($filter)) ?>"
-            class="account-tab <?= $requestTypeFilter === $filter ? 'is-active' : '' ?>"
-            <?= $requestTypeFilter === $filter ? 'aria-current="page"' : '' ?>
-        ><?= esc($label) ?> <span><?= number_format((int) ($requestCounts[$filter] ?? 0)) ?></span></a>
-    <?php endforeach ?>
-</nav>
+<?= view('components/request_tabs', [
+    'tabTitle' => 'Request type filters', 'tabPath' => 'client/requests', 'tabQuery' => [], 'tabParam' => 'type',
+    'tabLabels' => $filterTabs, 'tabSelected' => $requestTypeFilter, 'tabCounts' => $requestCounts,
+]) ?>
 
 <section class="table-workspace">
     <?php if ($requests !== []): ?>
@@ -99,6 +94,9 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
                         <dd><?= nl2br(esc($displayValue)) ?></dd>
                     </div>
                 <?php endforeach ?>
+                <?php if (! empty($request['custom_answers'])): ?>
+                    <?= view('components/request_answers', ['answerJson' => $request['custom_answers']]) ?>
+                <?php endif ?>
             </dl>
             <section class="client-assignment-section" aria-label="Task assignments">
                 <h3>Assigned to</h3>
@@ -126,53 +124,6 @@ $filterTabs = $filterTabs ?? ['all' => 'All requests'];
 <?php endforeach ?>
 
 <style <?= csp_style_nonce() ?>>
-.client-request-tabs {
-    overflow-x: auto;
-}
-
-.client-request-tabs.account-tabs {
-    display: flex;
-    gap: 4px;
-    margin: 0 0 18px;
-    border-bottom: 1px solid var(--line);
-}
-
-.client-request-tabs .account-tab {
-    padding: 10px 14px;
-    border-bottom: 3px solid transparent;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 800;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.client-request-tabs .account-tab:hover,
-.client-request-tabs .account-tab:focus-visible {
-    color: var(--forest);
-    outline: 0;
-}
-
-.client-request-tabs .account-tab.is-active {
-    border-bottom-color: var(--forest);
-    color: var(--forest-dark);
-}
-
-.client-request-tabs .account-tab span {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: #e7f2eb;
-    color: var(--forest-dark);
-    font-size: 11px;
-}
-
-.client-request-tabs .account-tab.is-active span {
-    background: var(--forest);
-    color: #fff;
-}
-
 .client-request-modal {
     width: min(800px, calc(100% - 28px));
 }

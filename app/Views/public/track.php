@@ -11,7 +11,7 @@ $ticket = $ticket ?? null;
     <?= view('components/privacy_notice', ['purpose' => 'request tracking']) ?>
     <form method="get" class="homepage-track inline-request-form">
         <label for="track-ref">Reference number
-            <input id="track-ref" name="ref" value="<?= esc($ref) ?>" placeholder="ID-..., RPR-..., or RST-..." required>
+            <input id="track-ref" name="ref" maxlength="32" pattern="[a-zA-Z0-9]+(?:\x2D[a-zA-Z0-9]+)+" title="Include the letters, digits and hyphens from your reference number." value="<?= esc($ref) ?>" placeholder="ID-..., RPR-..., or RST-..." required>
         </label>
         <button class="button" type="submit">Check status</button>
     </form>

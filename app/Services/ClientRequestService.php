@@ -19,7 +19,7 @@ final class ClientRequestService
                 'repair_requests',
                 'ICT service request',
                 'repair_request',
-                'id, request_no AS reference_no, office, client_name, contact_number, request_date, service_type_network, service_type_hardware, service_type_software, service_type_it_assistance, service_type_others, service_type_others_specify, service_description, is_priority, schedule, status, risk_level, created_at',
+                'id, request_no AS reference_no, office, client_name, contact_number, request_date, service_type_network, service_type_hardware, service_type_software, service_type_it_assistance, service_type_others, service_type_others_specify, service_description, request_type_id, custom_answers, is_priority, schedule, status, risk_level, created_at',
             ],
             [
                 'institutional_email_requests',
@@ -91,12 +91,16 @@ final class ClientRequestService
         return [
             'id' => (int) $request['id'],
             'reference_no' => (string) $request['reference_no'],
-            'label' => $label,
+            'label' => ! empty($request['request_type_id']) || ! empty($request['custom_answers'])
+                ? ($request['service_type_others_specify'] ?? $label)
+                : $label,
             'request_type' => $type,
+            'request_type_id' => $request['request_type_id'] ?? null,
             'status' => (string) $request['status'],
             'risk_level' => $request['risk_level'] ?? null,
             'created_at' => (string) ($request['created_at'] ?? $request['request_date'] ?? ''),
             'details' => $this->requestDetails($request, $type, $accountEmail),
+            'custom_answers' => $request['custom_answers'] ?? null,
             'assignees' => ['staff' => null, 'supervisor' => null],
         ];
     }
@@ -114,9 +118,9 @@ final class ClientRequestService
         $assignmentsByRequest = [];
         foreach ($requestIdsByType as $requestType => $requestIds) {
             $assignments = $db->table('task_assignments')
-                ->select("task_assignments.request_id, task_assignments.assignment_stage, task_assignments.risk_level, task_assignments.assigned_at, users.username AS assigned_to_username, COALESCE(NULLIF(users.full_name, ''), users.username) AS assigned_to_full_name, GROUP_CONCAT(DISTINCT auth_groups_users.`group` SEPARATOR ',') AS assigned_to_roles")
-                ->join('users', 'users.id = task_assignments.assigned_to_user_id', 'left')
-                ->join('auth_groups_users', 'auth_groups_users.user_id = users.id', 'left')
+                ->select("task_assignments.request_id, task_assignments.assignment_stage, task_assignments.risk_level, task_assignments.assigned_at, assignee.username AS assigned_to_username, COALESCE(NULLIF(assignee.full_name, ''), assignee.username) AS assigned_to_full_name, GROUP_CONCAT(DISTINCT membership.`group`) AS assigned_to_roles")
+                ->join('users assignee', 'assignee.id = task_assignments.assigned_to_user_id', 'left')
+                ->join('auth_groups_users membership', 'membership.user_id = assignee.id', 'left')
                 ->whereIn('task_assignments.request_id', array_values(array_unique($requestIds)))
                 ->where('task_assignments.request_type', $requestType)
                 ->where('task_assignments.deleted_at', null)
@@ -126,8 +130,8 @@ final class ClientRequestService
                     'task_assignments.assignment_stage',
                     'task_assignments.risk_level',
                     'task_assignments.assigned_at',
-                    'users.username',
-                    'users.full_name',
+                    'assignee.username',
+                    'assignee.full_name',
                 ])
                 ->orderBy('task_assignments.assigned_at', 'DESC')
                 ->get()
@@ -252,7 +256,9 @@ final class ClientRequestService
 
         if (! empty($request['service_type_others'])) {
             $other = trim((string) ($request['service_type_others_specify'] ?? ''));
-            $types[] = $other !== '' ? 'Other: ' . $other : 'Other';
+            $types[] = ! empty($request['request_type_id']) || ! empty($request['custom_answers'])
+                ? $other
+                : ($other !== '' ? 'Other: ' . $other : 'Other');
         }
 
         return implode(', ', $types);

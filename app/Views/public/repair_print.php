@@ -249,6 +249,9 @@ if (!empty($request['service_type_others'])) {
     <h2>Description of Service Requirements</h2>
     <div class="form-value description-value">
         <?= nl2br(esc($request['service_description'])) ?>
+        <?php if (! empty($request['custom_answers'])): ?>
+            <dl><?= view('components/request_answers', ['answerJson' => $request['custom_answers']]) ?></dl>
+        <?php endif ?>
     </div>
 </div>
 

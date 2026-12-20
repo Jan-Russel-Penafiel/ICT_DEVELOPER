@@ -8,9 +8,22 @@ use CodeIgniter\Database\RawSql;
 
 final class IdRequestModel extends BaseIctModel
 {
+    public const ACTIVE_REPLACEMENT_STATUSES = ['submitted', 'processing', 'paid', 'verified', 'printed'];
+
     protected $table = 'id_requests';
     protected $useSoftDeletes = true;
     protected $allowedFields = ['student_id', 'requester_user_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
+
+    public function archiveAccessible(int $id, ?int $campusId, ?string $type): bool
+    {
+        $this->applyTypeFilter($this, $type);
+        if ($campusId !== null) {
+            $students = $this->db->table('students')->select('id')->where('campus_id', $campusId);
+            $this->whereIn('student_id', $students);
+        }
+
+        return $this->delete($id) && $this->db->affectedRows() === 1;
+    }
 
     public function accessibleRequests(
         ?int $campusId,

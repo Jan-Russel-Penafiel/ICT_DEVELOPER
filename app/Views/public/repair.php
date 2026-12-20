@@ -13,16 +13,16 @@
             <legend>Client Information</legend>
             <div class="grid">
                 <label>Office / Unit
-                    <input name="office" value="<?= esc(old('office', $defaults['office'] ?? '')) ?>" autocomplete="organization" required>
+                    <input name="office" maxlength="160" value="<?= esc(old('office', $defaults['office'] ?? '')) ?>" autocomplete="organization" required>
                 </label>
                 <label>Client Name
-                    <input name="client_name" value="<?= esc(old('client_name', $defaults['client_name'] ?? '')) ?>" autocomplete="name" required>
+                    <input name="client_name" maxlength="160" value="<?= esc(old('client_name', $defaults['client_name'] ?? '')) ?>" autocomplete="name" required>
                 </label>
                 <label>Contact Number
-                    <input name="contact_number" value="<?= esc(old('contact_number', $defaults['contact_number'] ?? '')) ?>" autocomplete="tel" required>
+                    <input name="contact_number" maxlength="30" type="tel" value="<?= esc(old('contact_number', $defaults['contact_number'] ?? '')) ?>" autocomplete="tel" required>
                 </label>
                 <label>Institutional Email
-                    <input type="email" name="account_email" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
+                    <input type="email" name="account_email" maxlength="254" value="<?= esc(old('account_email', $defaults['account_email'] ?? '')) ?>" autocomplete="email" required <?= isset($defaults['account_email']) ? 'readonly' : '' ?>>
                 </label>
             </div>
         </fieldset>
@@ -50,13 +50,13 @@
                     <input type="checkbox" name="service_type_others" value="1" <?= old('service_type_others') ? 'checked' : '' ?> id="service-type-others">
                     Others (specify)
                 </label>
-                <input type="text" name="service_type_others_specify" value="<?= esc(old('service_type_others_specify')) ?>"
+                <input type="text" name="service_type_others_specify" maxlength="255" value="<?= esc(old('service_type_others_specify')) ?>"
                        placeholder="Please specify" id="others-specify-input" aria-label="Specify other service type">
             </div>
         </fieldset>
 
         <label class="full">Description of Service Requirements
-            <textarea name="service_description" rows="5" required><?= esc(old('service_description')) ?></textarea>
+            <textarea name="service_description" maxlength="2000" rows="5" required><?= esc(old('service_description')) ?></textarea>
         </label>
 
         <fieldset class="full">
@@ -67,7 +67,7 @@
                     Mark as PRIORITY
                 </label>
                 <label>Preferred Schedule <span class="field-optional">Optional</span>
-                    <input name="schedule" value="<?= esc(old('schedule')) ?>" placeholder="e.g., Monday morning, December 15">
+                    <input name="schedule" maxlength="255" value="<?= esc(old('schedule')) ?>" placeholder="e.g., Monday morning, December 15">
                 </label>
             </div>
         </fieldset>

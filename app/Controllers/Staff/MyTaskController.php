@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Models\RequestTypeModel;
 use App\Models\TaskAssignmentModel;
+use App\Services\RequestTabs;
 use App\Models\RepairRequestModel;
 use App\Models\InstitutionalEmailRequestModel;
 use App\Models\StaffProfileModel;
@@ -62,15 +64,9 @@ final class MyTaskController extends BaseController
         $canViewVisibleRequests = ! $user->inGroup('superstaff');
 
         // Get filter from query params
-        $requestTypeFilter = $this->request->getGet('type') ?? 'all';
         $pageView = $this->request->getGet('view') === 'visible' ? 'visible' : 'tasks';
         if (! $canViewVisibleRequests && $pageView === 'visible') {
             return redirect()->to(site_url('staff/my-task'));
-        }
-        $visibleRequestTypeFilter = $this->request->getGet('visible_type') ?? 'all';
-        $visibleRequestTypes = ['all', 'repair_request', 'institutional_email_request', 'id_request', 'replacement', 'reset'];
-        if (! \in_array($visibleRequestTypeFilter, $visibleRequestTypes, true)) {
-            $visibleRequestTypeFilter = 'all';
         }
         $dateFilter = $this->request->getGet('date_filter') ?? 'all'; // all, weekly, monthly
 
@@ -117,6 +113,8 @@ final class MyTaskController extends BaseController
                     $taskData['service_type_software'] = $repairRequest['service_type_software'];
                     $taskData['service_type_it_assistance'] = $repairRequest['service_type_it_assistance'];
                     $taskData['service_type_others'] = $repairRequest['service_type_others'];
+                    $taskData['request_type_id'] = $repairRequest['request_type_id'] ?? null;
+                    $taskData['service_type_others_specify'] = $repairRequest['service_type_others_specify'] ?? null;
                     $taskData['assigned_by_username'] = $repairRequest['assigned_by_username'];
                     $taskData['assigned_by_full_name'] = $repairRequest['assigned_by_full_name'];
                     $taskData['assigned_by_roles'] = $repairRequest['assigned_by_roles'];
@@ -210,31 +208,6 @@ final class MyTaskController extends BaseController
             }
         }
 
-        // Count tasks by type for the request filter tabs.
-        $typeCounts = [
-            'repair_request' => 0,
-            'institutional_email_request' => 0,
-            'id_request' => 0,
-            'replacement' => 0,
-            'reset' => 0,
-        ];
-        
-        foreach ($tasks as $task) {
-            $type = $task['request_type'];
-            if (isset($typeCounts[$type])) {
-                $typeCounts[$type]++;
-            }
-        }
-
-        if ($requestTypeFilter === 'completed') {
-            $tasks = $completedTasks;
-        } elseif ($requestTypeFilter !== 'all') {
-            $tasks = array_values(array_filter(
-                $tasks,
-                static fn (array $task): bool => $task['request_type'] === $requestTypeFilter
-            ));
-        }
-
         // Only offer active peers who report to the same supervisor.
         $staffProfile = $this->profileModel->where('user_id', $userId)->first();
         $availableStaff = [];
@@ -250,26 +223,24 @@ final class MyTaskController extends BaseController
         $visibleRequests = $pageView === 'visible'
             ? $this->getVisibleRequests($this->visibleRiskLevel())
             : [];
-        $visibleTypeCounts = [
-            'repair_request' => 0,
-            'institutional_email_request' => 0,
-            'id_request' => 0,
-            'replacement' => 0,
-            'reset' => 0,
-        ];
-        foreach ($visibleRequests as $request) {
-            $type = $request['request_type'];
-            if (isset($visibleTypeCounts[$type])) {
-                $visibleTypeCounts[$type]++;
+        $visible = $pageView === 'visible';
+        $labels = [
+            'all' => $visible ? 'All Requests' : 'All Tasks',
+            'repair_request' => 'ICT Service Requests',
+            'institutional_email_request' => 'Institutional Email Repairs',
+            'id_request' => 'ID Queue',
+            'replacement' => 'Lost-ID Replacements',
+            'reset' => 'Password Resets',
+        ] + (new RequestTypeModel())->customTabs();
+        $filter = $this->request->getGet($visible ? 'visible_type' : 'type');
+        $tabs = RequestTabs::filter($visible ? $visibleRequests : $tasks, $labels, $filter);
+        if (! $visible) {
+            $labels['completed'] = 'Completed Tasks';
+            $tabs['counts']['completed'] = count($completedTasks);
+            if ($filter === 'completed') {
+                $tabs['selected'] = 'completed';
+                $tabs['records'] = $completedTasks;
             }
-        }
-        $visibleTypeCounts['all'] = count($visibleRequests);
-
-        if ($visibleRequestTypeFilter !== 'all') {
-            $visibleRequests = array_values(array_filter(
-                $visibleRequests,
-                static fn (array $request): bool => $request['request_type'] === $visibleRequestTypeFilter
-            ));
         }
 
         return view('staff/my_task', [
@@ -277,15 +248,13 @@ final class MyTaskController extends BaseController
             'pageView' => $pageView,
             'canViewVisibleRequests' => $canViewVisibleRequests,
             'canAssignVisibleRequests' => $isDepartmentChief,
-            'tasks' => $tasks,
-            'typeCounts' => $typeCounts,
-            'completedCount' => count($completedTasks),
-            'visibleTypeCounts' => $visibleTypeCounts,
-            'requestTypeFilter' => $requestTypeFilter,
-            'visibleRequestTypeFilter' => $visibleRequestTypeFilter,
+            'tasks' => $visible ? [] : $tabs['records'],
+            'filterTabs' => $labels,
+            'typeCounts' => $tabs['counts'],
+            'requestTypeFilter' => $tabs['selected'],
             'dateFilter' => $dateFilter,
             'availableStaff' => $availableStaff,
-            'unassignedRequests' => $visibleRequests,
+            'unassignedRequests' => $visible ? $tabs['records'] : [],
         ]);
     }
 
@@ -316,6 +285,7 @@ final class MyTaskController extends BaseController
             }
             return [
                 'request_id' => (int) $row['id'],
+                'request_type_id' => $row['request_type_id'] ?? null,
                 'request_type' => $requestType,
                 'request_no' => $row['reference_no'] ?? $row['request_no'] ?? $row['ref_no'] ?? '',
                 'client_name' => $row['client_name']
@@ -381,7 +351,7 @@ final class MyTaskController extends BaseController
         // --- Repair / ICT Service Requests ---
         if ($currentUser !== null && $this->canAccessRequestQueue($currentUser)) {
             $repairBuilder = $db->table('repair_requests rr')
-                ->select('rr.id, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
+                ->select('rr.id, rr.request_no, rr.request_type_id, rr.service_type_others_specify, rr.client_name, rr.contact_number, rr.office, rr.status, rr.risk_level, rr.created_at,
                           ta.assigned_to_user_id, u.username as assigned_to_username,
                           COALESCE(NULLIF(u.full_name, \'\'), u.username) as assigned_to_full_name,
                           (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = u.id) as assigned_to_roles')
@@ -400,6 +370,9 @@ final class MyTaskController extends BaseController
                     'assigned_to_full_name' => $row['assigned_to_full_name'],
                     'assigned_to_roles' => $row['assigned_to_roles'],
                 ] : null;
+                if (! empty($row['request_type_id'])) {
+                    $row['type_label'] = $row['service_type_others_specify'];
+                }
                 $visible[] = $normalize($row, 'repair_request', $assignment);
             }
         }
@@ -483,7 +456,7 @@ final class MyTaskController extends BaseController
         $data = $this->submittedData();
 
         $rules = [
-            'request_id' => 'required|integer',
+            'request_id' => 'required|is_natural_no_zero',
             'request_type' => 'required|in_list[id_request,replacement,repair_request,institutional_email_request,reset]',
         ];
 
@@ -661,10 +634,10 @@ final class MyTaskController extends BaseController
         $data = $this->submittedData();
 
         $rules = [
-            'task_assignment_id' => 'required|integer',
-            'route_to_user_id' => 'required|integer',
+            'task_assignment_id' => 'required|is_natural_no_zero',
+            'route_to_user_id' => 'required|is_natural_no_zero',
             'routing_notes' => 'required|max_length[1000]',
-            'request_id' => 'required|integer',
+            'request_id' => 'required|is_natural_no_zero',
             'request_type' => 'required|in_list[repair_request,institutional_email_request,id_request,replacement,reset]',
         ];
 
@@ -1032,6 +1005,7 @@ final class MyTaskController extends BaseController
                     'email' => 'N/A',
                     'office' => $repairRequest['office'],
                     'service_description' => $repairRequest['service_description'],
+                    'custom_answers' => \App\Services\RequestFields::display($repairRequest['custom_answers'] ?? null),
                     'status' => $repairRequest['status'],
                     'is_priority' => (bool) $repairRequest['is_priority'],
                     'created_at' => $repairRequest['created_at'],
@@ -1041,6 +1015,7 @@ final class MyTaskController extends BaseController
                         'software' => (bool) $repairRequest['service_type_software'],
                         'it_assistance' => (bool) $repairRequest['service_type_it_assistance'],
                         'others' => (bool) $repairRequest['service_type_others'],
+                        'other_label' => $repairRequest['service_type_others_specify'] ?? null,
                     ],
                     'assigned_by' => ! empty($repairRequest['assigned_by_username'])
                         ? staff_account_label($repairRequest, 'assigned_by_')

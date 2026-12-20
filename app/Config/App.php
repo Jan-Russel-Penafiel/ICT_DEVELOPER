@@ -10,6 +10,31 @@ class App extends BaseConfig
     {
         parent::__construct();
 
+        $scriptName = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+        $baseUrlParts = parse_url($this->baseURL);
+        if (is_array($baseUrlParts) && isset($baseUrlParts['scheme'], $baseUrlParts['host'])) {
+            $requestScheme = strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? ''));
+            $httpsValue = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+            $isHttpsRequest = $requestScheme === 'https' || in_array($httpsValue, ['on', '1'], true);
+            $scheme = $isHttpsRequest ? 'https' : $baseUrlParts['scheme'];
+            $basePath = $baseUrlParts['path'] ?? '/';
+
+            if (preg_match('~(?:^|/)public/index\.php$~i', $scriptName) === 1) {
+                $basePath = '/' . trim(str_replace('\\', '/', dirname($scriptName)), '/');
+            }
+
+            $basePath = '/' . trim(str_replace('\\', '/', $basePath), '/');
+            if ($basePath !== '/') {
+                $basePath .= '/';
+            }
+            $port = isset($baseUrlParts['port']) ? ':' . $baseUrlParts['port'] : '';
+            if ($isHttpsRequest && strtolower($baseUrlParts['scheme']) !== 'https' && ($baseUrlParts['port'] ?? null) === 80) {
+                $port = '';
+            }
+
+            $this->baseURL = $scheme . '://' . $baseUrlParts['host'] . $port . $basePath;
+        }
+
         $trustedProxies = env('app.proxyIPs', '');
         if (! is_string($trustedProxies)) {
             throw new \InvalidArgumentException('app.proxyIPs must be a comma-separated list of trusted proxy IP addresses.');

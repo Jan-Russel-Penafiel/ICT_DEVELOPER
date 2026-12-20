@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/base') ?>
 
 <?= $this->section('content') ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/landing.css?v=9') ?>">
+<link rel="stylesheet" href="<?= base_url('assets/css/landing.css?v=15') ?>">
 <script <?= csp_script_nonce() ?>>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         document.documentElement.classList.add('js-anim-ready');

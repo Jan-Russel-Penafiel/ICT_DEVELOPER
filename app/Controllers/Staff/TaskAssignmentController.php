@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Validation\PortalRules;
 use App\Services\TaskManagerService;
 use App\Models\TaskAssignmentModel;
 use App\Models\StaffProfileModel;
@@ -107,6 +108,7 @@ final class TaskAssignmentController extends BaseController
                 ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
                 ->where('auth_groups_users.group', 'ict_director')
                 ->where('users.active', 1)
+                ->where('users.deleted_at', null)
                 ->get()
                 ->getResultArray();
 
@@ -173,8 +175,8 @@ final class TaskAssignmentController extends BaseController
         if (! isset($types[$requestType]) || ! in_array($riskLevel, ['high', 'low'], true)) {
             return redirect()->back()->with('error', 'Choose a valid request type and risk level.');
         }
-        if ($riskLevel === 'high' && ($assignedToUserId < 1 || mb_strlen($notes) > 1000)) {
-            return redirect()->back()->with('error', 'Choose an eligible supervisor and keep assignment notes under 1,000 characters.');
+        if ($riskLevel === 'high' && ($assignedToUserId < 1 || $notes === '' || mb_strlen($notes) > 1000)) {
+            return redirect()->back()->with('error', 'Choose an eligible supervisor and enter assignment notes of 1 to 1,000 characters.');
         }
 
         $user = auth()->user();
@@ -198,7 +200,7 @@ final class TaskAssignmentController extends BaseController
 
         $ids = [];
         foreach ($rawIds as $id) {
-            if (! is_scalar($id) || ! ctype_digit((string) $id) || (int) $id < 1) {
+            if (! PortalRules::validId($id)) {
                 return redirect()->back()->with('error', 'The selected request list is invalid.');
             }
             $ids[] = (int) $id;
@@ -331,6 +333,10 @@ final class TaskAssignmentController extends BaseController
             : null;
         $user = auth()->user();
 
+        if (! in_array($action, ['assign_staff', 'assign_visible_staff', 'mark_risk', 'assign_supervisor'], true)) {
+            return $this->response->setStatusCode(400)->setJSON(['success' => false, 'message' => 'Choose a valid assignment action.']);
+        }
+
         if ($requestId === false || ($notes !== null && (! is_string($notes) || mb_strlen($notes) > 1000))) {
             return $this->response->setJSON([
                 'success' => false,
@@ -422,6 +428,10 @@ final class TaskAssignmentController extends BaseController
                 'action' => 'mark_risk',
                 'message' => 'Request marked as Low Risk. It is now visible to all staff.',
             ]);
+        }
+
+        if (trim($notes ?? '') === '') {
+            return $this->response->setStatusCode(400)->setJSON(['success' => false, 'message' => 'Enter assignment notes for high-risk requests.']);
         }
 
         // Validate assigned_to_user_id is present for High Risk

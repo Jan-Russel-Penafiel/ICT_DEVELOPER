@@ -6,15 +6,20 @@ namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
 use App\Services\IdManagementService;
+use App\Services\PublicPortalService;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Csv;
+use App\Validation\PortalRules;
 use RuntimeException;
 
 final class IdController extends BaseController
 {
-    public function __construct(private readonly IdManagementService $ids = new IdManagementService()) {}
+    public function __construct(
+        private readonly IdManagementService $ids = new IdManagementService(),
+        private readonly PublicPortalService $publicPortal = new PublicPortalService()
+    ) {}
 
     public function index(): string { 
         $supervisedStaffIds = is_chairperson() ? staff_get_supervised_staff_ids() : null;
@@ -22,10 +27,34 @@ final class IdController extends BaseController
     }
     public function links(): string { return view('staff/links', $this->ids->linksData()); }
 
+    public function createRequest()
+    {
+        $data = $this->request->getPost();
+        $rules = PortalRules::STUDENT + [
+            'registration_link_id' => 'required|is_natural_no_zero',
+            'consent' => 'required|in_list[1]',
+        ];
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'id-create');
+        }
+
+        try {
+            $reference = $this->publicPortal->createIdRequestByStaff(
+                $data,
+                auth()->id(),
+                staff_campus_id()
+            );
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'id-create');
+        }
+
+        return redirect()->to('staff/ids')->with('success', "ID request {$reference} created and assigned to you.");
+    }
+
     public function createLink()
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['campus_id'=>'required|integer','school_year'=>'required|max_length[20]','opens_at'=>'required','closes_at'=>'required','release_date'=>'required'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validateData($data, PortalRules::LINK)) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         try { $this->ids->createLink($data, auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage()); }
         return redirect()->to('staff/links')->with('success', 'Registration link created.');
     }
@@ -33,7 +62,7 @@ final class IdController extends BaseController
     public function updateLink(int $id)
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['campus_id'=>'required|integer','school_year'=>'required|max_length[20]','opens_at'=>'required','closes_at'=>'required','release_date'=>'required','is_active'=>'required|in_list[0,1]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'link-edit-' . $id);
+        if (! $this->validateData($data, PortalRules::LINK + ['is_active' => 'required|in_list[0,1]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'link-edit-' . $id);
         try { $this->ids->updateLink($id, $data); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'link-edit-' . $id); }
         return redirect()->to('staff/links')->with('success', 'Registration link updated.');
     }
@@ -50,7 +79,7 @@ final class IdController extends BaseController
     public function updateRequest(int $id)
     {
         $data = $this->request->getPost();
-        $rules = ['student_no'=>'required|max_length[50]','first_name'=>'required|max_length[80]','last_name'=>'required|max_length[80]','middle_name'=>'permit_empty|max_length[80]','program_strand'=>'required|max_length[120]','year_level'=>'required|max_length[30]','section'=>'required|max_length[50]','contact_no'=>'required|max_length[30]','email'=>'permit_empty|valid_email|max_length[160]'];
+        $rules = PortalRules::STUDENT;
         if (! $this->validateData($data, $rules)) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'id-edit-' . $id);
         try { $this->ids->updateRequest($id, $data, staff_campus_id()); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'id-edit-' . $id); }
         return redirect()->to('staff/ids')->with('success', 'ID request details updated.');
@@ -69,10 +98,21 @@ final class IdController extends BaseController
         return view('staff/official_receipt', ['receipt' => $this->ids->replacementReceiptForPrint($id, staff_campus_id())]);
     }
 
-    public function deleteRequest(int $id) { $this->ids->archiveRequest($id, staff_campus_id()); return redirect()->back()->with('success', 'ID request archived.'); }
+    public function deleteRequest(int $id, ?string $type = null)
+    {
+        $this->ids->archiveRequest($id, staff_campus_id(), $type);
+
+        return redirect()->back()->with('success', 'ID request moved to the Recycle Bin.');
+    }
 
     public function changeStatus(int $id)
     {
+        if (! $this->validateData($this->request->getPost(), [
+            'status' => 'required|in_list[verified,needs_correction,printed,released,rejected]',
+            'received_by' => 'permit_empty|max_length[160]|personName',
+        ])) {
+            return redirect()->back()->with('errors', $this->validator->getErrors());
+        }
         try { $this->ids->changeStatus($id, (string) $this->request->getPost('status'), (string) $this->request->getPost('received_by'), staff_campus_id(), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
         return redirect()->back()->with('success', 'ID request updated.');
     }
@@ -110,9 +150,29 @@ final class IdController extends BaseController
     public function recordReplacement()
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['student_no'=>'required|max_length[50]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validateData($data, ['student_no'=>'required|max_length[50]|studentNumber'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         try { $this->ids->recordReplacement($data, staff_campus_id(), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage()); }
         return redirect()->to('staff/replacements')->with('success', 'Payment recorded; replacement is now in ICT queue.');
+    }
+
+    public function createReplacementRequest()
+    {
+        $data = $this->request->getPost();
+        if (! $this->validateData($data, ['student_no' => 'required|max_length[50]|studentNumber', 'campus_id' => 'required|is_natural_no_zero'])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'replacement-create');
+        }
+
+        try {
+            $reference = $this->publicPortal->createReplacementRequest(
+                $data,
+                assignedStaffId: auth()->id(),
+                allowedCampusId: staff_campus_id()
+            );
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'replacement-create');
+        }
+
+        return redirect()->to('staff/replacements')->with('success', "Replacement request {$reference} created and assigned to you.");
     }
 
     public function markReplacementPaid(int $id)

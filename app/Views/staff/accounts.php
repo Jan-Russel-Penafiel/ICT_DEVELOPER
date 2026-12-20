@@ -2,6 +2,7 @@
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
+$canCreateRequest = staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict', 'staff');
 $statusTransitions = [
     'submitted' => ['received', 'completed', 'rejected'],
     'assigned' => ['received', 'completed', 'rejected'],
@@ -15,11 +16,10 @@ $statusTransitions = [
         <h1>Institutional accounts</h1>
         <p class="muted">Institutional email repair requests submitted through the public request form.</p>
     </div>
-    <?php ob_start(); ?>
-    <?php if (staff_can('ict_director', 'ict')): ?>
-        <button type="button" class="button" data-modal-open="institutional-email-create">Add request</button>
+    <?php if ($canCreateRequest): ?>
+        <button type="button" class="button" data-modal-open="institutional-email-create">Add Request</button>
     <?php endif; ?>
-    <?php $institutionalAccountToolbarActions = trim(ob_get_clean()); ?>
+    <?= view('components/recycle_bin', ['queue' => 'accounts']) ?>
 </header>
 
 <?= view('components/filter_bar', [
@@ -69,7 +69,6 @@ $statusTransitions = [
         'count' => count($requests),
         'searchPlaceholder' => 'Search email, requester, reference...',
         'searchFixed' => true,
-        'actionsAfterBulk' => $institutionalAccountToolbarActions,
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'institutional-email-requests-table', 'requestType' => 'institutional_email_request', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">
@@ -157,7 +156,7 @@ $statusTransitions = [
                                     ]) ?>
                                 <?php endif; ?>
                                 <?php if (staff_can('ict_director')): ?>
-                                    <form method="post" action="<?= site_url('staff/accounts/institutional-email/' . $request['id'] . '/delete') ?>" data-confirm="Archive this institutional email request? Its task history will be retained.">
+                                    <form method="post" action="<?= site_url('staff/accounts/institutional-email/' . $request['id'] . '/delete') ?>" data-confirm="Move this institutional email request to the Recycle Bin? Its task history will be retained.">
                                         <?= csrf_field() ?>
                                         <button class="button small danger">Delete</button>
                                     </form>
@@ -214,7 +213,7 @@ $statusTransitions = [
                 <form method="post" class="grid" action="<?= site_url('staff/accounts/institutional-email/' . $request['id'] . '/edit') ?>">
                     <?= csrf_field() ?>
                     <label>Requester name<input name="client_name" maxlength="160" value="<?= esc($request['client_name']) ?>" required></label>
-                    <label>Contact number<input name="contact_number" maxlength="30" value="<?= esc($request['contact_number']) ?>" required></label>
+                    <label>Contact number<input name="contact_number" type="tel" maxlength="30" value="<?= esc($request['contact_number']) ?>" required></label>
                     <label>Institutional email<input type="email" name="institutional_email" maxlength="190" value="<?= esc($request['institutional_email']) ?>" required></label>
                     <label>Office / Unit<input name="office" maxlength="160" value="<?= esc($request['office']) ?>" required></label>
                     <label class="full">Preferred schedule<input name="schedule" maxlength="255" value="<?= esc($request['schedule'] ?? '') ?>"></label>
@@ -258,8 +257,8 @@ $statusTransitions = [
     <?php endif; ?>
 
 <?php endforeach ?>
-<?php if (staff_can('ict_director', 'ict')): ?>
-    <dialog id="institutional-email-create" class="modal modal-wide">
+<?php if ($canCreateRequest): ?>
+    <dialog id="institutional-email-create" class="modal modal-wide" data-open-on-error>
         <header class="modal-header">
             <h2>Create institutional email request</h2>
             <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
@@ -268,15 +267,15 @@ $statusTransitions = [
             <form method="post" class="grid" action="<?= site_url('staff/accounts/institutional-email') ?>">
                 <?= csrf_field() ?>
                 <label>Requester name<input name="client_name" maxlength="160" value="<?= esc(old('client_name')) ?>" required></label>
-                <label>Contact number<input name="contact_number" maxlength="30" value="<?= esc(old('contact_number')) ?>" required></label>
+                <label>Contact number<input name="contact_number" type="tel" maxlength="30" value="<?= esc(old('contact_number')) ?>" required></label>
                 <label>Institutional email<input type="email" name="institutional_email" maxlength="190" value="<?= esc(old('institutional_email')) ?>" required></label>
                 <label>Office / Unit<input name="office" maxlength="160" value="<?= esc(old('office')) ?>" required></label>
                 <label class="full">Preferred schedule<input name="schedule" maxlength="255" value="<?= esc(old('schedule')) ?>"></label>
                 <label class="full">Issue description<textarea name="service_description" rows="4" maxlength="2000" required><?= esc(old('service_description')) ?></textarea></label>
-                <label class="full"><input type="hidden" name="is_priority" value="0"><input type="checkbox" name="is_priority" value="1" <?= old('is_priority') ? 'checked' : '' ?>> Priority request</label>
+                <label class="checkbox-label full"><input type="hidden" name="is_priority" value="0"><input type="checkbox" name="is_priority" value="1" <?= old('is_priority') ? 'checked' : '' ?>>Priority request</label>
                 <div class="modal-footer full">
                     <button type="button" class="button secondary" data-modal-close>Cancel</button>
-                    <button class="button">Create request</button>
+                    <button class="button">Add Request</button>
                 </div>
             </form>
         </div>

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Services\ServiceRequestForm;
 use App\Services\PublicPortalService;
+use App\Validation\PortalRules;
 use RuntimeException;
 
 final class PublicPortal extends BaseController
@@ -24,18 +26,8 @@ final class PublicPortal extends BaseController
     public function storeRegistration(string $token)
     {
         $data = $this->request->getPost();
-        $rules = [
-            'account_email'  => 'required|valid_email|max_length[254]',
-            'student_no'     => 'required|max_length[50]',
-            'first_name'     => 'required|max_length[80]',
-            'last_name'      => 'required|max_length[80]',
-            'middle_name'    => 'permit_empty|max_length[80]',
-            'email'          => 'permit_empty|valid_email|max_length[160]',
-            'program_strand' => 'required|max_length[120]',
-            'year_level'     => 'required|max_length[30]',
-            'section'        => 'required|max_length[50]',
-            'contact_no'     => 'required|max_length[30]',
-            'consent'        => 'required',
+        $rules = PortalRules::STUDENT + PortalRules::REQUESTER + [
+            'consent' => 'required|in_list[1]',
         ];
         if (! $this->validateData($data, $rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
@@ -47,6 +39,9 @@ final class PublicPortal extends BaseController
             return redirect()->back()->withInput()->with('error', $exception->getMessage());
         }
 
+        if (is_array($this->request->getFiles()['photo'] ?? null)) {
+            return redirect()->back()->withInput()->with('error', 'Choose only one photo.');
+        }
         $photo = $this->request->getFile('photo');
         $path = null;
         if ($photo !== null && $photo->getError() !== UPLOAD_ERR_NO_FILE) {
@@ -57,7 +52,7 @@ final class PublicPortal extends BaseController
             $imageInfo = @getimagesize($photo->getTempName());
             if (
                 ! in_array($mime, ['image/jpeg', 'image/png'], true)
-                || $photo->getSizeByUnit('mb') > 5
+                || $photo->getSize() > 5 * 1024 * 1024
                 || ! is_array($imageInfo)
                 || ! in_array($imageInfo[2] ?? 0, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)
                 || ($imageInfo[0] ?? 0) < 1 || ($imageInfo[0] ?? 0) > 6000
@@ -100,7 +95,9 @@ final class PublicPortal extends BaseController
     public function storeResetRequest()
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['account_email'=>'required|valid_email|max_length[254]','student_no'=>'required|max_length[50]','requester_name'=>'required|max_length[160]','contact'=>'required|max_length[160]'])) return redirect()->to($this->requestFormUrl('reset'))->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validateData($data, PortalRules::RESET + PortalRules::REQUESTER)) {
+            return redirect()->to($this->requestFormUrl('reset'))->withInput()->with('errors', $this->validator->getErrors());
+        }
         try {
             $reference = $this->portal->createResetRequest($data);
         } catch (RuntimeException $exception) {
@@ -114,11 +111,10 @@ final class PublicPortal extends BaseController
     public function storeReplacementRequest()
     {
         $data = $this->request->getPost();
-        $rules = [
-            'student_no' => 'required|max_length[50]',
-            'campus_id' => 'required|integer',
+        $rules = PortalRules::REQUESTER + [
+            'student_no' => 'required|max_length[50]|studentNumber',
+            'campus_id' => 'required|is_natural_no_zero',
         ];
-        $rules['account_email'] = 'required|valid_email|max_length[254]';
         if (! $this->validateData($data, $rules)) {
             return redirect()->to($this->requestFormUrl('replacement'))
                 ->withInput()
@@ -141,31 +137,29 @@ final class PublicPortal extends BaseController
     public function storeRepairRequest()
     {
         $data = $this->request->getPost();
-        $rules = [
-            'account_email' => 'required|valid_email|max_length[254]',
-            'office' => 'required|max_length[160]',
-            'client_name' => 'required|max_length[160]',
-            'contact_number' => 'required|max_length[30]',
-            'service_description' => 'required|max_length[2000]'
-        ];
-        if (! $this->validateData($data, $rules)) {
-            return redirect()->to($this->requestFormUrl('repair'))->withInput()->with('errors', $this->validator->getErrors());
-        }
-        
-        if (empty($data['service_type_network'])
-            && empty($data['service_type_hardware'])
-            && empty($data['service_type_software'])
-            && empty($data['service_type_it_assistance'])
-            && empty($data['service_type_others'])) {
-            return redirect()->to($this->requestFormUrl('repair'))
-                ->withInput()
-                ->with('error', 'Please select at least one type of service.');
-        }
-        
+        $key = $data['form_type'] ?? 'repair';
         try {
-            $reference = $this->portal->createRepairRequest($data);
+            $form = ServiceRequestForm::fromInput($data);
+            $data = $form->data;
+        } catch (\InvalidArgumentException $exception) {
+            return redirect()->to('id')->with('error', $exception->getMessage());
+        } catch (\DomainException $exception) {
+            return redirect()->to($this->requestFormUrl($key))->withInput()->with('error', $exception->getMessage());
+        }
+
+        $rules = PortalRules::REPAIR + PortalRules::REQUESTER;
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->to($this->requestFormUrl($key))->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        if ($message = ServiceRequestForm::categoryError($data)) {
+            return redirect()->to($this->requestFormUrl('repair'))->withInput()->with('error', $message);
+        }
+
+        try {
+            $reference = $this->portal->createRepairRequest($form);
         } catch (RuntimeException $exception) {
-            return redirect()->to($this->requestFormUrl('repair'))->withInput()->with('error', $exception->getMessage());
+            return redirect()->to($this->requestFormUrl($key))->withInput()->with('error', $exception->getMessage());
         }
 
         $printableRefs = session()->get('printable_repair_refs');
@@ -184,14 +178,7 @@ final class PublicPortal extends BaseController
     public function storeInstitutionalEmailRequest()
     {
         $data = $this->request->getPost();
-        $rules = [
-            'account_email' => 'required|valid_email|max_length[254]',
-            'office' => 'required|max_length[160]',
-            'client_name' => 'required|max_length[160]',
-            'contact_number' => 'required|max_length[30]',
-            'institutional_email' => 'required|valid_email|max_length[190]',
-            'service_description' => 'required|max_length[2000]',
-        ];
+        $rules = PortalRules::EMAIL_REQUEST + PortalRules::REQUESTER;
         if (! $this->validateData($data, $rules)) {
             return redirect()->to($this->requestFormUrl('institutional-email'))->withInput()->with('errors', $this->validator->getErrors());
         }
@@ -249,7 +236,7 @@ final class PublicPortal extends BaseController
 
     private function requestFormUrl(string $type): string
     {
-        return $this->isRequester()
+        return $this->isRequester() && ! str_starts_with($type, 'custom-')
             ? site_url('client/requests')
             : site_url('id') . '?request=' . rawurlencode($type);
     }

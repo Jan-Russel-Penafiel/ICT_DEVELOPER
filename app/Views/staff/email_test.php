@@ -110,7 +110,7 @@
                                 <input type="email" 
                                        class="form-control" 
                                        id="email" 
-                                       name="email" 
+                                       name="email" maxlength="254" 
                                        placeholder="Enter email address"
                                        required>
                                 <div class="form-text">

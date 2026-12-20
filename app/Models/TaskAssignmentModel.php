@@ -51,6 +51,7 @@ final class TaskAssignmentModel extends BaseIctModel
     {
         $repairQuery = $this->select('task_assignments.*, rr.request_no, rr.client_name, rr.contact_number, rr.office, rr.service_description, rr.status, rr.created_at as request_created_at')
             ->join('repair_requests rr', 'rr.id = task_assignments.request_id AND task_assignments.request_type = "repair_request"')
+            ->where('rr.deleted_at', null)
             ->where('task_assignments.assigned_to_user_id', $userId)
             ->where('task_assignments.request_type', 'repair_request')
             ->where('task_assignments.assignment_stage', 'staff');
@@ -63,6 +64,7 @@ final class TaskAssignmentModel extends BaseIctModel
 
         $emailQuery = $this->select('task_assignments.*, ier.request_no, ier.client_name, ier.contact_number, ier.office, ier.institutional_email, ier.service_description, ier.status, ier.created_at as request_created_at')
             ->join('institutional_email_requests ier', 'ier.id = task_assignments.request_id AND task_assignments.request_type = "institutional_email_request"')
+            ->where('ier.deleted_at', null)
             ->where('task_assignments.assigned_to_user_id', $userId)
             ->where('task_assignments.request_type', 'institutional_email_request')
             ->where('task_assignments.assignment_stage', 'staff');

@@ -1,0 +1,71 @@
+name: Portal checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: curl, gd, intl, mbstring, mysqli, sqlite3, zip
+          tools: composer:v2
+          coverage: none
+        env:
+          fail-fast: true
+
+      - uses: actions/cache@8b402f58fbc84540c8b491a91e594a4576fec3d7 # v5.0.2
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: composer-${{ runner.os }}-php82-${{ hashFiles('composer.lock') }}
+
+      - name: Install locked dependencies
+        env:
+          COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
+        run: |
+          composer validate --no-check-publish
+          composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Lint PHP
+        run: |
+          find app docker tests -name '*.php' -print0 | xargs -0 -n 1 php -l > php-lint.log || {
+            cat php-lint.log
+            exit 1
+          }
+
+      - name: Run PHPUnit
+        run: composer test -- --no-coverage
+
+      - name: Check traffic report
+        run: |
+          printf '%s\n' '{"time":1,"status":200,"seconds":0.01}' '{"time":2,"status":503,"seconds":0.25}' \
+            | php spark traffic:report --no-header | grep '"http_5xx":1.*"p99_ms":250'
+          if echo invalid | php spark traffic:report --no-header; then exit 1; fi
+
+      - name: Validate deployment templates
+        run: |
+          MYSQL_PASSWORD=validation MYSQL_ROOT_PASSWORD=validation docker compose --profile email config --quiet
+          mkdir -p "$RUNNER_TEMP/tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=ict.example.edu \
+            -keyout "$RUNNER_TEMP/tls/privkey.pem" -out "$RUNNER_TEMP/tls/fullchain.pem"
+          docker run --rm --network none \
+            -v "$RUNNER_TEMP/tls:/etc/letsencrypt/live/ict.example.edu:ro" \
+            -v "$PWD/deploy/nginx/ict-load-balancer.conf.example:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:stable-alpine nginx -t
+
+      - name: Build and smoke test the release image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker build -t "ict-portal:$GITHUB_SHA" .
+          docker run --rm --network none "ict-portal:$GITHUB_SHA" php spark list --no-header | grep 'email:status'

@@ -269,6 +269,7 @@ final class NotificationModel extends BaseIctModel
                 ->join('auth_groups_users', 'auth_groups_users.user_id = users.id')
                 ->where('auth_groups_users.group', 'triads')
                 ->where('users.active', 1)
+                ->where('users.deleted_at', null)
                 ->get()
                 ->getResultArray();
 

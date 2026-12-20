@@ -3,6 +3,13 @@
 <?php
 $requests = $requests ?? [];
 $offices = $offices ?? [];
+$customTypes = $customTypes ?? [];
+$selectedType = $selectedType ?? '';
+$serviceKey = old('form_type', $selectedType, false);
+if (! is_string($serviceKey) || ! isset($customTypes[$serviceKey])) {
+    $serviceKey = 'repair';
+}
+$canCreateRequest = staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict');
 $repairStatusTransitions = [
     'submitted' => ['received', 'rejected'],
     'received' => ['rejected'],
@@ -13,10 +20,90 @@ $repairStatusTransitions = [
 ?>
 <header class="page-heading">
     <div>
-        <h1>ICT Service Requests</h1>
+        <h1><?= esc($customTypes[$selectedType] ?? 'ICT Service Requests') ?></h1>
         <p class="muted">Process service requests through diagnosis, assessment, and completion.</p>
     </div>
+    <?php if ($canCreateRequest): ?><button type="button" class="button" data-modal-open="repair-create">Add Request</button><?php endif ?>
+    <?= view('components/recycle_bin', ['queue' => 'repairs']) ?>
 </header>
+<?php if ($customTypes !== []): ?>
+    <?= view('components/request_tabs', [
+        'tabTitle' => 'Service request types', 'tabPath' => 'staff/repairs', 'tabQuery' => [], 'tabParam' => 'type',
+        'tabLabels' => $filterTabs, 'tabSelected' => $selectedType, 'tabCounts' => $typeCounts,
+    ]) ?>
+<?php endif ?>
+<?php if ($canCreateRequest): ?>
+<dialog id="repair-create" class="modal modal-wide" data-open-on-error>
+    <header class="modal-header">
+        <h2>Add Request</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/repairs') ?>">
+            <?= csrf_field() ?>
+            <?php if ($customTypes !== []): ?>
+                <label class="full">Request type
+                    <select name="form_type" id="repair-create-type">
+                        <?php foreach (['repair' => $repairLabel] + $customTypes as $key => $label): ?>
+                            <option value="<?= esc($key) ?>" <?= $serviceKey === $key ? 'selected' : '' ?>><?= esc($label) ?></option>
+                        <?php endforeach ?>
+                    </select>
+                </label>
+            <?php endif ?>
+            <label>Office / Unit<input name="office" maxlength="160" value="<?= esc(old('office')) ?>" required></label>
+            <label>Client name<input name="client_name" maxlength="160" value="<?= esc(old('client_name')) ?>" required></label>
+            <label>Contact number<input name="contact_number" type="tel" maxlength="30" value="<?= esc(old('contact_number')) ?>" required></label>
+            <fieldset class="full" id="repair-categories" <?= $serviceKey === 'repair' ? '' : 'hidden disabled' ?>>
+                <legend>Type of service</legend>
+                <div class="checkbox-group">
+                    <?php foreach ([
+                        'service_type_network' => 'Network',
+                        'service_type_hardware' => 'Hardware',
+                        'service_type_software' => 'Software',
+                        'service_type_it_assistance' => 'IT Assistance',
+                    ] as $field => $label): ?>
+                        <label class="checkbox-label"><input type="checkbox" name="<?= esc($field) ?>" value="1" <?= old($field) ? 'checked' : '' ?>><?= esc($label) ?></label>
+                    <?php endforeach ?>
+                    <label class="checkbox-label"><input id="repair-create-others" type="checkbox" name="service_type_others" value="1" <?= old('service_type_others') ? 'checked' : '' ?>>Others</label>
+                    <input id="repair-create-others-specify" name="service_type_others_specify" maxlength="255" value="<?= esc(old('service_type_others_specify')) ?>" placeholder="Please specify" aria-label="Specify other service type">
+                </div>
+            </fieldset>
+            <?= view('components/custom_request_fields', ['requestFields' => $requestFields ?? [], 'serviceKey' => $serviceKey]) ?>
+            <label class="full">Description of service requirements<textarea name="service_description" rows="5" maxlength="2000" required><?= esc(old('service_description')) ?></textarea></label>
+            <label class="checkbox-label"><input type="checkbox" name="is_priority" value="1" <?= old('is_priority') ? 'checked' : '' ?>>Mark as priority</label>
+            <label>Preferred schedule <span class="field-optional">Optional</span><input name="schedule" maxlength="255" value="<?= esc(old('schedule')) ?>" placeholder="e.g., Monday morning"></label>
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Add Request</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<script <?= csp_script_nonce() ?>>
+(() => {
+    const picker = document.getElementById('repair-create-type');
+    const categories = document.getElementById('repair-categories');
+    const questions = document.querySelectorAll('#repair-create [data-questions]');
+    if (picker) {
+        const showType = () => {
+            categories.hidden = categories.disabled = picker.value !== 'repair';
+            questions.forEach(group => { group.hidden = group.disabled = group.dataset.questions !== picker.value; });
+        };
+        picker.addEventListener('change', showType);
+        showType();
+    }
+    const checkbox = document.getElementById('repair-create-others');
+    const input = document.getElementById('repair-create-others-specify');
+    if (!checkbox || !input) return;
+    const updateOtherField = () => {
+        input.disabled = !checkbox.checked;
+        if (!checkbox.checked) input.value = '';
+    };
+    updateOtherField();
+    checkbox.addEventListener('change', updateOtherField);
+})();
+</script>
+<?php endif ?>
 <?= view('components/filter_bar', [
     'tableId' => 'repair-requests-table',
     'ariaLabel' => 'Service requests filters',
@@ -94,7 +181,7 @@ $repairStatusTransitions = [
                 if (!empty($item['service_type_hardware'])) $serviceTypes[] = 'Hardware';
                 if (!empty($item['service_type_software'])) $serviceTypes[] = 'Software';
                 if (!empty($item['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
-                if (!empty($item['service_type_others'])) $serviceTypes[] = 'Others';
+                if (!empty($item['service_type_others'])) $serviceTypes[] = $item['service_type_others_specify'] ?? 'Others';
                 $riskLevel = $item['risk_level'] ?? null;
                 $hasStaffAssignee = !empty($item['assigned_to_username']);
                 $hasSupervisorAssignee = !empty($item['supervisor_username']);
@@ -113,7 +200,7 @@ $repairStatusTransitions = [
                     <td>
                         <?= esc($item['request_no']) ?>
                         <span class="row-detail">
-                            <?= implode(', ', $serviceTypes) ?>
+                            <?= esc(implode(', ', $serviceTypes)) ?>
                         </span>
                     </td>
                     <td>
@@ -181,7 +268,7 @@ $repairStatusTransitions = [
                             
                             <?php if (staff_can('ict_director')): ?>
                                 <button type="button" class="button small outline" data-modal-open="repair-edit-<?= $item['id'] ?>">Edit</button>
-                                <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Archive this service request? Its audit history will be retained." style="display: inline;">
+                                <form method="post" action="<?= site_url('staff/repairs/' . $item['id'] . '/delete') ?>" data-confirm="Move this service request to the Recycle Bin? Its audit history will be retained." style="display: inline;">
                                     <?= csrf_field() ?>
                                     <button class="button small danger">Delete</button>
                                 </form>
@@ -248,7 +335,9 @@ $repairStatusTransitions = [
                     <?php if (!empty($item['service_type_hardware'])): ?><li>Hardware</li><?php endif; ?>
                     <?php if (!empty($item['service_type_software'])): ?><li>Software</li><?php endif; ?>
                     <?php if (!empty($item['service_type_it_assistance'])): ?><li>IT Assistance</li><?php endif; ?>
-                    <?php if (!empty($item['service_type_others'])): ?>
+                    <?php if (! empty($item['request_type_id']) || ! empty($item['custom_answers'])): ?>
+                        <li><?= esc($item['service_type_others_specify']) ?></li>
+                    <?php elseif (!empty($item['service_type_others'])): ?>
                         <li>Others<?= !empty($item['service_type_others_specify']) ? ': ' . esc($item['service_type_others_specify']) : '' ?></li>
                     <?php endif; ?>
                 </ul>
@@ -257,6 +346,10 @@ $repairStatusTransitions = [
             <div class="detail-section full">
                 <h3>Service Description</h3>
                 <p><?= nl2br(esc($item['service_description'])) ?></p>
+                <?php if (! empty($item['custom_answers'])): ?>
+                    <h3>Request details</h3>
+                    <dl><?= view('components/request_answers', ['answerJson' => $item['custom_answers']]) ?></dl>
+                <?php endif ?>
             </div>
             
             <?php if (!empty($item['received_at'])): ?>
@@ -350,11 +443,11 @@ $repairStatusTransitions = [
                 </select>
             </label>
             
-            <div class="full">
-                <label style="display: block; margin-bottom: 0.5rem;">If NO, select applicable reasons:</label>
+            <fieldset class="full diagnosis-reasons">
+                <legend>If NO, select applicable reasons. The request will be rejected automatically.</legend>
                 <label class="checkbox-label">
                     <input type="checkbox" name="diagnosis_parts_replacement" value="1" <?= !empty($item['diagnosis_parts_replacement']) ? 'checked' : '' ?>>
-                    Parts needs replacement
+                    Parts need replacement
                 </label>
                 <label class="checkbox-label">
                     <input type="checkbox" name="diagnosis_cost_exceeds_30_percent" value="1" <?= !empty($item['diagnosis_cost_exceeds_30_percent']) ? 'checked' : '' ?>>
@@ -364,10 +457,10 @@ $repairStatusTransitions = [
                     <input type="checkbox" name="diagnosis_incompatible_software" value="1" <?= !empty($item['diagnosis_incompatible_software']) ? 'checked' : '' ?>>
                     Incompatible Software Requirement
                 </label>
-            </div>
+            </fieldset>
             
             <label class="full">Acquisition Cost (Optional)
-                <input type="number" name="acquisition_cost" step="0.01" value="<?= esc($item['acquisition_cost'] ?? '') ?>" placeholder="0.00">
+                <input type="number" name="acquisition_cost" min="0" max="99999999.99" step="0.01" value="<?= esc($item['acquisition_cost'] ?? '') ?>" placeholder="0.00">
             </label>
             
             <div class="modal-footer full">
@@ -389,7 +482,7 @@ $repairStatusTransitions = [
             <?= csrf_field() ?>
             
             <label class="full">Assessment
-                <textarea name="assessment" rows="6" required><?= esc($item['assessment'] ?? '') ?></textarea>
+                <textarea name="assessment" maxlength="2000" rows="6" required><?= esc($item['assessment'] ?? '') ?></textarea>
             </label>
             
             <div class="modal-footer full">
@@ -411,7 +504,7 @@ $repairStatusTransitions = [
             <?= csrf_field() ?>
             
             <label class="full">Client Name & Signature
-                <input name="conforme_client_name" value="<?= esc($item['conforme_client_name'] ?? $item['client_name']) ?>" required>
+                <input name="conforme_client_name" maxlength="160" value="<?= esc($item['conforme_client_name'] ?? $item['client_name']) ?>" required>
             </label>
             
             <div class="modal-footer full">
@@ -434,42 +527,48 @@ $repairStatusTransitions = [
             <?= csrf_field() ?>
             
             <label>Office
-                <input name="office" value="<?= esc($item['office']) ?>" required>
+                <input name="office" maxlength="160" value="<?= esc($item['office']) ?>" required>
             </label>
             <label>Client Name
-                <input name="client_name" value="<?= esc($item['client_name']) ?>" required>
+                <input name="client_name" maxlength="160" value="<?= esc($item['client_name']) ?>" required>
             </label>
             <label>Contact Number
-                <input name="contact_number" value="<?= esc($item['contact_number']) ?>" required>
+                <input name="contact_number" maxlength="30" type="tel" value="<?= esc($item['contact_number']) ?>" required>
             </label>
             
-            <div class="full">
-                <label>Service Types</label>
-                <label class="checkbox-label">
-                    <input type="checkbox" name="service_type_network" value="1" <?= !empty($item['service_type_network']) ? 'checked' : '' ?>>
-                    Network
-                </label>
-                <label class="checkbox-label">
-                    <input type="checkbox" name="service_type_hardware" value="1" <?= !empty($item['service_type_hardware']) ? 'checked' : '' ?>>
-                    Hardware
-                </label>
-                <label class="checkbox-label">
-                    <input type="checkbox" name="service_type_software" value="1" <?= !empty($item['service_type_software']) ? 'checked' : '' ?>>
-                    Software
-                </label>
-                <label class="checkbox-label">
-                    <input type="checkbox" name="service_type_it_assistance" value="1" <?= !empty($item['service_type_it_assistance']) ? 'checked' : '' ?>>
-                    IT Assistance
-                </label>
-                <label class="checkbox-label">
-                    <input type="checkbox" name="service_type_others" value="1" <?= !empty($item['service_type_others']) ? 'checked' : '' ?>>
-                    Others
-                </label>
-                <input type="text" name="service_type_others_specify" value="<?= esc($item['service_type_others_specify'] ?? '') ?>" placeholder="Specify if Others">
-            </div>
-            
+            <?php if (! empty($item['request_type_id']) || ! empty($item['custom_answers'])): ?>
+                <div class="full">
+                    <strong><?= esc($item['service_type_others_specify']) ?></strong>
+                    <dl><?= view('components/request_answers', ['answerJson' => $item['custom_answers'] ?? null]) ?></dl>
+                </div>
+            <?php else: ?>
+                <div class="full">
+                    <label>Service Types</label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="service_type_network" value="1" <?= !empty($item['service_type_network']) ? 'checked' : '' ?>>
+                        Network
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="service_type_hardware" value="1" <?= !empty($item['service_type_hardware']) ? 'checked' : '' ?>>
+                        Hardware
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="service_type_software" value="1" <?= !empty($item['service_type_software']) ? 'checked' : '' ?>>
+                        Software
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="service_type_it_assistance" value="1" <?= !empty($item['service_type_it_assistance']) ? 'checked' : '' ?>>
+                        IT Assistance
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="service_type_others" value="1" <?= !empty($item['service_type_others']) ? 'checked' : '' ?>>
+                        Others
+                    </label>
+                    <input type="text" name="service_type_others_specify" maxlength="255" value="<?= esc($item['service_type_others_specify'] ?? '') ?>" placeholder="Specify if Others">
+                </div>
+            <?php endif ?>
             <label class="full">Service Description
-                <textarea name="service_description" rows="4" required><?= esc($item['service_description']) ?></textarea>
+                <textarea name="service_description" maxlength="2000" rows="4" required><?= esc($item['service_description']) ?></textarea>
             </label>
             
             <label class="checkbox-label">
@@ -478,7 +577,7 @@ $repairStatusTransitions = [
             </label>
             
             <label class="full">Schedule
-                <input name="schedule" value="<?= esc($item['schedule'] ?? '') ?>">
+                <input name="schedule" maxlength="255" value="<?= esc($item['schedule'] ?? '') ?>">
             </label>
             
             <div class="modal-footer full">
@@ -493,6 +592,41 @@ $repairStatusTransitions = [
 <?php endforeach; ?>
 
 <style <?= csp_style_nonce() ?>>
+#repair-create-type { width: 100%; min-width: 0; }
+#repair-categories[hidden] { display: none; }
+.diagnosis-reasons {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.diagnosis-reasons legend {
+    padding: 0;
+    margin-bottom: .5rem;
+    font-weight: 600;
+}
+
+.modal .checkbox-label {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+    cursor: pointer;
+}
+
+.modal .checkbox-label > input[type="checkbox"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--forest);
+    cursor: pointer;
+}
+
 .detail-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -566,18 +700,6 @@ $repairStatusTransitions = [
     padding: 0.25rem 0.75rem;
     border-radius: 0.25rem;
     font-size: 0.875rem;
-}
-
-.checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-}
-
-.checkbox-label input[type="checkbox"] {
-    width: auto;
-    margin: 0;
 }
 
 .modal-large {

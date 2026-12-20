@@ -6,8 +6,9 @@
     <meta name="csrf-hash" content="<?= csrf_hash() ?>">
     <meta name="csrf-header" content="<?= csrf_header() ?>">
     <title><?= esc($title ?? 'SKSU-IOMS Service Portal') ?></title>
+    <link rel="icon" type="image/png" href="<?= base_url('ict.png') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/print.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/assistant.css?v=12') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/assistant.css?v=16') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.css">
     <link rel="stylesheet" href="<?= base_url('assets/lib/select2/css/select2.min.css') ?>">
     <style <?= csp_style_nonce() ?>>
@@ -84,10 +85,10 @@
             .brand{min-width:0}
             .brand-copy strong{font-size:11px}
             .nav-toggle{display:inline-grid;place-items:center;width:38px;height:34px;margin:0;padding:0;border:1px solid rgba(255,255,255,.45);border-radius:7px;background:rgba(255,255,255,.12);color:inherit;font-size:21px;line-height:1;cursor:pointer}
-            .site-nav{position:fixed;z-index:100;inset:0 auto 0 0;display:flex;width:min(290px,86vw);height:100dvh;flex-direction:column;align-items:stretch;gap:5px;padding:76px 16px 20px;overflow-x:hidden;overflow-y:auto;background:var(--forest-dark);box-shadow:14px 0 35px rgba(0,0,0,.22);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+            .site-nav{position:fixed;z-index:100;inset:0 auto 0 0;display:flex;width:min(290px,86vw);height:100dvh;flex-direction:column;align-items:stretch;gap:5px;padding:76px 16px 20px;overflow:clip;background:var(--forest-dark);box-shadow:14px 0 35px rgba(0,0,0,.22);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
             .site-nav.is-open{transform:translateX(0);visibility:visible}
             .site-nav::before{content:"Menu";position:absolute;top:22px;left:16px;color:#fff;font-size:17px;font-weight:800;letter-spacing:.02em}
-            .site-nav a{display:flex;align-items:center;min-height:44px;flex:0 0 auto;padding:10px 12px;border-radius:7px;color:#fff;font-size:13px}
+            .site-nav a{display:flex;align-items:center;min-height:0;flex:0 1 44px;padding:0 12px;border-radius:7px;color:#fff;font-size:13px}
             .site-nav a:hover,.site-nav a:focus-visible{background:rgba(255,255,255,.14)}
             .site-nav .nav-action{justify-content:center;margin-top:8px;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.16)}
             .mobile-nav-close{position:absolute;top:17px;right:14px;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1;cursor:pointer}
@@ -117,7 +118,7 @@
             .table-wrap{margin-inline:0}
             .data-table{min-width:650px}
             .data-table th,.data-table td{padding:11px 12px}
-            .modal{max-height:calc(100dvh - 20px);border-radius:8px}
+            .modal{max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:8px}
             .modal-header{padding-top:16px}
             .modal-footer{display:grid;grid-template-columns:1fr 1fr}
             .modal-footer .button{width:100%}
@@ -151,7 +152,7 @@
             .panel{padding:28px}
         }
     </style>
-    <link rel="stylesheet" href="<?= base_url('assets/css/ui-components.css?v=4') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/ui-components.css?v=5') ?>">
     <style <?= csp_style_nonce() ?>>
         /* SweetAlert2 Custom Styling */
         .ict-alert-popup {
@@ -286,10 +287,11 @@
             color: #666;
         }
 
-        /* Select2 inside modals/dialogs — prevent dropdown from being clipped by UI boundaries */
+        /* Keep long dialogs scrollable while placing Select2 dropdowns above modal content. */
         dialog.modal,
         .modal {
-            overflow: visible;
+            overflow-y: auto;
+            overscroll-behavior: contain;
         }
 
         dialog.modal .select2-dropdown,
@@ -414,14 +416,12 @@
         .brand-copy small{color:#3f765c}
         .filter-summary-label,.data-table .row-detail{color:#52635a}
         .table-count{background:#087b43}
-        .skip-link{position:fixed;z-index:200;top:8px;left:8px;padding:10px 14px;transform:translateY(-160%);border-radius:6px;background:#fff;color:#123c2b;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-        .skip-link:focus{transform:translateY(0)}
         a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #123c2b!important;outline-offset:2px;box-shadow:0 0 0 5px #fff}
         .site-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;width:var(--page-container-width);margin:0 auto 28px;padding:18px 0;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
         .site-footer p{margin:0}
         .site-footer-links{display:flex;flex-wrap:wrap;gap:8px 16px}
         .site-footer a{color:var(--forest-dark)}
-        @media print{.site-footer,.skip-link{display:none!important}}
+        @media print{.site-footer{display:none!important}}
         @media(prefers-reduced-motion:reduce){.site-nav,.mobile-nav-backdrop{transition:none!important}}
     </style>
     <style <?= csp_style_nonce() ?>>
@@ -441,8 +441,9 @@
             .site-header .brand-copy{display:none}
             .site-header:hover .brand,.site-header:focus-within .brand,.site-header:has(:focus-visible) .brand{justify-content:flex-start}
             .site-header:hover .brand-copy,.site-header:focus-within .brand-copy,.site-header:has(:focus-visible) .brand-copy{display:grid}
-            .site-header .site-nav{width:100%;min-height:0;margin:20px 0 0;flex:0 1 auto;flex-direction:column;align-items:stretch;gap:5px;overflow-x:hidden;overflow-y:auto}
+            .site-header .site-nav{width:100%;min-height:0;margin:20px 0 0;flex:0 1 auto;flex-direction:column;align-items:stretch;gap:5px;overflow:clip;overflow-clip-margin:5px}
             .site-header .site-nav a{position:relative;display:flex;justify-content:center;align-items:center;min-height:44px;padding:10px 0;border-radius:7px;color:#fff;font-size:13px;transition:background-color .18s ease,color .18s ease,transform .18s ease}
+            body:not(.has-top-nav) .site-header .site-nav a{height:44px;min-height:0;padding-block:0}
             .site-header .site-nav a>span:not(.notification-badge){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
             .site-header:hover .site-nav a,.site-header:focus-within .site-nav a,.site-header:has(:focus-visible) .site-nav a{justify-content:flex-start;padding:10px 12px}
             .site-header:hover .site-nav a>span:not(.notification-badge),.site-header:focus-within .site-nav a>span:not(.notification-badge),.site-header:has(:focus-visible) .site-nav a>span:not(.notification-badge){position:static;width:auto;height:auto;padding:0;margin:0;overflow:visible;clip:auto;white-space:normal;border:0}
@@ -498,6 +499,23 @@
                 .site-header,#main-content.wrap,body.is-landing-page .landing-main,body.is-landing-page .site-footer{transition:none!important}
             }
         }
+        @media (min-width:901px) and (max-height:560px){
+            body:not(.has-top-nav) .nav-shell{padding-block:6px}
+            body:not(.has-top-nav) .brand{margin-top:0}
+            body:not(.has-top-nav) .site-nav{margin-top:6px;gap:clamp(0px,1dvh - 3.5px,2px)}
+            body:not(.has-top-nav) .site-header .site-nav a[aria-current="page"]::before{top:20%;bottom:20%}
+        }
+        @media (max-width:900px) and (max-height:560px){
+            .site-nav{padding-block:58px 8px;gap:2px}
+        }
+        @media (min-width:420px) and (max-width:900px) and (max-height:420px){
+            .site-nav:has(a:nth-of-type(7)){display:grid;width:min(420px,96vw);grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,44px)}
+        }
+    </style>
+    <style <?= csp_style_nonce() ?>>
+        @media (min-width:901px){
+            body.has-top-nav .nav-shell{width:calc(100% - 32px);max-width:none}
+        }
     </style>
     <style <?= csp_style_nonce() ?>>
         @media(min-width:901px){
@@ -550,7 +568,6 @@ if ($isLoginPage) {
 }
 ?>
 <body class="<?= esc(implode(' ', $bodyClasses)) ?>" data-validation-errors="<?= $validationErrors ? 'true' : 'false' ?>">
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></symbol>
     <symbol id="icon-request" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/><rect x="4" y="4" width="16" height="16" rx="3"/></symbol>
@@ -603,6 +620,7 @@ if ($isLoginPage) {
                         <a href="<?= site_url('staff/accomplished-reports') ?>"><svg class="nav-icon"><use href="#icon-report"></use></svg><span>Accomplishments</span></a>
                         <a href="<?= site_url('staff/tasks-monitoring') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Tasks Monitoring</span></a>
                         <a href="<?= site_url('staff/users') ?>"><svg class="nav-icon"><use href="#icon-users"></use></svg><span>Staff Accounts</span></a>
+                        <a href="<?= site_url('staff/request-types') ?>"><svg class="nav-icon"><use href="#icon-request"></use></svg><span>Request Types</span></a>
                     <?php endif ?>
                     
                     <?php if ($canViewRequestQueues): ?>
@@ -684,6 +702,7 @@ if ($isLoginPage) {
     ]) ?>
 <?php endif; ?>
 
+<script src="<?= base_url('assets/js/form-validation.js') ?>"></script>
 <script src="<?= base_url('assets/js/ui-components.js') ?>"></script>
 <script <?= csp_script_nonce() ?>>
 // Automatically include CSRF token in fetch requests

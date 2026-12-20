@@ -3,13 +3,11 @@
 <?php
 $tasks = $tasks ?? [];
 $typeCounts = $typeCounts ?? [];
-$completedCount = $completedCount ?? 0;
-$visibleTypeCounts = $visibleTypeCounts ?? [];
+$filterTabs = $filterTabs ?? [];
 $requestTypeFilter = $requestTypeFilter ?? 'all';
 $pageView = $pageView ?? 'tasks';
 $canViewVisibleRequests = $canViewVisibleRequests ?? true;
 $canAssignVisibleRequests = $canAssignVisibleRequests ?? false;
-$visibleRequestTypeFilter = $visibleRequestTypeFilter ?? 'all';
 $dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
 $taskRequestPages = [
@@ -85,39 +83,15 @@ $taskRequestPages = [
     <?php endif; ?>
 </header>
 
-<?php if ($pageView === 'tasks'): ?>
-<!-- Request Type Filter Tabs -->
-<nav class="account-tabs" aria-label="Task type views">
-    <a href="<?= site_url('staff/my-task') ?>" 
-       class="account-tab <?= $requestTypeFilter === 'all' || !$requestTypeFilter ? 'is-active' : '' ?>">
-       All Tasks <span><?= number_format(array_sum($typeCounts)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?type=repair_request') ?>" 
-       class="account-tab <?= $requestTypeFilter === 'repair_request' ? 'is-active' : '' ?>">
-        ICT Service Requests <span><?= number_format((int) ($typeCounts['repair_request'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?type=institutional_email_request') ?>"
-       class="account-tab <?= $requestTypeFilter === 'institutional_email_request' ? 'is-active' : '' ?>">
-        Institutional Email Repairs <span><?= number_format((int) ($typeCounts['institutional_email_request'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?type=id_request') ?>" 
-       class="account-tab <?= $requestTypeFilter === 'id_request' ? 'is-active' : '' ?>">
-        ID Queue <span><?= number_format((int) ($typeCounts['id_request'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?type=replacement') ?>" 
-       class="account-tab <?= $requestTypeFilter === 'replacement' ? 'is-active' : '' ?>">
-        Lost-ID Replacements <span><?= number_format((int) ($typeCounts['replacement'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?type=reset') ?>"
-       class="account-tab <?= $requestTypeFilter === 'reset' ? 'is-active' : '' ?>">
-        Password Resets <span><?= number_format((int) ($typeCounts['reset'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?type=completed') ?>" 
-       class="account-tab <?= $requestTypeFilter === 'completed' ? 'is-active' : '' ?>">
-        Completed Tasks <span><?= number_format((int) $completedCount) ?></span>
-    </a>
-</nav>
+<?= view('components/request_tabs', [
+    'tabTitle' => $pageView === 'visible' ? 'Visible request type views' : 'Task type views',
+    'tabPath' => 'staff/my-task',
+    'tabQuery' => $pageView === 'visible' ? ['view' => 'visible'] : [],
+    'tabParam' => $pageView === 'visible' ? 'visible_type' : 'type',
+    'tabLabels' => $filterTabs, 'tabSelected' => $requestTypeFilter, 'tabCounts' => $typeCounts,
+]) ?>
 
+<?php if ($pageView === 'tasks'): ?>
 <!-- Tasks Table -->
 <section class="table-workspace">
     <?php if ($requestTypeFilter === 'completed'): ?>
@@ -133,12 +107,7 @@ $taskRequestPages = [
     <?php else: ?>
     <?= view('components/table_toolbar', [
         'tableId' => 'my-tasks-table', 
-        'title' => $requestTypeFilter && $requestTypeFilter !== 'all' 
-            ? ($requestTypeFilter === 'repair_request' ? 'ICT Service Requests' 
-                : ($requestTypeFilter === 'institutional_email_request' ? 'Institutional Email Repairs'
-                    : ($requestTypeFilter === 'id_request' ? 'ID Queue'
-                        : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacements' : 'Password Resets'))))
-            : 'All tasks', 
+        'title' => $filterTabs[$requestTypeFilter] ?? 'All tasks',
         'count' => count($tasks), 
         'searchPlaceholder' => 'Search tasks'
     ]) ?>
@@ -181,7 +150,7 @@ $taskRequestPages = [
                     if (!empty($task['service_type_hardware'])) $serviceTypes[] = 'Hardware';
                     if (!empty($task['service_type_software'])) $serviceTypes[] = 'Software';
                     if (!empty($task['service_type_it_assistance'])) $serviceTypes[] = 'IT Assistance';
-                    if (!empty($task['service_type_others'])) $serviceTypes[] = 'Others';
+                    if (!empty($task['service_type_others'])) $serviceTypes[] = $task['service_type_others_specify'] ?? 'Others';
                     $taskDetail = implode(', ', $serviceTypes);
                 } elseif ($task['request_type'] === 'institutional_email_request') {
                     $taskTypeLabel = 'Institutional Email Repair';
@@ -264,10 +233,7 @@ $taskRequestPages = [
                         <?php if ($requestTypeFilter === 'completed'): ?>
                             No completed tasks found.
                         <?php elseif ($requestTypeFilter && $requestTypeFilter !== 'all'): ?>
-                            No <?= $requestTypeFilter === 'repair_request' ? 'ICT Service Requests'
-                                : ($requestTypeFilter === 'institutional_email_request' ? 'Institutional Email Repair tasks'
-                                    : ($requestTypeFilter === 'id_request' ? 'ID Queue tasks'
-                                        : ($requestTypeFilter === 'replacement' ? 'Lost-ID Replacement tasks' : 'Password Reset tasks'))) ?> assigned to you.
+                            No tasks assigned to you for <?= esc($filterTabs[$requestTypeFilter]) ?>.
                         <?php else: ?>
                             No tasks assigned to you yet.
                         <?php endif; ?>
@@ -280,44 +246,11 @@ $taskRequestPages = [
 </section>
 
 <?php else: ?>
-<nav class="account-tabs" aria-label="Visible request type views">
-    <a href="<?= site_url('staff/my-task?view=visible') ?>"
-       class="account-tab <?= $visibleRequestTypeFilter === 'all' ? 'is-active' : '' ?>"
-       <?= $visibleRequestTypeFilter === 'all' ? 'aria-current="page"' : '' ?>>
-        All Requests <span><?= number_format((int) ($visibleTypeCounts['all'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?view=visible&visible_type=repair_request') ?>"
-       class="account-tab <?= $visibleRequestTypeFilter === 'repair_request' ? 'is-active' : '' ?>"
-       <?= $visibleRequestTypeFilter === 'repair_request' ? 'aria-current="page"' : '' ?>>
-        ICT Service Requests <span><?= number_format((int) ($visibleTypeCounts['repair_request'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?view=visible&visible_type=institutional_email_request') ?>"
-       class="account-tab <?= $visibleRequestTypeFilter === 'institutional_email_request' ? 'is-active' : '' ?>"
-       <?= $visibleRequestTypeFilter === 'institutional_email_request' ? 'aria-current="page"' : '' ?>>
-        Institutional Email Repairs <span><?= number_format((int) ($visibleTypeCounts['institutional_email_request'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?view=visible&visible_type=id_request') ?>"
-       class="account-tab <?= $visibleRequestTypeFilter === 'id_request' ? 'is-active' : '' ?>"
-       <?= $visibleRequestTypeFilter === 'id_request' ? 'aria-current="page"' : '' ?>>
-        ID Queue <span><?= number_format((int) ($visibleTypeCounts['id_request'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?view=visible&visible_type=replacement') ?>"
-       class="account-tab <?= $visibleRequestTypeFilter === 'replacement' ? 'is-active' : '' ?>"
-       <?= $visibleRequestTypeFilter === 'replacement' ? 'aria-current="page"' : '' ?>>
-        Lost-ID Replacements <span><?= number_format((int) ($visibleTypeCounts['replacement'] ?? 0)) ?></span>
-    </a>
-    <a href="<?= site_url('staff/my-task?view=visible&visible_type=reset') ?>"
-       class="account-tab <?= $visibleRequestTypeFilter === 'reset' ? 'is-active' : '' ?>"
-       <?= $visibleRequestTypeFilter === 'reset' ? 'aria-current="page"' : '' ?>>
-        Password Resets <span><?= number_format((int) ($visibleTypeCounts['reset'] ?? 0)) ?></span>
-    </a>
-</nav>
-
 <!-- Requests visible for the current role -->
 <section class="table-workspace">
     <?= view('components/table_toolbar', [
         'tableId' => 'visible-tasks-table',
-        'title' => 'Visible Requests',
+        'title' => $requestTypeFilter === 'all' ? 'Visible Requests' : $filterTabs[$requestTypeFilter],
         'count' => count($unassignedRequests ?? []),
         'searchPlaceholder' => 'Search visible requests'
     ]) ?>
@@ -485,7 +418,7 @@ $taskRequestPages = [
             </label>
             
             <label class="full">Routing Notes (Required)
-                <textarea name="routing_notes" 
+                <textarea name="routing_notes" maxlength="1000" 
                           rows="5" 
                           required 
                           placeholder="Provide context, reason for routing, or any important information for the next staff member..."><?php echo isset($task['assignment_notes']) ? esc($task['assignment_notes']) : '' ?></textarea>
@@ -697,14 +630,6 @@ $taskRequestPages = [
     display: none;
 }
 
-/* Account Tabs Style (matching institutional accounts page) */
-.account-tabs {
-    display: flex;
-    gap: 4px;
-    margin: 0 0 18px;
-    border-bottom: 1px solid var(--line);
-}
-
 .task-page-toggle {
     display: inline-flex;
     align-items: center;
@@ -734,42 +659,6 @@ $taskRequestPages = [
 
 .task-page-toggle:hover svg {
     opacity: 1;
-}
-
-.account-tab {
-    padding: 10px 14px;
-    border-bottom: 3px solid transparent;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 800;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.account-tab:hover,
-.account-tab:focus-visible {
-    color: var(--forest);
-    outline: 0;
-}
-
-.account-tab.is-active {
-    border-bottom-color: var(--forest);
-    color: var(--forest-dark);
-}
-
-.account-tab span {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: var(--line);
-    color: var(--muted);
-    font-size: 11px;
-}
-
-.account-tab.is-active span {
-    background: var(--forest);
-    color: #fff;
 }
 
 /* Task Type Badges */
@@ -1096,16 +985,6 @@ $taskRequestPages = [
     
     .print-btn {
         flex-shrink: 0;
-    }
-    
-    .account-tabs {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-    
-    .account-tab {
-        padding: 8px 10px;
-        font-size: 11px;
     }
     
     .task-info-details {
@@ -1594,7 +1473,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             if (request.service_types.hardware) html += '<li>Hardware</li>';
                             if (request.service_types.software) html += '<li>Software</li>';
                             if (request.service_types.it_assistance) html += '<li>IT Assistance</li>';
-                            if (request.service_types.others) html += '<li>Others</li>';
+                            if (request.service_types.others) html += '<li>' + escapeHtml(request.service_types.other_label || 'Others') + '</li>';
                             html += '</ul>';
                         }
 
@@ -1605,6 +1484,10 @@ document.addEventListener('DOMContentLoaded', function() {
                             html += '<h3>Service Description</h3>';
                             html += `<p>${escapeHtml(request.service_description)}</p>`;
                             html += '</div>';
+                        }
+                        for (const answer of request.custom_answers || []) {
+                            html += '<div class="detail-section full"><h3>' + escapeHtml(answer.label)
+                                + '</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + escapeHtml(answer.value) + '</p></div>';
                         }
                     }
 

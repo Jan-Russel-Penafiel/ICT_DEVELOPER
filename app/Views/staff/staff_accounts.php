@@ -21,9 +21,10 @@ $staffAccountRoles = [
         <h1>Staff accounts</h1>
         <p class="muted">Manage sign-in access, roles, and campus assignments.</p>
     </div>
-    <?php ob_start(); ?>
-    <button type="button" class="button" data-modal-open="create-account">Create staff account</button>
-    <?php $staffAccountToolbarActions = trim(ob_get_clean()); ?>
+    <div class="row-actions">
+        <button type="button" class="button" data-modal-open="create-account">Create staff account</button>
+        <?= view('components/recycle_bin', ['queue' => 'staff-accounts']) ?>
+    </div>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'staff-users-table',
@@ -41,7 +42,7 @@ $staffAccountRoles = [
         <h2>Create staff account</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
     </header>
     <div class="modal-body">
-        <form method="post" class="grid" action="<?= site_url('staff/users') ?>"><?= csrf_field() ?><label>Full name<input name="full_name" maxlength="160" required></label><label>Email address<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><label>Confirm password<input type="password" name="password_confirm" required></label><label>Role<select name="group" required data-select2><option value="">Select a role</option><?php foreach ($staffAccountRoles as $key => $title): ?><option value="<?= esc($key) ?>"><?= esc($title) ?></option><?php endforeach ?></select></label><label>Campus<select name="campus_id" data-select2>
+        <form method="post" class="grid" action="<?= site_url('staff/users') ?>"><?= csrf_field() ?><label>Full name<input name="full_name" maxlength="160" required></label><label>Email address<input type="email" name="email" maxlength="254" required></label><label>Password<input type="password" name="password" minlength="8" required></label><label>Confirm password<input type="password" name="password_confirm" minlength="8" required></label><label>Role<select name="group" required data-select2><option value="">Select a role</option><?php foreach ($staffAccountRoles as $key => $title): ?><option value="<?= esc($key) ?>"><?= esc($title) ?></option><?php endforeach ?></select></label><label>Campus<select name="campus_id" data-select2>
                     <option value="">No campus restriction</option><?php foreach ($campuses as $campus): ?><option value="<?= $campus['id'] ?>"><?= esc($campus['name']) ?></option><?php endforeach ?>
                 </select></label><label>Supervisor <span class="field-optional">(Triads/ICT In-charge or an MIT/MIS Chief)</span><select name="supervisor_user_id" data-select2>
                     <option value="">No supervisor</option><?php foreach ($supervisors as $supervisor): ?><option value="<?= $supervisor['id'] ?>"><?= esc(staff_account_label($supervisor)) ?></option><?php endforeach ?>
@@ -57,7 +58,6 @@ $staffAccountRoles = [
         'count' => count($users),
         'searchPlaceholder' => 'Search staff accounts',
         'searchFixed' => true,
-        'actionsAfterBulk' => $staffAccountToolbarActions,
     ]) ?>
     <div class="table-wrap">
         <table id="staff-users-table" class="data-table">
@@ -80,7 +80,14 @@ $staffAccountRoles = [
                         <td><?= esc($user['supervisor_user_id'] ? staff_account_label($user, 'supervisor_') : 'None') ?></td>
                         <td><span class="chip"><?= $user['active'] ? 'Active' : 'Inactive' ?></span></td>
                         <td>
-                            <div class="row-actions"><button type="button" class="button small outline" data-modal-open="user-edit-<?= $user['id'] ?>">Edit</button><?php if ((int)$user['id'] !== (int)auth()->id()): ?><form method="post" action="<?= site_url('staff/users/' . $user['id'] . '/delete') ?>" data-confirm="Permanently delete this staff account, its assignments, notifications, and related user data? Existing service requests will be kept. This cannot be undone."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                            <div class="row-actions">
+                                <button type="button" class="button small outline" data-modal-open="user-edit-<?= $user['id'] ?>">Edit</button>
+                                <?php if ((int) $user['id'] !== (int) auth()->id()): ?>
+                                    <form method="post" action="<?= site_url('staff/users/' . $user['id'] . '/delete') ?>" data-confirm="Move this staff account to the Recycle Bin? Sign-in will be blocked until restored. Assignments and history will be kept.">
+                                        <?= csrf_field() ?><button class="button small danger">Delete</button>
+                                    </form>
+                                <?php endif ?>
+                            </div>
                         </td>
                     </tr><?php endforeach ?><?php if ($users === []): ?><tr class="empty-row">
                         <td colspan="7">No staff accounts found.</td>
@@ -93,11 +100,11 @@ $staffAccountRoles = [
             <h2>Edit staff account</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/users/' . $user['id'] . '/edit') ?>"><?= csrf_field() ?><label>Full name<input name="full_name" maxlength="160" value="<?= esc($user['full_name']) ?>" required></label><label>Email<input type="email" name="email" value="<?= esc($user['email']) ?>" required></label><label>Password <span class="muted">Leave blank to keep current</span><input type="password" name="password"></label><label>Confirm password<input type="password" name="password_confirm"></label><label>Role<select name="group" required data-select2><option value="">Select a role</option><?php foreach ($staffAccountRoles as $key => $title): ?><option value="<?= esc($key) ?>" <?= ($user['groups'] ?? '') === $key ? 'selected' : '' ?>><?= esc($title) ?></option><?php endforeach ?><?php if (($user['groups'] ?? '') !== '' && ! isset($staffAccountRoles[$user['groups']]) && isset($groups[$user['groups']])): ?><option value="<?= esc($user['groups']) ?>" selected><?= esc($groups[$user['groups']]['title']) ?> (current)</option><?php endif ?></select></label><label>Campus<select name="campus_id" data-select2>
+            <form method="post" class="grid" action="<?= site_url('staff/users/' . $user['id'] . '/edit') ?>"><?= csrf_field() ?><label>Full name<input name="full_name" maxlength="160" value="<?= esc($user['full_name']) ?>" required></label><label>Email<input type="email" name="email" maxlength="254" value="<?= esc($user['email']) ?>" required></label><label>Password <span class="muted">Leave blank to keep current</span><input type="password" name="password" minlength="8"></label><label>Confirm password<input type="password" name="password_confirm" minlength="8"></label><label>Role<select name="group" required data-select2><option value="">Select a role</option><?php foreach ($staffAccountRoles as $key => $title): ?><option value="<?= esc($key) ?>" <?= ($user['groups'] ?? '') === $key ? 'selected' : '' ?>><?= esc($title) ?></option><?php endforeach ?><?php if (($user['groups'] ?? '') !== '' && ! isset($staffAccountRoles[$user['groups']]) && isset($groups[$user['groups']])): ?><option value="<?= esc($user['groups']) ?>" selected><?= esc($groups[$user['groups']]['title']) ?> (current)</option><?php endif ?></select></label><label>Campus<select name="campus_id" data-select2>
                         <option value="">No campus restriction</option><?php foreach ($campuses as $campus): ?><option value="<?= $campus['id'] ?>" <?= (int)($user['campus_id'] ?? 0) === (int)$campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option><?php endforeach ?>
                     </select></label><label>Supervisor <span class="field-optional">(Triads/ICT In-charge or an MIT/MIS Chief)</span><select name="supervisor_user_id" data-select2>
                         <option value="">No supervisor</option><?php foreach ($supervisors as $supervisor): ?><option value="<?= $supervisor['id'] ?>" <?= (int)($user['supervisor_user_id'] ?? 0) === (int)$supervisor['id'] ? 'selected' : '' ?>><?= esc(staff_account_label($supervisor)) ?></option><?php endforeach ?>
-                    </select></label><label>Status<select name="active" data-select2>
+                    </select></label><label>Status<select name="active" required data-select2>
                         <option value="1" <?= $user['active'] ? 'selected' : '' ?>>Active</option>
                         <option value="0" <?= ! $user['active'] ? 'selected' : '' ?>>Inactive</option>
                     </select></label>

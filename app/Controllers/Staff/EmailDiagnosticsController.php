@@ -114,7 +114,7 @@ final class EmailDiagnosticsController extends BaseController
 
         $testEmail = $this->request->getPost('email');
 
-        if (empty($testEmail) || !filter_var($testEmail, FILTER_VALIDATE_EMAIL)) {
+        if (empty($testEmail) || strlen($testEmail) > 254 || ! filter_var($testEmail, FILTER_VALIDATE_EMAIL)) {
             return redirect()->back()->with('error', 'Invalid email address.');
         }
 

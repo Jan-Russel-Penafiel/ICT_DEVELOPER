@@ -145,30 +145,31 @@ if ($tableId === '' || $requestType === '' || $actions === []) {
             updateFields();
             removeIneligibleSelections();
         });
-        form.addEventListener('submit', (event) => {
-        removeIneligibleSelections();
-        const selected = checkboxes().filter((checkbox) => checkbox.checked);
-        if (selected.length === 0) {
+        form.addEventListener('submit', async (event) => {
             event.preventDefault();
-            return;
-        }
-        if (actionSelect.value === 'archive' && !window.confirm('Archive ' + selected.length + ' selected request(s)? Their audit history will be retained.')) {
-            event.preventDefault();
-            return;
-        }
-        if (actionSelect.value === 'mark_paid' && !window.confirm('Mark ' + selected.length + ' selected replacement(s) as paid? An official receipt number will be generated for each.')) {
-            event.preventDefault();
-            return;
-        }
-        form.querySelectorAll('[data-bulk-request-id]').forEach((input) => input.remove());
-        selected.forEach((checkbox) => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'request_ids[]';
-            input.value = checkbox.value;
-            input.dataset.bulkRequestId = 'true';
-            form.appendChild(input);
-        });
+            removeIneligibleSelections();
+            const selected = checkboxes().filter((checkbox) => checkbox.checked);
+            if (selected.length === 0) return;
+
+            const action = actionSelect.value;
+            const messages = {
+                archive: 'Move ' + selected.length + ' selected request(s) to the Recycle Bin? You can restore them later.',
+                mark_paid: 'Mark ' + selected.length + ' selected replacement(s) as paid? An official receipt number will be generated for each.',
+            };
+            // The portal's SweetAlert wrapper returns a promise, while native confirm returns a boolean.
+            if (messages[action] && !await window.confirm(messages[action])) return;
+            if (actionSelect.value !== action || !form.reportValidity()) return;
+
+            form.querySelectorAll('[data-bulk-request-id]').forEach((input) => input.remove());
+            selected.forEach((checkbox) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'request_ids[]';
+                input.value = checkbox.value;
+                input.dataset.bulkRequestId = 'true';
+                form.appendChild(input);
+            });
+            form.submit();
         });
         updateFields();
         updateSelection();

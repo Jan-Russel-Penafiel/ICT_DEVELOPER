@@ -68,6 +68,18 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
                         }
                         
                         $data = json_decode($notification['data'] ?? '{}', true);
+                        if ($isRequester) {
+                            $requestType = match ($notification['request_type'] ?? null) {
+                                'reset' => 'reset_request',
+                                'repair' => 'repair_request',
+                                default => $notification['request_type'] ?? 'repair_request',
+                            };
+                            $requestId = (int) ($notification['request_id'] ?? 0);
+                            $requestUrl = site_url('client/requests');
+                            if ($requestId > 0) {
+                                $requestUrl .= '?highlight=' . rawurlencode($requestType . '-' . $requestId);
+                            }
+                        }
                         ?>
                         <tr class="<?= !$notification['is_read'] ? 'notification-unread' : '' ?> notification-clickable" 
                             data-notification-id="<?= esc($notification['id']) ?>"
@@ -75,8 +87,7 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
                             data-request-type="<?= esc($notification['request_type'] ?? 'repair_request') ?>"
                             data-notification-type="<?= esc($notification['type']) ?>"
                             data-triads-user="<?= $isTriadsUser ? '1' : '0' ?>"
-                            style="cursor: pointer;"
-                            onclick="handleNotificationClick(this, event)">
+                            style="cursor: pointer;">
                             <td style="text-align: center;">
                                 <i class="fas <?= $iconClass ?>" style="font-size: 20px; color: <?= $iconColor ?>;"></i>
                             </td>
@@ -90,7 +101,11 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
                                     <?php endif; ?>
                                 </div>
                                 <div class="row-main" style="margin-bottom: 4px;">
-                                    <?= esc($notification['display_message'] ?? $notification['message']) ?>
+                                    <?php if ($isRequester): ?>
+                                        <a class="client-request-link" href="<?= esc($requestUrl, 'attr') ?>"><?= esc($notification['display_message'] ?? $notification['message']) ?></a>
+                                    <?php else: ?>
+                                        <?= esc($notification['display_message'] ?? $notification['message']) ?>
+                                    <?php endif ?>
                                 </div>
                                 <?php if (!empty($data)): ?>
                                     <div class="row-detail" style="margin-top: 6px;">
@@ -178,6 +193,17 @@ $notificationBase = $isRequester ? 'client/notifications' : 'staff/notifications
     background-color: #f3f4f6 !important;
 }
 
+.client-request-link {
+    color: inherit;
+    font-weight: inherit;
+    text-decoration: none;
+}
+
+.client-request-link:hover,
+.client-request-link:focus-visible {
+    text-decoration: underline;
+}
+
 @media (max-width: 850px) {
     .notification-page-actions {
         justify-content: flex-start;
@@ -262,8 +288,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const formData = new FormData();
         formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
         
-        fetch(`<?= site_url($notificationBase . '/') ?>${notificationId}/mark-read`, {
+        fetch(`<?= site_url($notificationBase) ?>/${notificationId}/mark-read`, {
             method: 'POST',
+            keepalive: true,
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
             },
@@ -373,8 +400,11 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(error => console.error('Failed to fetch notification count:', error));
     }
     
-    // Make function global for onclick handler
-    window.handleNotificationClick = function(row, event) {
+    document.querySelectorAll('.notification-clickable').forEach(row => {
+        row.addEventListener('click', event => handleNotificationClick(row, event));
+    });
+
+    function handleNotificationClick(row, event) {
         // Don't navigate if clicking the button
         if (event.target.closest('.mark-read-btn')) {
             return;
@@ -385,14 +415,20 @@ document.addEventListener('DOMContentLoaded', function() {
         const requestType = row.dataset.requestType;
         const isRead = !row.classList.contains('notification-unread');
         const notificationType = row.dataset.notificationType;
+
+        const clientLink = row.querySelector('.client-request-link');
+        if (clientLink) {
+            // Keep native link and keyboard navigation independent of the read update.
+            if (!isRead) markAsRead(notificationId);
+            if (!clientLink.contains(event.target)) window.location.assign(clientLink.href);
+            return;
+        }
         
         // Determine the URL based on request type
         let targetUrl = '';
         
         const isTriadsNewRequest = notificationType === 'new_request' && row.dataset.triadsUser === '1';
-        if (<?= $isRequester ? 'true' : 'false' ?>) {
-            targetUrl = '<?= site_url('client/requests') ?>' + '?highlight=' + encodeURIComponent(requestId);
-        } else if (isTriadsNewRequest) {
+        if (isTriadsNewRequest) {
             const triadsRequestType = {
                 reset_request: 'reset',
                 repair: 'repair_request'
@@ -435,7 +471,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             window.location.href = targetUrl;
         }
-    };
+    }
 });
 </script>
 

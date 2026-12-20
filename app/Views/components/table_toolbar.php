@@ -21,6 +21,6 @@ $bulkToolbar = $bulkToolbar ?? '';
         <?php if ($actionsAfterBulk !== ''): ?>
             <div class="table-toolbar-actions"><?= $actionsAfterBulk ?></div>
         <?php endif; ?>
-        <input class="table-search<?= $searchFixed ? ' table-search-fixed' : '' ?>" type="search" data-table-search="<?= esc($tableId) ?>" placeholder="<?= esc($searchPlaceholder) ?>" aria-label="<?= esc($searchPlaceholder) ?>">
+        <input class="table-search<?= $searchFixed ? ' table-search-fixed' : '' ?>" type="search" maxlength="300" data-table-search="<?= esc($tableId) ?>" placeholder="<?= esc($searchPlaceholder) ?>" aria-label="<?= esc($searchPlaceholder) ?>">
     </div>
 </header>

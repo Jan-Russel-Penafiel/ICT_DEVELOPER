@@ -2,6 +2,10 @@
 
 CI4 workflow portal for campus ID issuance, lost-ID payments, institutional-account CSV preparation, password-reset verification, and hardware repair tracking.
 
+## InfinityFree deployment
+
+See the [InfinityFree deployment folder](deploy/infinityfree/README.md) for build instructions and the upload checklist.
+
 ## First deployment
 
 1. Set `app.baseURL` and the MySQL connection in `.env`. Point Apache's document root to `public/`.
@@ -27,21 +31,26 @@ Set `GEMINI_API_KEY` in the server's ignored `.env` file; never place the key in
 
 ## Docker
 
-Docker Compose starts the app on Apache/PHP 8.2 and a persistent MySQL 8.4 database:
+Docker Compose starts the app on Apache/PHP 8.2, a persistent MySQL 8.4 database, and a long-running email queue worker:
 
-1. Run `docker compose up --build -d`.
-2. Open `http://localhost:8080`, then run `docker compose exec app php spark migrate --all` and `docker compose exec app php spark db:seed IctFoundationSeeder`.
-3. Create the first ICT Director account with `docker compose exec app php spark shield:user create -n ict-director -e ict-director@your-school.edu -g ict_director`.
+1. For a fresh install, start the database and app with `docker compose up --build -d db app`.
+2. Run `docker compose exec app php spark migrate --all` and `docker compose exec app php spark db:seed IctFoundationSeeder`.
+3. Start the email worker with `docker compose up -d email-worker`, then open `http://localhost:8080`.
+4. Create the first ICT Director account with `docker compose exec app php spark shield:user create -n ict-director -e ict-director@your-school.edu -g ict_director`.
+
+After migrations are applied, regular deployments can use `docker compose up --build -d`; the worker starts automatically and restarts if it exits.
 
 Compose uses development-only database credentials by default. If present, the root `.env` file is passed to the app container for settings such as email and Google sign-in, but is not copied into the image; Compose's database and URL settings take precedence. Before exposing the app beyond a local machine, set `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `APP_BASE_URL`, and `CI_ENVIRONMENT` in the Compose `.env` file to secure values and the correct URL. Uploaded and private files are stored in the `writable` volume; database data is stored in `mysql_data`. Stop the containers with `docker compose down`; add `--volumes` only when intentionally deleting their persistent data.
 
 ## Google sign-in
 
+Composer keeps only the `Oauth2` service from Google's generated API clients. Run `composer dump-autoload -o` to trim an existing installation. To add another API, add its exact service directory name to `extra.google/apiclient-services` in `composer.json`, refresh the lock with `composer update --lock --no-install`, then run `composer reinstall google/apiclient-services --prefer-dist`. To restore all services, remove the cleanup hook and allowlist before running those same two commands.
+
 Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`, then add that exact URI under the OAuth client's authorized redirect URIs in Google Cloud Console. For the default local configuration, use `http://localhost/ict/public/index.php/auth/google/callback`. In production, set it to the deployed HTTPS URL for `site_url('auth/google/callback')`, including any configured subdirectory or index path. Run `php spark migrate --all` to add the unique, nullable `users.google_id` column.
 
 Google sign-in accepts only verified `@sksu.edu.ph` accounts that match an existing, active portal account. Staff accounts remain ICT Director-managed. A first public request automatically creates a client account with only the `requester` role; the requester must sign in with the matching verified SKSU Google account to view their request history and notifications. Client accounts use a random undisclosed password rather than a shared default password.
 
-On shared hosting, upload the tracked `writable/cache/index.html` so the cache directory is present, and ensure PHP can write to both `writable/cache` and `writable/session` in the hosting file manager. Session-backed CSRF requires the session directory to be writable. Set `app.baseURL` to the canonical HTTPS URL where `public/` is served (include `/public/` if it remains in the URL). Keep `app.indexPage` as `index.php` when the host requires it; application route links use `site_url()` to honor this setting. Do not make writable directories world-writable (`777`).
+On shared hosting, set `CI_ENVIRONMENT=production` and `app.baseURL` to the canonical HTTPS URL where `public/` is served. Production mode disables debug output and enables insecure-request upgrades. The InfinityFree package serves from the domain root; upload its contents directly to `htdocs`, not `htdocs/public`, and browse to the domain without `/public`. For other source-tree deployments still using `/public/index.php`, the app derives that `/public/` prefix automatically. Upload the tracked `writable/cache/index.html` so the cache directory is present, and ensure PHP can write to both `writable/cache` and `writable/session` in the hosting file manager. Session-backed CSRF requires the session directory to be writable. Keep `app.indexPage` as `index.php` when the host requires it; application route links use `site_url()` to honor this setting. Do not make writable directories world-writable (`777`).
 
 Select2 and SweetAlert are progressive enhancements: native selects and browser alert/confirmation dialogs remain available if their external CDN scripts cannot load.
 
@@ -49,7 +58,7 @@ Public request forms collect an SKSU institutional email and automatically assoc
 
 Photos are deliberately saved beneath `writable/private/`, never under `public/`. Configure SMTP before enabling any email notices. The repair form uses a print stylesheet instead of Dompdf because the currently available Dompdf release is blocked by Composer security advisories.
 
-Task assignment, routing, and status-change email notifications are queued so SMTP delivery does not block the user's request. Run `php spark migrate --all` before starting the worker. On Windows/XAMPP, install and start the auto-launching worker with `powershell -ExecutionPolicy Bypass -File .\scripts\install-email-worker-task.ps1`; it runs at the current user's logon and restarts if the worker exits. Remove it with the same command plus `-Unregister`. On Linux, replace `/path/to/ict` in `deploy/cron/email-notifications` and install the entry with `crontab`; it processes up to 25 messages each minute. Failed deliveries retry automatically with backoff; inspect `email_notification_queue` rows marked `failed` and the application logs when troubleshooting.
+Task assignment, routing, and status-change email notifications are queued so SMTP delivery does not block the user's request. The queue only delivers when its worker is running: Docker Compose starts the persistent `email-worker` service, and non-Docker deployments must run a worker after applying `php spark migrate --all`. On Windows/XAMPP, install and start the auto-launching worker with `powershell -ExecutionPolicy Bypass -File .\scripts\install-email-worker-task.ps1`; it runs at the current user's logon and restarts if the worker exits. Remove it with the same command plus `-Unregister`. On Linux, replace `/path/to/ict` in `deploy/cron/email-notifications` and install the entry with `crontab`; it processes up to 25 messages each minute. Failed deliveries retry automatically with backoff; inspect `email_notification_queue` rows marked `failed` and the application logs when troubleshooting.
 
 ## Test notes
 
@@ -124,3 +133,21 @@ Additionally, make sure that the following extensions are enabled in your PHP:
 - json (enabled by default - don't turn it off)
 - [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
 - [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+
+### Request types and recovery
+
+Run `php spark migrate` before deploying the updated Submit Request page. ICT directors can rename built-in forms and add custom services under **Request Types**. Custom services use the ICT Service Request queue. Archived names remain reserved.
+
+New types automatically appear as filter tabs on **Repairs**, **My Requests**, **My Tasks**, **Visible Requests** and **Request supervision** when those pages load. Counts include only records visible to the signed-in user. Choose **View records** beside a custom type or select its tab in **Repairs**. Choose **Add Request** to enter the same custom questions as on Submit Request. Staff entries are assigned to the staff member who creates them. Public submissions appear in the requester's **My Requests**. Choose **View** on a record to read its answers.
+
+Renaming a type keeps its records together and preserves the submitted name. Archived types stop accepting new entries. Archiving a type removes its tab and keeps previous records under the standard ICT service tab. Restoring the type brings its tab back. The migration links older entries with saved custom answers and a matching catalog name. Unmatched entries and older entries without answers remain in the full queue.
+
+Choose **New request type** to open the dialog. Enter a name and choose **Add field** for each additional question. Choose short text, long text, number, date, email, dropdown, single choice or multiple choice. Enter one option per line for choice fields. You can mark questions required, reorder them and remove them. Choose **Add request type** to save up to 20 questions with up to 30 options each. Expand **Custom fields** on an existing service to edit its questions. Contact details, description, priority and schedule stay on the standard form.
+
+Submitted answers retain their original question labels in Repairs, My Tasks, My Requests and the printable service request. Editing a form affects future submissions. If a form changes while someone is filling it out, the portal asks them to review the updated questions.
+
+As ICT Director, choose **Delete** or **Archive selected** to move requests to the **Recycle Bin** for that queue. Choose **Restore** there to return a record with its original status and history. The ID queue includes replacements. An active replacement cannot be restored while another is active for the same student. The Institutional accounts bin also lists individual accounts and batches. Restoring a batch makes its retained source file and child accounts available again.
+
+In **Staff accounts**, the ICT Director can choose **Delete** to block sign-in and move another staff account to the **Recycle Bin**. The email stays reserved. **Restore** returns the account with its previous active or inactive status, roles, campus, supervisor, assignments and history. Remember-me tokens are revoked. Restore archived accounts before rolling back to a version without this bin.
+
+Before rollback, back up `request_types` and `repair_requests` and revert the matching application changes. Rolling back `LinkCustomRequestTypes` removes the type links but retains submitted names and answers. Rolling back `AddCustomRequestFields` drops `request_types.form_fields` and `repair_requests.custom_answers`, including stored answers. Rolling back the earlier `CreateRequestTypes` migration drops the entire catalog.

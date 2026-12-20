@@ -2,6 +2,7 @@
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
+$canCreateRequest = staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict');
 $resetStatusTransitions = [
     'requested' => ['verified', 'rejected'],
     'verified' => ['reset', 'rejected'],
@@ -13,7 +14,29 @@ $resetStatusTransitions = [
         <h1>Password reset tickets</h1>
         <p class="muted">Verify identity before completing a reset.</p>
     </div>
+    <?php if ($canCreateRequest): ?><button type="button" class="button" data-modal-open="reset-create">Add Request</button><?php endif ?>
+    <?= view('components/recycle_bin', ['queue' => 'resets']) ?>
 </header>
+<?php if ($canCreateRequest): ?>
+<dialog id="reset-create" class="modal modal-wide" data-open-on-error>
+    <header class="modal-header">
+        <h2>Create password reset request</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/resets') ?>">
+            <?= csrf_field() ?>
+            <label>Student number<input name="student_no" maxlength="50" value="<?= esc(old('student_no')) ?>" required></label>
+            <label>Name<input name="requester_name" maxlength="160" value="<?= esc(old('requester_name')) ?>" required></label>
+            <label class="full">Email or mobile number<input name="contact" maxlength="160" value="<?= esc(old('contact')) ?>" required></label>
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Add Request</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<?php endif ?>
 <?= view('components/filter_bar', [
     'tableId' => 'reset-tickets-table',
     'ariaLabel' => 'Password reset ticket filters',
@@ -121,7 +144,7 @@ $resetStatusTransitions = [
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Archive this reset ticket? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/resets/' . $item['id'] . '/delete') ?>" data-confirm="Move this reset ticket to the Recycle Bin? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
                             <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No password reset requests found.</td>
@@ -146,7 +169,7 @@ $resetStatusTransitions = [
             <h2>Edit reset ticket</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" value="<?= esc($item['student_no']) ?>" required></label><label>Requester<input name="requester_name" value="<?= esc($item['requester_name']) ?>" required></label><label>Contact<input name="contact" value="<?= esc($item['contact']) ?>" required></label><label>Channel<select name="channel" data-select2><?php foreach (['online' => 'Online', 'walk-in' => 'Walk-in', 'email' => 'Email', 'phone' => 'Phone'] as $value => $label): ?><option value="<?= $value ?>" <?= $item['channel'] === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></label>
+            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" maxlength="50" value="<?= esc($item['student_no']) ?>" required></label><label>Requester<input name="requester_name" maxlength="160" value="<?= esc($item['requester_name']) ?>" required></label><label>Contact<input name="contact" maxlength="160" value="<?= esc($item['contact']) ?>" required></label><label>Channel<select name="channel" required data-select2><?php foreach (['online' => 'Online', 'walk-in' => 'Walk-in', 'email' => 'Email', 'phone' => 'Phone'] as $value => $label): ?><option value="<?= $value ?>" <?= $item['channel'] === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></label>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Save changes</button></div>
             </form>
         </div>
@@ -158,7 +181,7 @@ $resetStatusTransitions = [
             <h2>Update reset status</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2>
+            <form method="post" class="grid" action="<?= site_url('staff/resets/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" required data-select2>
                         <?php foreach ($nextStatuses as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucfirst($status)) ?></option><?php endforeach; ?>
                     </select></label>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update status</button></div>

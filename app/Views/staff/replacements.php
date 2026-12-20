@@ -2,6 +2,8 @@
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
+$campuses = $campuses ?? [];
+$canCreateRequest = staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict');
 $replacementStatusTransitions = [
     'submitted' => ['verified', 'needs_correction', 'rejected'],
     'needs_correction' => ['verified', 'rejected'],
@@ -15,10 +17,36 @@ $replacementStatusTransitions = [
         <h1>Lost-ID replacements</h1>
         <p class="muted">Record payments and manage replacement requests.</p>
     </div>
-    <?php ob_start(); ?>
     <?php if (staff_can('ict_director', 'id_staff')): ?><button type="button" class="button" data-modal-open="record-payment">Record payment</button><?php endif ?>
-    <?php $replacementToolbarActions = trim(ob_get_clean()); ?>
+    <?php if ($canCreateRequest): ?><button type="button" class="button" data-modal-open="replacement-create">Add Request</button><?php endif ?>
+    <?= view('components/recycle_bin', ['queue' => 'replacements']) ?>
 </header>
+<?php if ($canCreateRequest): ?>
+<dialog id="replacement-create" class="modal modal-wide" data-open-on-error>
+    <header class="modal-header">
+        <h2>Create lost-ID replacement request</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/replacements/request') ?>">
+            <?= csrf_field() ?>
+            <label>Student number<input name="student_no" maxlength="50" value="<?= esc(old('student_no')) ?>" required></label>
+            <label>Campus
+                <select name="campus_id" required>
+                    <option value="">Select campus</option>
+                    <?php foreach ($campuses as $campus): ?>
+                        <option value="<?= esc((string) $campus['id']) ?>" <?= (string) old('campus_id') === (string) $campus['id'] ? 'selected' : '' ?>><?= esc($campus['name']) ?></option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Add Request</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<?php endif ?>
 <?= view('components/filter_bar', [
     'tableId' => 'replacements-table',
     'ariaLabel' => 'Replacement request filters',
@@ -31,7 +59,7 @@ $replacementStatusTransitions = [
             <h2>Record replacement payment</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid"><?= csrf_field() ?><label class="full">Student number<input name="student_no" required></label>
+            <form method="post" class="grid"><?= csrf_field() ?><label class="full">Student number<input name="student_no" maxlength="50" required></label>
                 <p class="muted full">The official receipt number will be generated automatically when the payment is recorded.</p>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Record payment</button></div>
             </form>
@@ -70,7 +98,6 @@ $replacementStatusTransitions = [
         'count' => count($requests),
         'searchPlaceholder' => 'Search replacement requests',
         'searchFixed' => true,
-        'actionsAfterBulk' => $replacementToolbarActions,
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'replacements-table', 'requestType' => 'replacement', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">
@@ -147,7 +174,7 @@ $replacementStatusTransitions = [
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Archive this replacement request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/replacements/' . $item['id'] . '/delete') ?>" data-confirm="Move this replacement request to the Recycle Bin? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr><?php endforeach ?><?php if ($requests === []): ?><tr class="empty-row">
                             <td colspan="<?= $bulkActions !== [] ? '9' : '8' ?>">No replacement requests found.</td>
@@ -175,8 +202,8 @@ $replacementStatusTransitions = [
             </header>
             <div class="modal-body">
                 <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?>
-                    <label class="full">Next status<select name="status" data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach ($nextStatuses as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label>
-                    <label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
+                    <label class="full">Next status<select name="status" required data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach ($nextStatuses as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label>
+                    <label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" maxlength="160" placeholder="Name of receiver"></label>
                     <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update request</button></div>
                 </form>
             </div>

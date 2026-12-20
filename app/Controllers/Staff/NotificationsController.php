@@ -121,7 +121,11 @@ final class NotificationsController extends BaseController
             ])->setStatusCode(403);
         }
 
-        $days = max(30, min(3650, (int) ($this->request->getPost('days') ?? 90)));
+        $days = $this->submittedData()['days'] ?? 90;
+        if (! $this->validateData(['days' => $days], ['days' => 'is_natural|greater_than_equal_to[30]|less_than_equal_to[3650]'])) {
+            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'Enter 30 to 3650 days.']);
+        }
+        $days = (int) $days;
         $deletedCount = $this->notificationModel->softDeleteOldNotifications($days);
 
         return $this->response->setJSON([

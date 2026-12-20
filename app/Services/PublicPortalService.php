@@ -13,6 +13,7 @@ use App\Models\RepairRequestModel;
 use App\Models\ResetRequestModel;
 use App\Models\StatusLogModel;
 use App\Models\StudentModel;
+use App\Models\TaskAssignmentModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use RuntimeException;
 
@@ -29,6 +30,7 @@ final class PublicPortalService
         private readonly ResetRequestModel $resets = new ResetRequestModel(),
         private readonly StatusLogModel $statusLogs = new StatusLogModel(),
         private readonly NotificationModel $notifications = new NotificationModel(),
+        private readonly TaskAssignmentModel $taskAssignments = new TaskAssignmentModel(),
     ) {}
 
     public function institutionalAccountRequestPage(): array
@@ -36,10 +38,17 @@ final class PublicPortalService
         return ['campuses' => $this->campuses->alphabetical()];
     }
 
-    public function createReplacementRequest(array $data): string
+    public function createReplacementRequest(
+        array $data,
+        ?int $assignedStaffId = null,
+        ?int $allowedCampusId = null
+    ): string
     {
         $studentNo = trim((string) $data['student_no']);
         $campusId = (int) $data['campus_id'];
+        if ($allowedCampusId !== null && $campusId !== $allowedCampusId) {
+            throw new RuntimeException('You can only create replacement requests for your assigned campus.');
+        }
         $student = $this->students->findByStudentNumber($studentNo, $campusId);
         if ($student === null) {
             throw new RuntimeException('Unable to submit replacement request. Verify the student number, campus, and absence of an active replacement request.');
@@ -53,12 +62,14 @@ final class PublicPortalService
             $db->query('SELECT id FROM students WHERE id = ? FOR UPDATE', [(int) $student['id']]);
             if ($this->idRequests->where('student_id', $student['id'])
                 ->where('type', 'replacement')
-                ->whereIn('status', ['submitted', 'processing', 'paid', 'verified', 'printed'])
+                ->whereIn('status', IdRequestModel::ACTIVE_REPLACEMENT_STATUSES)
                 ->first() !== null) {
                 throw new RuntimeException('Unable to submit replacement request. Verify the student number, campus, and absence of an active replacement request.');
             }
 
-            $requesterUserId = $this->clientAccounts->resolveForSubmission((string) $data['account_email'], $requesterName);
+            $requesterUserId = $assignedStaffId === null
+                ? $this->clientAccounts->resolveForSubmission((string) $data['account_email'], $requesterName)
+                : null;
             $requestId = $this->idRequests->insert([
                 'student_id' => $student['id'],
                 'requester_user_id' => $requesterUserId,
@@ -70,6 +81,9 @@ final class PublicPortalService
                 throw new RuntimeException('Your replacement request could not be saved.');
             }
             $this->statusLogs->record('id_request', (int) $requestId, 'submitted');
+            if ($assignedStaffId !== null) {
+                $this->assignRequestToStaff((int) $requestId, 'replacement', $assignedStaffId);
+            }
             if (! $db->transStatus() || ! $db->transCommit()) {
                 throw new RuntimeException('Your replacement request could not be saved.');
             }
@@ -172,19 +186,24 @@ final class PublicPortalService
         return ['ticket' => $ticket, 'history' => $ticket === null ? [] : $this->statusLogs->forEntity($entityType, (int) $ticket['id'])];
     }
 
-    public function createResetRequest(array $data): string
+    public function createResetRequest(array $data, ?int $assignedStaffId = null): string
     {
         $studentNo = trim((string) $data['student_no']); $student = $this->students->findByStudentNumber($studentNo); $reference = 'RST-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $requesterName = trim((string) $data['requester_name']);
         $db = db_connect();
         $db->transBegin();
         try {
-            $requesterUserId = $this->clientAccounts->resolveForSubmission((string) $data['account_email'], $requesterName);
+            $requesterUserId = $assignedStaffId === null
+                ? $this->clientAccounts->resolveForSubmission((string) $data['account_email'], $requesterName)
+                : null;
             $requestId = $this->resets->insert(['ref_no'=>$reference,'requester_user_id'=>$requesterUserId,'student_id'=>$student['id'] ?? null,'student_no'=>$studentNo,'requester_name'=>$requesterName,'contact'=>trim((string) $data['contact']),'channel'=>'online','status'=>'requested'], true);
             if ($requestId === false) {
                 throw new RuntimeException('Your password reset request could not be saved.');
             }
             $this->statusLogs->record('reset_request', (int) $requestId, 'requested');
+            if ($assignedStaffId !== null) {
+                $this->assignRequestToStaff((int) $requestId, 'reset', $assignedStaffId);
+            }
             if (! $db->transStatus() || ! $db->transCommit()) {
                 throw new RuntimeException('Your password reset request could not be saved.');
             }
@@ -199,17 +218,21 @@ final class PublicPortalService
         return $reference;
     }
 
-    public function createRepairRequest(array $data): string
+    public function createRepairRequest(ServiceRequestForm $form, ?int $assignedStaffId = null): string
     {
+        $data = $form->data;
         $reference = 'SRF-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $db = db_connect();
         $db->transBegin();
         try {
-            $requesterUserId = $this->clientAccounts->resolveForSubmission(
-                (string) $data['account_email'],
-                trim((string) $data['client_name'])
-            );
+            $requesterUserId = $assignedStaffId === null
+                ? $this->clientAccounts->resolveForSubmission(
+                    (string) $data['account_email'],
+                    trim((string) $data['client_name'])
+                )
+                : null;
 
+            $otherService = trim((string) ($data['service_type_others_specify'] ?? ''));
             $requestData = [
                 'request_no' => $reference,
                 'requester_user_id' => $requesterUserId,
@@ -222,18 +245,27 @@ final class PublicPortalService
                 'service_type_software' => ! empty($data['service_type_software']) ? 1 : 0,
                 'service_type_it_assistance' => ! empty($data['service_type_it_assistance']) ? 1 : 0,
                 'service_type_others' => ! empty($data['service_type_others']) ? 1 : 0,
-                'service_type_others_specify' => trim((string) ($data['service_type_others_specify'] ?? '')) ?: null,
+                'service_type_others_specify' => $otherService === '' ? null : $otherService,
                 'service_description' => trim((string) $data['service_description']),
                 'is_priority' => ! empty($data['is_priority']) ? 1 : 0,
                 'schedule' => trim((string) ($data['schedule'] ?? '')) ?: null,
                 'status' => 'submitted',
             ];
 
+            if ($form->typeId !== null) {
+                $requestData['request_type_id'] = $form->typeId;
+            }
+            if ($form->answers !== []) {
+                $requestData['custom_answers'] = json_encode($form->answers, JSON_THROW_ON_ERROR);
+            }
             $requestId = $this->repairs->insert($requestData, true);
             if ($requestId === false) {
                 throw new RuntimeException('Your service request could not be saved.');
             }
             $this->statusLogs->record('repair_request', (int) $requestId, 'submitted');
+            if ($assignedStaffId !== null) {
+                $this->assignRequestToStaff((int) $requestId, 'repair_request', $assignedStaffId);
+            }
             if (! $db->transStatus() || ! $db->transCommit()) {
                 throw new RuntimeException('Your service request could not be saved.');
             }
@@ -250,7 +282,11 @@ final class PublicPortalService
         return $reference;
     }
 
-    public function createInstitutionalEmailRequest(array $data, bool $submittedByStaff = false): string
+    public function createInstitutionalEmailRequest(
+        array $data,
+        bool $submittedByStaff = false,
+        ?int $assignedStaffId = null
+    ): string
     {
         $reference = 'IER-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
         $db = db_connect();
@@ -280,6 +316,9 @@ final class PublicPortalService
                 throw new RuntimeException('Your institutional email repair request could not be saved.');
             }
             $this->statusLogs->record('institutional_email_request', (int) $requestId, 'submitted');
+            if ($assignedStaffId !== null) {
+                $this->assignRequestToStaff((int) $requestId, 'institutional_email_request', $assignedStaffId);
+            }
             if (! $db->transStatus() || ! $db->transCommit()) {
                 throw new RuntimeException('Your institutional email repair request could not be saved.');
             }
@@ -296,6 +335,97 @@ final class PublicPortalService
         ]);
 
         return $reference;
+    }
+
+    public function createIdRequestByStaff(
+        array $data,
+        int $assignedStaffId,
+        ?int $allowedCampusId = null
+    ): string {
+        $registrationLink = $this->links->find((int) $data['registration_link_id']);
+        if ($registrationLink === null) {
+            throw new RuntimeException('The selected registration link could not be found.');
+        }
+        $campusId = (int) $registrationLink['campus_id'];
+        if ($allowedCampusId !== null && $campusId !== $allowedCampusId) {
+            throw new RuntimeException('You can only create ID requests for your assigned campus.');
+        }
+
+        $studentNo = trim((string) $data['student_no']);
+        if ($this->students->studentNumberExistsForCampus($studentNo, $campusId)) {
+            throw new RuntimeException('This student number already has a request for this campus.');
+        }
+
+        $reference = 'ID-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
+        $requesterName = implode(' ', array_filter([
+            trim((string) $data['first_name']),
+            trim((string) ($data['middle_name'] ?? '')),
+            trim((string) $data['last_name']),
+        ], static fn (string $name): bool => $name !== ''));
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            $studentId = $this->students->insert([
+                'student_no' => $studentNo,
+                'first_name' => trim((string) $data['first_name']),
+                'last_name' => trim((string) $data['last_name']),
+                'middle_name' => trim((string) ($data['middle_name'] ?? '')) ?: null,
+                'campus_id' => $campusId,
+                'program_strand' => trim((string) $data['program_strand']),
+                'year_level' => trim((string) $data['year_level']),
+                'section' => trim((string) $data['section']),
+                'contact_no' => trim((string) $data['contact_no']),
+                'email' => trim((string) ($data['email'] ?? '')) ?: null,
+                'photo_path' => null,
+                'consent_at' => date('Y-m-d H:i:s'),
+            ], true);
+            if ($studentId === false) {
+                throw new RuntimeException('The ID request could not be saved.');
+            }
+
+            $requestId = $this->idRequests->insert([
+                'student_id' => (int) $studentId,
+                'requester_user_id' => null,
+                'registration_link_id' => (int) $registrationLink['id'],
+                'reference_no' => $reference,
+                'type' => 'new',
+                'status' => 'submitted',
+            ], true);
+            if ($requestId === false) {
+                throw new RuntimeException('The ID request could not be saved.');
+            }
+
+            $this->statusLogs->record('id_request', (int) $requestId, 'submitted');
+            $this->assignRequestToStaff((int) $requestId, 'id_request', $assignedStaffId);
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new RuntimeException('The ID request could not be saved.');
+            }
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            throw $exception;
+        }
+
+        $this->notifications->notifyTriadsOfNewRequest((int) $requestId, 'id_request', [
+            'request_no' => $reference,
+            'requester_name' => $requesterName,
+        ]);
+
+        return $reference;
+    }
+
+    private function assignRequestToStaff(int $requestId, string $requestType, int $staffId): void
+    {
+        $assignmentId = $this->taskAssignments->insert([
+            'request_id' => $requestId,
+            'request_type' => $requestType,
+            'assignment_stage' => 'staff',
+            'assigned_to_user_id' => $staffId,
+            'assigned_by_user_id' => $staffId,
+            'assigned_at' => date('Y-m-d H:i:s'),
+        ], true);
+        if ($assignmentId === false) {
+            throw new RuntimeException('The request could not be assigned to you.');
+        }
     }
 
     public function repairForPrint(string $reference): array

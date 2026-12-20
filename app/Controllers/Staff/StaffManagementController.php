@@ -7,6 +7,7 @@ namespace App\Controllers\Staff;
 use App\Controllers\BaseController;
 use App\Models\StaffProfileModel;
 use App\Models\TaskAssignmentModel;
+use CodeIgniter\Shield\Authentication\Passwords;
 use CodeIgniter\Shield\Entities\User;
 
 /**
@@ -131,10 +132,10 @@ final class StaffManagementController extends BaseController
         $user = auth()->user();
 
         $rules = [
-            'user_id' => 'required|integer',
+            'user_id' => 'required|is_natural_no_zero',
         ];
         if ($user->inGroup('ict_director', 'superstaff')) {
-            $rules['supervisor_user_id'] = 'required|integer';
+            $rules['supervisor_user_id'] = 'required|is_natural_no_zero';
         }
 
         if (! $this->validateData($data, $rules)) {
@@ -205,13 +206,14 @@ final class StaffManagementController extends BaseController
 
         $tables = config('Auth')->tables;
         $rules = [
-            'username' => 'required|min_length[3]|max_length[30]|is_unique[' . $tables['users'] . '.username]',
-            'email' => 'required|valid_email|is_unique[' . $tables['identities'] . '.secret]',
-            'password' => 'required|min_length[8]',
+            'username' => 'required|min_length[3]|max_length[30]|regex_match[/^[\p{L}\p{M}\p{N} ._\x27-]+$/uD]|is_unique[' . $tables['users'] . '.username]',
+            'email' => 'required|max_length[254]|valid_email|is_unique[' . $tables['identities'] . '.secret]',
+            'password' => 'required|min_length[8]|' . Passwords::getMaxLengthRule(),
+            'password_confirm' => 'required|matches[password]',
             'role' => 'required|in_list[' . implode(',', array_keys(self::ASSIGNABLE_STAFF_ROLES)) . ']',
         ];
         if ($user->inGroup('ict_director', 'superstaff')) {
-            $rules['supervisor_user_id'] = 'required|integer';
+            $rules['supervisor_user_id'] = 'required|is_natural_no_zero';
         }
 
         if (! $this->validateData($data, $rules)) {

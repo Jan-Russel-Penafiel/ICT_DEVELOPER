@@ -22,7 +22,8 @@ final class RepairRequestService
 
     public function update(int $id, array $data): void
     {
-        if (! $this->requests->find($id)) {
+        $request = $this->requests->find($id);
+        if (! $request) {
             throw PageNotFoundException::forPageNotFound();
         }
 
@@ -35,13 +36,18 @@ final class RepairRequestService
             'schedule' => trim((string)($data['schedule'] ?? '')) ?: null,
         ];
 
-        // Service types
-        $updateData['service_type_network'] = !empty($data['service_type_network']) ? 1 : 0;
-        $updateData['service_type_hardware'] = !empty($data['service_type_hardware']) ? 1 : 0;
-        $updateData['service_type_software'] = !empty($data['service_type_software']) ? 1 : 0;
-        $updateData['service_type_it_assistance'] = !empty($data['service_type_it_assistance']) ? 1 : 0;
-        $updateData['service_type_others'] = !empty($data['service_type_others']) ? 1 : 0;
-        $updateData['service_type_others_specify'] = trim((string)($data['service_type_others_specify'] ?? '')) ?: null;
+        // Catalog labels and answers are a snapshot of the submitted form.
+        if (empty($request['request_type_id']) && empty($request['custom_answers'])) {
+            if ($message = ServiceRequestForm::categoryError($data)) {
+                throw new \DomainException($message);
+            }
+            foreach (['network', 'hardware', 'software', 'it_assistance', 'others'] as $category) {
+                $key = 'service_type_' . $category;
+                $updateData[$key] = ! empty($data[$key]) ? 1 : 0;
+            }
+            $updateData['service_type_others_specify'] = ! empty($data['service_type_others'])
+                ? trim($data['service_type_others_specify']) : null;
+        }
 
         $this->requests->update($id, $updateData);
     }
@@ -94,7 +100,7 @@ final class RepairRequestService
         );
     }
 
-    public function saveDiagnosis(int $id, array $data, int $staffId): void
+    public function saveDiagnosis(int $id, array $data, int $staffId): bool
     {
         $current = $this->requests->find($id);
         if (! $current) {
@@ -126,9 +132,35 @@ final class RepairRequestService
             'diagnosis_parts_replacement' => !empty($data['diagnosis_parts_replacement']) ? 1 : 0,
             'diagnosis_cost_exceeds_30_percent' => !empty($data['diagnosis_cost_exceeds_30_percent']) ? 1 : 0,
             'diagnosis_incompatible_software' => !empty($data['diagnosis_incompatible_software']) ? 1 : 0,
-            'acquisition_cost' => !empty($data['acquisition_cost']) ? (float)$data['acquisition_cost'] : null,
+            'acquisition_cost' => ($data['acquisition_cost'] ?? '') !== '' ? (float) $data['acquisition_cost'] : null,
             'status' => 'diagnosed'
         ];
+
+        $rejectionReasons = [];
+        if ($diagnosisData['diagnosis_parts_replacement']) {
+            $rejectionReasons[] = 'Parts needs replacement';
+        }
+        if ($diagnosisData['diagnosis_cost_exceeds_30_percent']) {
+            $rejectionReasons[] = 'Repair cost exceeds 30% of acquisition cost';
+        }
+        if ($diagnosisData['diagnosis_incompatible_software']) {
+            $rejectionReasons[] = 'Incompatible Software Requirement';
+        }
+
+        $shouldReject = $diagnosisData['can_be_repaired'] === 0 && $rejectionReasons !== [];
+        if ($shouldReject) {
+            $diagnosisData['assessment'] = 'Automatically rejected during diagnosis: ' . implode('; ', $rejectionReasons);
+            (new StatusTransitionService(db_connect()))->transition(
+                'repair_requests',
+                $id,
+                'rejected',
+                ['submitted', 'received', 'diagnosed', 'assessed', 'completed', 'rejected'],
+                'repair_request',
+                $diagnosisData
+            );
+
+            return true;
+        }
 
         if ($current['status'] !== 'diagnosed') {
             (new StatusTransitionService(db_connect()))->transition(
@@ -142,6 +174,8 @@ final class RepairRequestService
         } else {
             $this->requests->update($id, array_diff_key($diagnosisData, ['status' => true]));
         }
+
+        return false;
     }
 
     public function saveAssessment(int $id, array $data, int $staffId): void

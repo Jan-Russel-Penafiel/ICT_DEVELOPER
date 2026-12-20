@@ -47,7 +47,7 @@ final class EmailTestController extends BaseController
             return redirect()->back()->with('error', 'Please provide an email address.');
         }
 
-        if (!filter_var($testEmail, FILTER_VALIDATE_EMAIL)) {
+        if (strlen($testEmail) > 254 || ! filter_var($testEmail, FILTER_VALIDATE_EMAIL)) {
             return redirect()->back()->with('error', 'Invalid email address.');
         }
 

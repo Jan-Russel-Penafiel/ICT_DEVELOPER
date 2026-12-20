@@ -11,6 +11,7 @@ use App\Services\InstitutionalEmailRequestService;
 use App\Services\PublicPortalService;
 use App\Services\ResetTicketService;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use App\Validation\PortalRules;
 use RuntimeException;
 
 final class AccountsController extends BaseController
@@ -36,40 +37,45 @@ final class AccountsController extends BaseController
     public function createInstitutionalEmailRequest()
     {
         $data = $this->request->getPost();
-        $rules = [
-            'office' => 'required|max_length[160]',
-            'client_name' => 'required|max_length[160]',
-            'contact_number' => 'required|max_length[30]',
-            'institutional_email' => 'required|valid_email|max_length[190]',
-            'service_description' => 'required|max_length[2000]',
-            'is_priority' => 'permit_empty|in_list[0,1]',
-            'schedule' => 'permit_empty|max_length[255]',
-        ];
+        $rules = PortalRules::EMAIL_REQUEST;
         if (! $this->validateData($data, $rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-create');
         }
 
         try {
-            $reference = $this->publicPortal->createInstitutionalEmailRequest($data, submittedByStaff: true);
+            $reference = $this->publicPortal->createInstitutionalEmailRequest(
+                $data,
+                submittedByStaff: true,
+                assignedStaffId: auth()->id()
+            );
         } catch (RuntimeException $exception) {
             return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'institutional-email-create');
         }
 
-        return redirect()->to('staff/accounts')->with('success', "Institutional email request {$reference} created.");
+        return redirect()->to('staff/accounts')->with('success', "Institutional email request {$reference} created and assigned to you.");
+    }
+
+    public function createResetRequest()
+    {
+        $data = $this->request->getPost();
+        $rules = PortalRules::RESET;
+        if (! $this->validateData($data, $rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'reset-create');
+        }
+
+        try {
+            $reference = $this->publicPortal->createResetRequest($data, assignedStaffId: auth()->id());
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'reset-create');
+        }
+
+        return redirect()->to('staff/resets')->with('success', "Password reset request {$reference} created and assigned to you.");
     }
 
     public function updateInstitutionalEmailRequest(int $id)
     {
         $data = $this->request->getPost();
-        $rules = [
-            'office' => 'required|max_length[160]',
-            'client_name' => 'required|max_length[160]',
-            'contact_number' => 'required|max_length[30]',
-            'institutional_email' => 'required|valid_email|max_length[190]',
-            'service_description' => 'required|max_length[2000]',
-            'is_priority' => 'permit_empty|in_list[0,1]',
-            'schedule' => 'permit_empty|max_length[255]',
-        ];
+        $rules = PortalRules::EMAIL_REQUEST;
         if (! $this->validateData($data, $rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-edit-' . $id);
         }
@@ -101,7 +107,7 @@ final class AccountsController extends BaseController
     public function changeInstitutionalEmailStatus(int $id)
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['status' => 'required|in_list[received,completed,rejected]'])) {
+        if (! $this->validateData($data, ['status' => 'required|in_list[received,completed,rejected]', 'reason' => 'permit_empty|max_length[2000]'])) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'institutional-email-status-' . $id);
         }
         if ($data['status'] === 'rejected' && ! $this->validateData($data, ['reason' => 'required|max_length[2000]'])) {
@@ -130,12 +136,12 @@ final class AccountsController extends BaseController
     {
         $data = $this->request->getPost();
         $rules = [
-            'student_id' => 'required|integer',
+            'student_id' => 'required|is_natural_no_zero',
             'org_unit' => 'required|max_length[190]',
             'default_password' => 'required|min_length[8]|max_length[255]',
         ];
         if (! $this->validateData($data, $rules)) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'create-individual-account');
+            return redirect()->back()->with('errors', $this->validator->getErrors())->with('open_modal', 'create-individual-account');
         }
 
         try {
@@ -146,7 +152,7 @@ final class AccountsController extends BaseController
                 auth()->id(),
             );
         } catch (RuntimeException $exception) {
-            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'create-individual-account');
+            return redirect()->back()->with('error', $exception->getMessage())->with('open_modal', 'create-individual-account');
         }
 
         return $this->response
@@ -188,7 +194,7 @@ final class AccountsController extends BaseController
         $file = $this->request->getFile('file');
         if ($file === null) return redirect()->back()->with('error', 'Choose a CSV or XLSX file.');
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['campus_id' => 'required|integer', 'section' => 'required|max_length[50]'])) {
+        if (! $this->validateData($data, ['campus_id' => 'required|is_natural_no_zero', 'section' => 'required|max_length[50]'])) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'import-accounts');
         }
         try { $added = $this->accountService->import($file, (int) $data['campus_id'], trim((string) $data['section']), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'import-accounts'); }
@@ -234,13 +240,16 @@ final class AccountsController extends BaseController
     public function updateBatch(int $id)
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['campus_id'=>'required|integer','section'=>'required|max_length[50]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'batch-edit-' . $id);
+        if (! $this->validateData($data, ['campus_id'=>'required|is_natural_no_zero','section'=>'required|max_length[50]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'batch-edit-' . $id);
         try { $this->accountService->updateBatch($id, $data); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'batch-edit-' . $id); }
         return redirect()->to('staff/accounts')->with('success', 'Account batch updated.');
     }
 
     public function changeBatchStatus(int $id)
     {
+        if (! $this->validateData($this->request->getPost(), ['status' => 'required|in_list[active,inactive]'])) {
+            return redirect()->back()->with('errors', $this->validator->getErrors());
+        }
         try {
             $this->accountService->changeBatchStatus($id, (string) $this->request->getPost('status'));
         } catch (RuntimeException $exception) {
@@ -266,7 +275,7 @@ final class AccountsController extends BaseController
     public function updateReset(int $id)
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['student_no'=>'required|max_length[50]','requester_name'=>'required|max_length[160]','contact'=>'required|max_length[160]','channel'=>'required|in_list[online,walk-in,email,phone]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'reset-edit-' . $id);
+        if (! $this->validateData($data, PortalRules::RESET + ['channel' => 'required|in_list[online,walk-in,email,phone]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'reset-edit-' . $id);
         $this->resetService->update($id, $data);
         return redirect()->to('staff/resets')->with('success', 'Reset ticket details updated.');
     }
@@ -275,6 +284,9 @@ final class AccountsController extends BaseController
 
     public function changeReset(int $id)
     {
+        if (! $this->validateData($this->request->getPost(), ['status' => 'required|in_list[verified,reset,closed,rejected]'])) {
+            return redirect()->back()->with('errors', $this->validator->getErrors());
+        }
         try { $this->resetService->transition($id, (string) $this->request->getPost('status'), auth()->id()); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
         return redirect()->back()->with('success', 'Reset ticket updated.');
     }

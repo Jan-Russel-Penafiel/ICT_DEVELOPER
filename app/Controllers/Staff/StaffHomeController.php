@@ -18,7 +18,13 @@ final class StaffHomeController extends BaseController
     public function saveSettings()
     {
         $data = $this->request->getPost();
-        if (! $this->validateData($data, ['replacement_fee'=>'required|decimal','release_offset_months'=>'required|integer','email_domain'=>'required|max_length[100]'])) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validateData($data, [
+            'replacement_fee' => 'required|moneyAmount',
+            'release_offset_months' => 'required|is_natural|less_than_equal_to[120]',
+            'email_domain' => 'required|max_length[100]|emailDomain',
+        ])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
         $this->settingsService->saveSettings($data);
         return redirect()->back()->with('success', 'Settings saved.');
     }

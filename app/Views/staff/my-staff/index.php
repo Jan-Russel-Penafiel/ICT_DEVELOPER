@@ -182,13 +182,13 @@ foreach ($staff as $member) {
     <div class="modal-body">
         <form id="create-staff-account-form" class="grid">
             <label class="full">Full name *
-                <input type="text" id="create-username" name="username" required minlength="3" maxlength="50" placeholder="e.g., Juan Dela Cruz">
+                <input type="text" id="create-username" name="username" required minlength="3" maxlength="30" placeholder="e.g., Juan Dela Cruz">
                 <small class="muted">Minimum 3 characters, maximum 50 characters</small>
                 <small class="error" id="username-error" style="display:none;"></small>
             </label>
             
             <label class="full">Email Address *
-                <input type="email" id="create-email" name="email" required placeholder="e.g., jsmith@example.com">
+                <input type="email" id="create-email" name="email" maxlength="254" required placeholder="e.g., jsmith@example.com">
                 <small class="error" id="email-error" style="display:none;"></small>
             </label>
             
@@ -487,12 +487,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             
-            // Remove password_confirm from data (not needed by server)
-            delete data.password_confirm;
-
-            // Debug: log the data being sent
-            console.log('Creating staff account with data:', data);
-
             fetch('<?= site_url('staff/my-staff/create-account') ?>', {
                 method: 'POST',
                 headers: {

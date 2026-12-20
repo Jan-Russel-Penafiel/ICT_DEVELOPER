@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\RequestTypeModel;
 use App\Services\LandingPageService;
 use App\Services\ClientRequestService;
 use App\Services\PublicPortalService;
@@ -29,7 +30,7 @@ class Home extends BaseController
             ? $this->clientRequests->formDefaults($user)
             : [];
 
-        return view('public/id', [
+        return view('public/id', (new RequestTypeModel())->catalog() + [
             'title' => 'Submit Request | SKSU-IOMS Service Portal',
             'registrationLinks' => $this->landing->registrationLinks(),
             'campuses' => $this->portal->institutionalAccountRequestPage()['campuses'],

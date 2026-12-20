@@ -75,6 +75,8 @@ final class ActivityLogsTest extends CIUnitTestCase
         $result = $this->withSession()->get($path, $query);
         $result->assertOK();
         $result->assertSee('=OWN-ACTIVITY');
+        $result->assertSee('Export CSV', '.page-heading');
+        $this->assertStringContainsString('href="' . site_url($path . '/export?search=ACTIVITY') . '"', $result->getBody());
         $result->assertDontSee('OTHER-ACTIVITY');
         $result->assertDontSee('unrelated-module');
         $this->assertStringContainsString('no-store', $result->response()->getHeaderLine('Cache-Control'));
@@ -105,6 +107,9 @@ final class ActivityLogsTest extends CIUnitTestCase
         $result = $this->withSession()->get('staff/activity-logs', $query);
         $result->assertOK();
         $result->assertSee('STAFF-ENTRY');
+        $result->assertSee('Export CSV', '.page-heading');
+        $exportUrl = site_url('staff/activity-logs/export?' . http_build_query($query));
+        $this->assertStringContainsString('href="' . esc($exportUrl) . '"', $result->getBody());
         $result->assertDontSee('DIRECTOR-ENTRY');
         $this->assertStringContainsString('IT Officer', $result->response()->getBody());
         $this->assertSame(1, (new ActivityLogService())->getFiltered($query)['total']);

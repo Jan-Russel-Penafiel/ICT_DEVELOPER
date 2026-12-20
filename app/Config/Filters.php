@@ -26,6 +26,7 @@ class Filters extends BaseFilters
      */
     public array $aliases = [
         'csrf'          => PortalCsrfFilter::class,
+        'portalinput'   => \App\Filters\PortalInputFilter::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
@@ -84,6 +85,7 @@ class Filters extends BaseFilters
             // 'honeypot',
             'invalidchars',
             'csrf',
+            'portalinput',
         ],
         'after' => [
             // 'honeypot',

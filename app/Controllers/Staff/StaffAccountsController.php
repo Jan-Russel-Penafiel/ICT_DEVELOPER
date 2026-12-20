@@ -17,24 +17,30 @@ final class StaffAccountsController extends BaseController
     public function create()
     {
         $data = $this->accountData();
-        if (! $this->validateData($data, $this->rules(true), [], config('Auth')->DBGroup)) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
-        try { $this->accounts->create($data); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage()); }
+        if (! $this->validateData($data, $this->rules(true), [], config('Auth')->DBGroup)) return redirect()->back()->with('errors', $this->validator->getErrors());
+        try { $this->accounts->create($data); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
         return redirect()->to('staff/users')->with('success', 'Staff account created. Provide the sign-in details through an approved channel.');
     }
 
     public function update(int $id)
     {
         $data = $this->accountData();
-        if (! $this->validateData($data, $this->rules(false), [], config('Auth')->DBGroup)) return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'user-edit-' . $id);
-        try { $this->accounts->update($id, $data); } catch (RuntimeException $exception) { return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'user-edit-' . $id); }
+        if (! $this->validateData($data, $this->rules(false), [], config('Auth')->DBGroup)) return redirect()->back()->with('errors', $this->validator->getErrors())->with('open_modal', 'user-edit-' . $id);
+        try { $this->accounts->update($id, $data); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage())->with('open_modal', 'user-edit-' . $id); }
         return redirect()->to('staff/users')->with('success', 'Staff account updated.');
     }
 
     public function delete(int $id)
     {
-        if ($id === (int) auth()->id()) return redirect()->back()->with('error', 'You cannot delete your own signed-in account.');
-        try { $this->accounts->deletePermanently($id); } catch (RuntimeException $exception) { return redirect()->back()->with('error', $exception->getMessage()); }
-        return redirect()->to('staff/users')->with('success', 'Staff account and related data permanently deleted.');
+        try {
+            $this->accounts->archive($id);
+        } catch (RuntimeException $exception) {
+            return redirect()->to('staff/users')->with('error', $exception->getMessage());
+        }
+
+        log_activity('archived', 'users', 'Staff account moved to the Recycle Bin.', $id);
+
+        return redirect()->to('staff/users')->with('success', 'Staff account moved to the Recycle Bin.');
     }
 
     private function accountData(): array
@@ -46,7 +52,7 @@ final class StaffAccountsController extends BaseController
     {
         $tables = config('Auth')->tables; $groups = implode(',', array_keys(config('AuthGroups')->groups));
         return [
-            'full_name' => 'required|max_length[160]',
+            'full_name' => 'required|max_length[160]|personName',
             'email' => $creating ? ['rules'=>['required','max_length[254]','valid_email','is_unique[' . $tables['identities'] . '.secret]']] : 'required|max_length[254]|valid_email',
             'password' => $creating ? ['rules'=>['required', 'min_length[8]', Passwords::getMaxLengthRule()]] : 'permit_empty|min_length[8]|' . Passwords::getMaxLengthRule(),
             'password_confirm' => $creating ? 'required|matches[password]' : 'matches[password]',

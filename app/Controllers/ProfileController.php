@@ -36,8 +36,8 @@ final class ProfileController extends BaseController
         ];
 
         if (! $this->validateData($data, [
-            'full_name' => 'required|max_length[160]',
-            'phone_number' => 'permit_empty|max_length[30]',
+            'full_name' => 'required|max_length[160]|personName',
+            'phone_number' => 'permit_empty|max_length[30]|phoneNumber',
         ])) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }

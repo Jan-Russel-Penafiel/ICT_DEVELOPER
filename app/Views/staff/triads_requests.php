@@ -4,7 +4,8 @@
 $idRequests = $idRequests ?? [];
 $replacements = $replacements ?? [];
 $resetRequests = $resetRequests ?? [];
-$serviceRequests = $serviceRequests ?? [];
+$serviceLabels = $serviceLabels ?? ['repair_request' => 'ICT Service Requests'];
+$serviceGroups = $serviceGroups ?? ['repair_request' => $serviceRequests ?? []];
 $institutionalEmailRequests = $institutionalEmailRequests ?? [];
 ?>
 <header class="page-heading">
@@ -18,7 +19,11 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
     <button class="triads-tab is-active" id="triads-tab-ids" type="button" role="tab" aria-selected="true" aria-controls="triads-panel-ids" data-triads-tab="triads-panel-ids">ID queue <span><?= count($idRequests) ?></span></button>
     <button class="triads-tab" id="triads-tab-replacements" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-replacements" data-triads-tab="triads-panel-replacements">Lost-ID replacements <span><?= count($replacements) ?></span></button>
     <button class="triads-tab" id="triads-tab-resets" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-resets" data-triads-tab="triads-panel-resets">Password reset tickets <span><?= count($resetRequests) ?></span></button>
-    <button class="triads-tab" id="triads-tab-services" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-services" data-triads-tab="triads-panel-services">ICT Service Requests <span><?= count($serviceRequests) ?></span></button>
+    <?php foreach ($serviceLabels as $serviceKey => $label): ?>
+        <?php $panelKey = $serviceKey === 'repair_request' ? 'services' : $serviceKey; ?>
+        <button class="triads-tab" id="triads-tab-<?= esc($panelKey) ?>" type="button" role="tab" aria-selected="false"
+            aria-controls="triads-panel-<?= esc($panelKey) ?>" data-triads-tab="triads-panel-<?= esc($panelKey) ?>"><?= esc($label) ?> <span><?= count($serviceGroups[$serviceKey]) ?></span></button>
+    <?php endforeach ?>
     <button class="triads-tab" id="triads-tab-email" type="button" role="tab" aria-selected="false" aria-controls="triads-panel-email" data-triads-tab="triads-panel-email">Institutional Email Repairs <span><?= count($institutionalEmailRequests) ?></span></button>
 </nav>
 
@@ -148,25 +153,33 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
     </section>
 </section>
 
-<section id="triads-panel-services" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-services" hidden>
+<?php foreach ($serviceLabels as $serviceKey => $label): ?>
+<?php
+$serviceRequests = $serviceGroups[$serviceKey];
+$panelKey = $serviceKey === 'repair_request' ? 'services' : $serviceKey;
+$tableId = 'triads-' . $panelKey . '-table';
+$formId = 'triads-bulk-' . $panelKey;
+?>
+<section id="triads-panel-<?= esc($panelKey) ?>" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-<?= esc($panelKey) ?>" hidden>
     <section class="table-workspace">
         <?= view('components/table_toolbar', [
-            'tableId' => 'triads-services-table',
-            'title' => 'ICT Service Requests',
+            'tableId' => $tableId,
+            'title' => $label,
             'count' => count($serviceRequests),
             'searchPlaceholder' => 'Search service requests',
-            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => 'triads-services-table', 'formId' => 'triads-bulk-services', 'requestType' => 'repair_request']),
+            'bulkToolbar' => view('components/bulk_assignment_actions', ['tableId' => $tableId, 'formId' => $formId, 'requestType' => 'repair_request']),
         ]) ?>
         <div class="table-wrap">
-            <table id="triads-services-table" class="data-table">
-                <thead><tr><th><input type="checkbox" form="triads-bulk-services" aria-label="Select all service requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
+            <table id="<?= esc($tableId) ?>" class="data-table">
+                <thead><tr><th><input type="checkbox" form="<?= esc($formId) ?>" aria-label="Select all service requests" data-bulk-select-all></th><th>Reference</th><th>Requester</th><th>Office</th><th>Status</th><th>Risk Level</th><th>Supervisor / staff</th><th>Date</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($serviceRequests as $item): ?>
                     <tr data-request-id="<?= esc($item['id']) ?>" data-request-type="repair_request">
-                        <td><input type="checkbox" form="triads-bulk-services" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select service request <?= esc($item['request_no']) ?>" data-bulk-checkbox></td>
+                        <td><input type="checkbox" form="<?= esc($formId) ?>" name="request_ids[]" value="<?= esc((string) $item['id']) ?>" aria-label="Select service request <?= esc($item['request_no']) ?>" data-bulk-checkbox></td>
                         <td>
                             <?= esc($item['request_no']) ?>
-                            <span class="row-detail">ICT service request</span>
+                            <span class="row-detail"><?= ! empty($item['request_type_id']) || ! empty($item['custom_answers'])
+                                ? esc($item['service_type_others_specify']) : 'ICT service request' ?></span>
                         </td>
                         <td><?= esc($item['client_name']) ?></td>
                         <td><?= esc($item['office']) ?></td>
@@ -186,12 +199,14 @@ $institutionalEmailRequests = $institutionalEmailRequests ?? [];
                         <?php endif ?></td>
                     </tr>
                 <?php endforeach ?>
-                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="9">No ICT service requests found.</td></tr><?php endif ?>
+                <?php if ($serviceRequests === []): ?><tr class="empty-row"><td colspan="9">No matching service requests found.</td></tr><?php endif ?>
                 </tbody>
             </table>
         </div>
     </section>
 </section>
+
+<?php endforeach ?>
 
 <section id="triads-panel-email" class="triads-panel" role="tabpanel" aria-labelledby="triads-tab-email" hidden>
     <section class="table-workspace">

@@ -3,6 +3,8 @@
 <?php
 $requests = $requests ?? [];
 $campuses = $campuses ?? [];
+$registrationLinks = $registrationLinks ?? [];
+$canCreateRequest = staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict');
 $idStatusTransitions = [
     'submitted' => ['verified', 'needs_correction', 'rejected'],
     'needs_correction' => ['verified', 'rejected'],
@@ -16,9 +18,17 @@ $idStatusTransitions = [
         <h1>ID queue</h1>
         <p class="muted">Review, produce, and release student identification requests.</p>
     </div>
-    <?php ob_start(); ?>
-    <?php if (staff_can('ict_director', 'ict')): ?><form method="get" action="<?= site_url('staff/ids/export') ?>"><button type="submit" class="button">Export production CSV</button></form><?php endif ?>
-    <?php $idQueueToolbarActions = trim(ob_get_clean()); ?>
+    <?php if ($canCreateRequest): ?>
+        <div class="row-actions">
+            <?php if (staff_can('ict_director', 'ict')): ?>
+                <form method="get" action="<?= site_url('staff/ids/export') ?>">
+                    <button type="submit" class="button">Export CSV</button>
+                </form>
+            <?php endif ?>
+            <button type="button" class="button" data-modal-open="id-create">Add Request</button>
+            <?= view('components/recycle_bin', ['queue' => 'ids']) ?>
+        </div>
+    <?php endif ?>
 </header>
 <?= view('components/filter_bar', [
     'tableId' => 'id-requests-table',
@@ -60,7 +70,6 @@ $idStatusTransitions = [
         'count' => count($requests),
         'searchPlaceholder' => 'Search reference or student',
         'searchFixed' => true,
-        'actionsAfterBulk' => $idQueueToolbarActions,
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'id-requests-table', 'requestType' => 'id_request', 'actions' => $bulkActions]),
     ]) ?>
     <div class="table-wrap">
@@ -132,7 +141,7 @@ $idStatusTransitions = [
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 
-                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Archive this ID request? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
+                                <?php if (staff_can('ict_director')): ?><form method="post" action="<?= site_url('staff/ids/' . $item['id'] . '/delete') ?>" data-confirm="Move this ID request to the Recycle Bin? Its audit history will be retained."><?= csrf_field() ?><button class="button small danger">Delete</button></form><?php endif ?></div>
                         </td>
                     </tr>
                 <?php endforeach ?>
@@ -162,20 +171,61 @@ $idStatusTransitions = [
             </div><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
         </header>
         <div class="modal-body">
-            <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach ($nextStatuses as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" placeholder="Name of receiver"></label>
+            <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/status') ?>"><?= csrf_field() ?><label class="full">Next status<select name="status" required data-select2 data-placeholder="Select status..." data-allow-clear="false"><?php foreach ($nextStatuses as $status): ?><option value="<?= esc($status) ?>"><?= esc(ucwords(str_replace('_', ' ', $status))) ?></option><?php endforeach ?></select></label><label class="full">Receiver name <span class="muted">Required only when releasing</span><input name="received_by" maxlength="160" placeholder="Name of receiver"></label>
                 <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Update request</button></div>
             </form>
         </div>
     </dialog>
     <?php endif; ?>
 <?php endforeach ?>
+
+<?php if ($canCreateRequest): ?>
+<dialog id="id-create" class="modal modal-wide" data-open-on-error>
+    <header class="modal-header">
+        <h2>Create ID request</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
+    </header>
+    <div class="modal-body">
+        <form method="post" class="grid" action="<?= site_url('staff/ids') ?>">
+            <?= csrf_field() ?>
+            <label>Registration / release cycle
+                <select name="registration_link_id" required>
+                    <option value="">Select registration cycle</option>
+                    <?php foreach ($registrationLinks as $registrationLink): ?>
+                        <option value="<?= esc((string) $registrationLink['id']) ?>" <?= (string) old('registration_link_id') === (string) $registrationLink['id'] ? 'selected' : '' ?>>
+                            <?= esc($registrationLink['campus']) ?> · <?= esc($registrationLink['school_year']) ?> · release <?= esc(format_manila_date($registrationLink['release_date'])) ?> (<?= esc($registrationLink['status']) ?>)
+                        </option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <label>Student number<input name="student_no" maxlength="50" value="<?= esc(old('student_no')) ?>" required></label>
+            <label>First name<input name="first_name" maxlength="80" value="<?= esc(old('first_name')) ?>" required></label>
+            <label>Last name<input name="last_name" maxlength="80" value="<?= esc(old('last_name')) ?>" required></label>
+            <label>Middle name<input name="middle_name" maxlength="80" value="<?= esc(old('middle_name')) ?>"></label>
+            <label>Program / strand<input name="program_strand" maxlength="120" value="<?= esc(old('program_strand')) ?>" required></label>
+            <label>Year level<input name="year_level" maxlength="30" value="<?= esc(old('year_level')) ?>" required></label>
+            <label>Section<input name="section" maxlength="50" value="<?= esc(old('section')) ?>" required></label>
+            <label>Contact number<input name="contact_no" type="tel" maxlength="30" value="<?= esc(old('contact_no')) ?>" required></label>
+            <label class="full">Email address<input type="email" name="email" maxlength="160" value="<?= esc(old('email')) ?>"></label>
+            <label class="full checkbox-label">
+                <input type="checkbox" name="consent" value="1" <?= old('consent') ? 'checked' : '' ?> required>
+                I confirm the student's consent for their information to be processed for Campus ID registration.
+            </label>
+            <div class="modal-footer full">
+                <button type="button" class="button secondary" data-modal-close>Cancel</button>
+                <button class="button">Add Request</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<?php endif; ?>
 <?php foreach ($requests as $item): ?>
     <?php if (staff_can('ict_director', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">
             <header class="modal-header">
                 <h2>Edit ID request</h2><button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
             </header>
             <div class="modal-body">
-                <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" value="<?= esc($item['student_no']) ?>" required></label><label>First name<input name="first_name" value="<?= esc($item['first_name']) ?>" required></label><label>Last name<input name="last_name" value="<?= esc($item['last_name']) ?>" required></label><label>Middle name<input name="middle_name" value="<?= esc($item['middle_name'] ?? '') ?>"></label><label>Program or strand<input name="program_strand" value="<?= esc($item['program_strand']) ?>" required></label><label>Year level<input name="year_level" value="<?= esc($item['year_level']) ?>" required></label><label>Section<input name="section" value="<?= esc($item['section']) ?>" required></label><label>Contact number<input name="contact_no" value="<?= esc($item['contact_no']) ?>" required></label><label class="full">Email address<input type="email" name="email" value="<?= esc($item['email'] ?? '') ?>"></label>
+                <form method="post" class="grid" action="<?= site_url('staff/ids/' . $item['id'] . '/edit') ?>"><?= csrf_field() ?><label>Student number<input name="student_no" maxlength="50" value="<?= esc($item['student_no']) ?>" required></label><label>First name<input name="first_name" maxlength="80" value="<?= esc($item['first_name']) ?>" required></label><label>Last name<input name="last_name" maxlength="80" value="<?= esc($item['last_name']) ?>" required></label><label>Middle name<input name="middle_name" maxlength="80" value="<?= esc($item['middle_name'] ?? '') ?>"></label><label>Program or strand<input name="program_strand" maxlength="120" value="<?= esc($item['program_strand']) ?>" required></label><label>Year level<input name="year_level" maxlength="30" value="<?= esc($item['year_level']) ?>" required></label><label>Section<input name="section" maxlength="50" value="<?= esc($item['section']) ?>" required></label><label>Contact number<input name="contact_no" maxlength="30" type="tel" value="<?= esc($item['contact_no']) ?>" required></label><label class="full">Email address<input type="email" name="email" maxlength="160" value="<?= esc($item['email'] ?? '') ?>"></label>
                     <div class="modal-footer full"><button type="button" class="button secondary" data-modal-close>Cancel</button><button class="button">Save changes</button></div>
                 </form>
             </div>
