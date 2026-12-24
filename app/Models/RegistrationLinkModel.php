@@ -8,11 +8,14 @@ final class RegistrationLinkModel extends BaseIctModel
 {
     protected $table = 'registration_links';
     protected $useSoftDeletes = true;
-    protected $allowedFields = ['campus_id', 'token', 'school_year', 'opens_at', 'closes_at', 'release_date', 'is_active', 'created_by'];
+    protected $allowedFields = [
+        'campus_id', 'token', 'school_year', 'opens_at', 'closes_at', 'release_date', 'is_active', 'created_by',
+        'google_form_url', 'google_form_id', 'form_response_count', 'form_latest_at', 'form_checked_at',
+    ];
 
     public function activeForLandingPage(): array
     {
-        return $this->select('registration_links.token, registration_links.school_year, registration_links.opens_at, registration_links.closes_at, campuses.name campus_name')
+        return $this->select('registration_links.token, registration_links.school_year, registration_links.opens_at, registration_links.closes_at, registration_links.google_form_url, campuses.name campus_name')
             ->join('campuses', 'campuses.id = registration_links.campus_id')
             ->where('registration_links.is_active', 1)
             ->where('registration_links.opens_at <=', date('Y-m-d H:i:s'))
@@ -53,6 +56,7 @@ final class RegistrationLinkModel extends BaseIctModel
     public function findOpenByToken(string $token): ?array
     {
         return $this->where('token', $token)
+            ->where('google_form_url', null)
             ->where('is_active', 1)
             ->where('opens_at <=', date('Y-m-d H:i:s'))
             ->where('closes_at >=', date('Y-m-d H:i:s'))

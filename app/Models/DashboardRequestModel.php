@@ -74,7 +74,9 @@ final class DashboardRequestModel
         $requests = $db->table($table)->where('deleted_at', null);
 
         if ($type === 'id_request') {
-            $requests->where('type', 'new');
+            $requests->where('type', 'new')
+                ->groupStart()->where('status !=', 'released')
+                ->orWhereNotIn('id', IdRequestModel::importRequestIds($db))->groupEnd();
         } elseif ($type === 'replacement') {
             $requests->where('type', 'replacement');
         }

@@ -26,6 +26,16 @@ final class TaskAssignmentModel extends BaseIctModel
     protected $useTimestamps = true;
     protected $dateFormat = 'datetime';
 
+    public function withoutImportedReleases(): self
+    {
+        $imports = $this->db->table('id_requests')->select('id')
+            ->where('type', 'new')->where('status', 'released')
+            ->whereIn('id', IdRequestModel::importRequestIds($this->db));
+
+        return $this->groupStart()->where('task_assignments.request_type !=', 'id_request')
+            ->orWhereNotIn('task_assignments.request_id', $imports)->groupEnd();
+    }
+
     /**
      * Get the current active assignment for a request
      */
@@ -129,7 +139,9 @@ final class TaskAssignmentModel extends BaseIctModel
                 ->orderBy('ta.assigned_at', 'DESC');
 
             if ($requestType === 'id_request') {
-                $query->where('request.type !=', 'replacement');
+                $query->where('request.type !=', 'replacement')
+                    ->groupStart()->where('request.status !=', 'released')
+                    ->orWhereNotIn('request.id', IdRequestModel::importRequestIds($this->db))->groupEnd();
             } elseif ($requestType === 'replacement') {
                 $query->where('request.type', 'replacement');
             }

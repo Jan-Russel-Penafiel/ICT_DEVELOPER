@@ -126,6 +126,9 @@ _modules/*
 /phpunit.xml
 *.bak
 /public/*.csv
+/printedID.xlsx
+/writable/private/printedID-review.csv
+/writable/private/encryption.key
 /public/*test*.html
 /check_*.php
 /test_*.php

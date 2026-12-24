@@ -38,7 +38,7 @@ final class RoleDashboardTest extends CIUnitTestCase
             'institutional_email_requests' => $requestFields . ', request_no TEXT',
             'reset_requests' => $requestFields . ', ref_no TEXT',
             'id_requests' => $requestFields . ', reference_no TEXT, type TEXT',
-            'task_assignments' => 'request_id INTEGER, request_type TEXT, assigned_to_user_id INTEGER, assignment_stage TEXT, deleted_at TEXT',
+            'task_assignments' => 'request_id INTEGER, request_type TEXT, assigned_to_user_id INTEGER, assigned_by_user_id INTEGER, assignment_notes TEXT, assignment_stage TEXT, deleted_at TEXT',
             'notifications' => 'id INTEGER PRIMARY KEY, user_id INTEGER, is_read INTEGER, deleted_at TEXT',
             'activity_logs' => 'id INTEGER PRIMARY KEY, user_id INTEGER, action TEXT, module TEXT, record_id INTEGER, description TEXT, ip_address TEXT, user_agent TEXT, created_at TEXT',
         ] as $table => $fields) {
@@ -80,6 +80,19 @@ final class RoleDashboardTest extends CIUnitTestCase
         foreach (config(AuthGroups::class)->groups as $role => $group) {
             yield $role => [$role, $group['title']];
         }
+    }
+
+    public function testImportedReleasesDoNotInflateDashboardCounts(): void
+    {
+        $db = db_connect();
+        $db->table('id_requests')->insert(['id' => 1, 'type' => 'new', 'status' => 'released', 'reference_no' => 'HISTORY']);
+        $db->table('task_assignments')->insert([
+            'request_id' => 1, 'request_type' => 'id_request', 'assigned_by_user_id' => 5, 'assigned_to_user_id' => 5,
+            'assignment_stage' => 'staff', 'assignment_notes' => 'Imported completed ID from XLSX',
+        ]);
+        $overview = (new DashboardRequestModel())->overview(5, 'ict_director');
+        self::assertSame(2, $overview['totals']['closed']);
+        self::assertNotContains('HISTORY', array_column($overview['recent'], 'reference'));
     }
 
     #[DataProvider('roles')]

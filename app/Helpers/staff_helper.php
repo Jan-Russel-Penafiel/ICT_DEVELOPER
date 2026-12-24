@@ -4,6 +4,38 @@ declare(strict_types=1);
 
 use App\Models\StaffProfileModel;
 
+if (! function_exists('staff_id_task_details_url')) {
+    function staff_id_task_details_url(array $task): string
+    {
+        $source = isset($task['request_id']) ? 'request' : (! empty($task['imported']) ? 'import' : 'sheet');
+        return site_url('staff/my-task/id-details/' . $source . '/' . (int) ($task['request_id'] ?? $task['id']));
+    }
+}
+
+if (! function_exists('staff_task_reference_url')) {
+    function staff_task_reference_url(array $task, bool $inIdDialog = false): string
+    {
+        if (! empty($task['imported'])) {
+            // Imports have a release record but no corresponding queue request.
+            $target = $inIdDialog ? 'completed_task' : 'completed_id';
+            return site_url('staff/my-task?type=completed&highlight=' . rawurlencode($task['history_key']) . '&highlight_type=' . $target);
+        }
+
+        $page = match ($task['request_type']) {
+            'repair_request' => 'staff/repairs',
+            'institutional_email_request' => 'staff/accounts',
+            'id_request' => 'staff/ids',
+            'replacement' => 'staff/replacements',
+            'reset' => 'staff/resets',
+            default => 'staff/my-task',
+        };
+        $key = $task['history_key'] ?? $task['request_id'];
+        $queue = $task['request_type'] === 'id_request' && isset($task['request_id']);
+
+        return site_url($page . '?highlight=' . rawurlencode((string) $key) . ($queue ? '&view=queue' : ''));
+    }
+}
+
 if (! function_exists('staff_account_label')) {
     function staff_account_label(array $account, string $prefix = ''): string
     {

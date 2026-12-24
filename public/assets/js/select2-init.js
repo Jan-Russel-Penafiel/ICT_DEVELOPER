@@ -291,17 +291,14 @@
 
     // Expose function globally for manual initialization
     window.initICTSelect2 = function() {
-        console.log('Manual Select2 initialization triggered');
         debouncedInit(0);
     };
 
     // Also expose a reset function
     window.resetICTSelect2 = function() {
-        console.log('Resetting all Select2 instances');
-        initializedElements.clear();
-        
         // Clean up all select2 instances
         $('select').each(function() {
+            initializedElements.delete(this);
             completeCleanup($(this));
         });
         

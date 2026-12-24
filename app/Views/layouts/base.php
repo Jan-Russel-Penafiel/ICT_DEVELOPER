@@ -702,7 +702,7 @@ if ($isLoginPage) {
     ]) ?>
 <?php endif; ?>
 
-<script src="<?= base_url('assets/js/form-validation.js') ?>"></script>
+<script src="<?= base_url('assets/js/form-validation.js?v=3') ?>"></script>
 <script src="<?= base_url('assets/js/ui-components.js') ?>"></script>
 <script <?= csp_script_nonce() ?>>
 // Automatically include CSRF token in fetch requests
@@ -1003,8 +1003,8 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 })();
 <?php endif; ?>
 
-// Highlight row from notification click
-(function() {
+// Wait for deferred queue scripts to render the requested page.
+document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
     const highlightId = urlParams.get('highlight');
     const highlightType = urlParams.get('highlight_type');
@@ -1035,7 +1035,9 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         if (targetRow) break;
     }
     
-    if (!targetRow) {
+    // A missing queue ID must not match digits inside someone else's reference.
+    const exactId = /^\d+$/.test(highlightId) && document.querySelector('tr[data-request-id][data-bulk-current-status]');
+    if (!targetRow && !exactId && !['completed_task', 'completed_id'].includes(highlightType)) {
         // Try to find by request number in the first cell
         const allRows = document.querySelectorAll(highlightType
             ? `.data-table tbody tr[data-request-type="${escapedHighlightType}"]`
@@ -1050,6 +1052,8 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
     }
     
     if (targetRow) {
+        const dialog = targetRow.closest('#completed-id-tasks');
+        if (dialog && !dialog.open) dialog.showModal();
         // Add persistent highlight styling with a special class
         targetRow.classList.add('notification-highlighted');
         targetRow.style.backgroundColor = '#fef3c7';
@@ -1067,7 +1071,7 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         url.searchParams.delete('highlight_type');
         window.history.replaceState({}, '', url);
     }
-})();
+});
 
 </script>
 <!-- jQuery (required for Select2) -->
@@ -1078,17 +1082,6 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 <script src="<?= base_url('assets/lib/select2/js/select2.min.js') ?>"></script>
 <!-- Custom Scripts -->
 <script src="<?= base_url('assets/js/sweetalert-wrapper.js?v=2') ?>"></script>
-<script src="<?= base_url('assets/js/select2-init.js') ?>"></script>
-<script <?= csp_script_nonce() ?>>
-// Force Select2 initialization after everything loads
-window.addEventListener('load', function() {
-    // Give it a moment for all resources
-    setTimeout(function() {
-        if (typeof window.initICTSelect2 === 'function') {
-            window.initICTSelect2();
-        }
-    }, 200);
-});
-</script>
+<script src="<?= base_url('assets/js/select2-init.js?v=2') ?>"></script>
 </body>
 </html>

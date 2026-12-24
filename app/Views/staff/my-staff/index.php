@@ -36,19 +36,10 @@ foreach ($staff as $member) {
             <?php endif; ?>
         </p>
     </div>
-    <?php ob_start(); ?>
-    <div class="heading-actions">
-        <button type="button" class="button" data-modal-open="create-staff-account-modal">
-            <svg class="nav-icon"><use href="#icon-users"></use></svg>
-            <span>Create Account</span>
-        </button>
-        <?php if (!empty($availableUsers)): ?>
-            <button type="button" class="button secondary" data-modal-open="add-staff-modal">
-                <span>Add Existing User</span>
-            </button>
-        <?php endif; ?>
-    </div>
-    <?php $myStaffToolbarActions = trim(ob_get_clean()); ?>
+    <button type="button" class="button" data-modal-open="create-staff-account-modal">
+        <svg class="nav-icon"><use href="#icon-users"></use></svg>
+        <span>Create Account</span>
+    </button>
 </header>
 
 <?php if ($viewType === 'all'): ?>
@@ -72,6 +63,15 @@ foreach ($staff as $member) {
 <?php endif; ?>
 
 <section class="table-workspace">
+    <?php ob_start(); ?>
+    <?php if (!empty($availableUsers)): ?>
+        <div class="heading-actions">
+            <button type="button" class="button secondary" data-modal-open="add-staff-modal">
+                <span>Add Existing User</span>
+            </button>
+        </div>
+    <?php endif; ?>
+    <?php $myStaffToolbarActions = trim(ob_get_clean()); ?>
     <?= view('components/table_toolbar', [
         'tableId' => 'staff-table',
         'title' => $supervisorFilter === 'chief_ict'

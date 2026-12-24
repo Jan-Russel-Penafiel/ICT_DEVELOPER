@@ -1,4 +1,12 @@
 <?= $this->extend('layouts/base') ?>
+<?= $this->section('head') ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/id-sheet.css?v=20') ?>">
+<script defer src="<?= base_url('assets/js/id-sheet-toolbar.js?v=10') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet-editor.js?v=11') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet-range.js?v=3') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet-sync.js?v=1') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet.js?v=20') ?>"></script>
+<?= $this->endSection() ?>
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
@@ -18,8 +26,8 @@ $idStatusTransitions = [
         <h1>ID queue</h1>
         <p class="muted">Review, produce, and release student identification requests.</p>
     </div>
-    <?php if ($canCreateRequest): ?>
-        <div class="row-actions">
+    <div class="row-actions heading-actions">
+        <?php if ($canCreateRequest): ?>
             <?php if (staff_can('ict_director', 'ict')): ?>
                 <form method="get" action="<?= site_url('staff/ids/export') ?>">
                     <button type="submit" class="button">Export CSV</button>
@@ -27,21 +35,30 @@ $idStatusTransitions = [
             <?php endif ?>
             <button type="button" class="button" data-modal-open="id-create">Add Request</button>
             <?= view('components/recycle_bin', ['queue' => 'ids']) ?>
-        </div>
-    <?php endif ?>
+        <?php endif ?>
+        <button type="button" class="button" data-modal-open="id-sheet-open">Open a Google Sheet</button>
+    </div>
 </header>
+<?= view('components/id_sheet', [
+    'savedSheets' => $savedSheets ?? [],
+    'googleConnected' => $googleConnected ?? false, 'googlePaused' => $googlePaused ?? false, 'source' => $source ?? null,
+    'queueView' => $queueView ?? empty($preview), 'tabs' => $tabs ?? [], 'sheetEditing' => $sheetEditing ?? false,
+    'preview' => $preview ?? null, 'sheetError' => $sheetError ?? null,
+    'registrationLinks' => $registrationLinks, 'canCreateRequest' => $canCreateRequest,
+]) ?>
+<?php if ($queueView ?? empty($preview)): ?>
 <?= view('components/filter_bar', [
     'tableId' => 'id-requests-table',
     'ariaLabel' => 'ID request filters',
     'summary' => 'Matching requests',
     'count' => count($requests),
     'filters' => [
-        ['label' => 'Status', 'column' => 3, 'options' => array_merge([['value' => '', 'label' => 'All statuses']], array_map(static fn ($value) => ['value' => $value, 'label' => $value], ['Submitted', 'Verified', 'Needs correction', 'Printed', 'Released', 'Rejected']))],
+        ['label' => 'Status', 'column' => 3, 'options' => array_merge([['value' => '', 'label' => 'All statuses']], array_map(static fn ($value) => ['value' => $value, 'label' => $value], ['Submitted', 'Ready to print', 'Needs correction', 'Printed', 'Released', 'Rejected']))],
         ['label' => 'Request type', 'column' => 0, 'options' => [['value' => '', 'label' => 'All request types'], ['value' => 'new', 'label' => 'new'], ['value' => 'replacement', 'label' => 'replacement']]],
         ['label' => 'Campus', 'column' => 2, 'options' => array_merge([['value' => '', 'label' => 'All campuses']], array_map(static fn ($campus) => ['value' => $campus['name'], 'label' => $campus['name']], $campuses))],
     ],
 ]) ?>
-<section class="table-workspace">
+<section class="table-workspace id-sheet">
     <?php
     $bulkActions = [];
     $canBulkStatus = staff_can('ict_director', 'ict', 'id_staff');
@@ -70,9 +87,11 @@ $idStatusTransitions = [
         'count' => count($requests),
         'searchPlaceholder' => 'Search reference or student',
         'searchFixed' => true,
+        'actionsAfterBulk' => view('components/id_sheet_legend', ['canHighlight' => $canBulkStatus]),
         'bulkToolbar' => view('components/bulk_request_actions', ['tableId' => 'id-requests-table', 'requestType' => 'id_request', 'actions' => $bulkActions]),
     ]) ?>
-    <div class="table-wrap">
+    <?= view('components/id_sheet_toolbar') ?>
+    <div class="table-wrap sheet-scroll">
         <table id="id-requests-table" class="data-table">
             <thead>
                 <tr>
@@ -98,13 +117,28 @@ $idStatusTransitions = [
                         && strtolower((string) ($item['supervisor_risk_level'] ?? '')) === 'high';
                     $canChangeStatus = staff_can('ict_director', 'ict', 'id_staff') || $isAssignedStaff || $isAssignedHighRiskSupervisor;
                     $nextStatuses = $idStatusTransitions[strtolower((string) $item['status'])] ?? [];
+                    $author = $printAuthors[$item['id']] ?? null;
+                    $label = match ($item['status']) {
+                        'verified' => 'Ready to print', 'printed' => 'Printed', default => $item['status'],
+                    };
+                    $details = [];
+                    if ($author && $author['to_status'] === $item['status']) {
+                        $details[] = $label . ' by ' . staff_account_label($author) . ' · ' . format_manila_datetime($author['created_at']);
+                    }
+                    if ($hasStaffAssignee) {
+                        $details[] = 'Assigned to ' . staff_account_label($item, 'assigned_to_');
+                    }
+                    if ($hasSupervisorAssignee) {
+                        $details[] = 'Supervised by ' . staff_account_label($item, 'supervisor_');
+                    }
+                    $tooltip = implode("\n", $details) ?: 'No staff assignment or print change recorded.';
                 ?>
-                    <tr data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canChangeStatus ? 'true' : 'false' ?>">
+                    <tr data-print-tooltip="<?= esc($tooltip, 'attr') ?>" data-request-id="<?= esc($item['id']) ?>" data-bulk-current-status="<?= esc(strtolower((string) $item['status'])) ?>" data-bulk-status-authorized="<?= $canChangeStatus ? 'true' : 'false' ?>">
                         <?php if ($bulkActions !== []): ?><td><input type="checkbox" value="<?= esc((string) $item['id']) ?>" aria-label="Select ID request <?= esc($item['reference_no']) ?>" data-bulk-checkbox></td><?php endif ?>
                         <td><span class="row-main"><?= esc($item['reference_no']) ?></span><span class="row-detail"><?= esc($item['type']) ?></span></td>
                         <td><span class="row-main"><?= esc($item['last_name'] . ', ' . $item['first_name']) ?></span><span class="row-detail"><?= esc($item['student_no']) ?></span></td>
                         <td><?= esc($item['campus']) ?></td>
-                        <td><span class="chip"><?= esc($item['status']) ?></span></td>
+                        <td><span class="chip"><?= esc($label) ?></span></td>
                         <?php $riskLevel = $item['risk_level'] ?? null; ?>
                         <td><span class="risk-chip risk-<?= esc($riskLevel ?? 'unset') ?>"><?= $riskLevel === null ? 'Not set' : ucfirst($riskLevel) . ' Risk' ?></span></td>
                         <td>
@@ -152,6 +186,7 @@ $idStatusTransitions = [
         </table>
     </div>
 </section>
+<?php endif ?>
 <?php foreach ($requests as $item): ?>
     <?php
     $isChairperson = staff_can('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson');

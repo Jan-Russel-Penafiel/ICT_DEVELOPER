@@ -27,6 +27,8 @@ final class PortalRules
     ];
 
     public const LINK = [
+        'google_form_url' => 'permit_empty|max_length[512]',
+        'google_form_id' => 'permit_empty|max_length[512]',
         'campus_id' => 'required|is_natural_no_zero',
         'school_year' => 'required|max_length[20]|schoolYear',
         'opens_at' => 'required|valid_date[Y-m-d\TH:i]',

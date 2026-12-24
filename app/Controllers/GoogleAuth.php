@@ -37,6 +37,33 @@ class GoogleAuth extends BaseController
 
     public function callback(): RedirectResponse
     {
+        $state = $this->request->getGet('state');
+        if (is_string($state) && str_starts_with($state, 'ids.')) {
+            if (! auth()->loggedIn() || ! auth()->user()->inGroup(...\Config\AuthGroups::REQUEST_QUEUE_VIEW_GROUPS)) {
+                return redirect()->to('login');
+            }
+            $return = redirect()->to('staff/ids')->setHeader('Referrer-Policy', 'no-referrer')->noCache();
+            try {
+                (new \App\Services\GoogleIdAccess())->finish(
+                    (int) auth()->id(),
+                    $state,
+                    (string) $this->request->getGet('code'),
+                    $this->request->getGet('error')
+                );
+            } catch (\DomainException $error) {
+                return $return->with('error', $error->getMessage());
+            } catch (\Throwable $error) {
+                log_message('warning', 'ID Queue Google authorization failed ({type}).', ['type' => $error::class]);
+                return $return->with('error', 'Could not connect Google. Check the OAuth configuration and retry.');
+            }
+
+            if (! session('id_sheet_source')) {
+                return $return->with('open_modal', 'id-sheet-open');
+            }
+
+            return $return->with('success', 'Google Forms and Sheets connected for this staff account. Disconnect Google to remove the connection.');
+        }
+
         if (auth()->loggedIn()) {
             session()->remove(self::STATE_SESSION_KEY);
 

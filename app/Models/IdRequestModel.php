@@ -4,15 +4,81 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\RawSql;
 
 final class IdRequestModel extends BaseIctModel
 {
+    private const IMPORT_NOTES = ['Imported completed ID from CSV', 'Imported completed ID from XLSX'];
+
+    public static function importRequestIds(BaseConnection $db): BaseBuilder
+    {
+        return $db->table('task_assignments')
+            ->select('request_id')->where('request_type', 'id_request')->where('assignment_stage', 'staff')
+            ->where('assigned_to_user_id = assigned_by_user_id', null, false)
+            ->where('deleted_at', null)->whereIn('assignment_notes', self::IMPORT_NOTES);
+    }
+
+    /** Historical imports used a self-assigned, released new-ID request. Preserve the original audit rows. */
+    public static function isImportedRelease(array $assignment, array $request): bool
+    {
+        return $assignment['request_type'] === 'id_request' && $assignment['assignment_stage'] === 'staff'
+            && $request['type'] === 'new' && $request['status'] === 'released'
+            && (int) $assignment['assigned_to_user_id'] === (int) $assignment['assigned_by_user_id']
+            && in_array($assignment['assignment_notes'] ?? '', self::IMPORT_NOTES, true);
+    }
+
     public const ACTIVE_REPLACEMENT_STATUSES = ['submitted', 'processing', 'paid', 'verified', 'printed'];
 
     protected $table = 'id_requests';
     protected $useSoftDeletes = true;
     protected $allowedFields = ['student_id', 'requester_user_id', 'registration_link_id', 'reference_no', 'type', 'status', 'or_number', 'paid_at', 'printed_at', 'released_at', 'received_by'];
+
+    /** Load ID rows and their assigners for My Tasks in one query. */
+    public function forAssignments(array $assignments, int $userId): array
+    {
+        $ids = [];
+        foreach ($assignments as $assignment) {
+            if (in_array($assignment['request_type'], ['id_request', 'replacement'], true)) {
+                $ids[] = (int) $assignment['id'];
+            }
+        }
+        if (! $ids) {
+            return [];
+        }
+
+        $groups = $this->db->prefixTable('auth_groups_users');
+        $rows = $this->select('ta.id assignment_id, id_requests.reference_no, id_requests.type, id_requests.or_number,
+                id_requests.status, id_requests.released_at, students.campus_id, students.student_no, students.first_name, students.last_name,
+                campuses.name campus, assigned_by.username assigned_by_username, assigned_by.full_name assigned_by_full_name')
+            ->select('(SELECT GROUP_CONCAT(agu.`group`) FROM ' . $groups . ' agu WHERE agu.user_id = assigned_by.id) assigned_by_roles', false)
+            ->join('task_assignments ta', 'ta.request_id = id_requests.id')
+            ->join('students', 'students.id = id_requests.student_id')
+            ->join('campuses', 'campuses.id = students.campus_id')
+            ->join('users assigned_by', 'assigned_by.id = ta.assigned_by_user_id', 'left')
+            ->where('ta.assigned_to_user_id', $userId)
+            ->where('students.deleted_at', null)
+            ->where('ta.deleted_at', null)
+            ->whereIn('ta.id', $ids)
+            ->findAll();
+
+        return array_column($rows, null, 'assignment_id');
+    }
+
+    public function taskRecord(int $id, ?int $campusId): ?array
+    {
+        $query = $this->select(StudentModel::TASK_FIELDS . ', id_requests.*, campuses.name campus, registration_links.school_year, registration_links.release_date')
+            ->join('students', 'students.id = id_requests.student_id')
+            ->join('campuses', 'campuses.id = students.campus_id')
+            ->join('registration_links', 'registration_links.id = id_requests.registration_link_id', 'left')
+            ->where('students.deleted_at', null);
+        if ($campusId !== null) {
+            $query->where('students.campus_id', $campusId);
+        }
+
+        return $query->find($id);
+    }
 
     public function archiveAccessible(int $id, ?int $campusId, ?string $type): bool
     {
@@ -117,6 +183,12 @@ final class IdRequestModel extends BaseIctModel
 
     private function applyTypeFilter(self $query, ?string $type): void
     {
+        if ($type !== 'replacement') {
+            $query->groupStart()
+                ->where('id_requests.type !=', 'new')->orWhere('id_requests.status !=', 'released')
+                ->orWhereNotIn('id_requests.id', self::importRequestIds($this->db))
+                ->groupEnd();
+        }
         if ($type !== null) {
             $query->where('id_requests.type', $type);
         }

@@ -2,6 +2,7 @@
 <?= $this->section('content') ?>
 <?php
 $tasks = $tasks ?? [];
+$completedIds = $completedIds ?? [];
 $typeCounts = $typeCounts ?? [];
 $filterTabs = $filterTabs ?? [];
 $requestTypeFilter = $requestTypeFilter ?? 'all';
@@ -10,13 +11,8 @@ $canViewVisibleRequests = $canViewVisibleRequests ?? true;
 $canAssignVisibleRequests = $canAssignVisibleRequests ?? false;
 $dateFilter = $dateFilter ?? 'all';
 $availableStaff = $availableStaff ?? [];
-$taskRequestPages = [
-    'repair_request' => 'staff/repairs',
-    'institutional_email_request' => 'staff/accounts',
-    'id_request' => 'staff/ids',
-    'replacement' => 'staff/replacements',
-    'reset' => 'staff/resets',
-];
+$reportUser = auth()->user();
+$reportName = trim((string) ($reportUser->full_name ?? '')) ?: ($reportUser->username ?? '');
 ?>
 <header class="page-heading">
     <div>
@@ -41,47 +37,20 @@ $taskRequestPages = [
             : 'Manage your assigned tasks and reroute them to other staff members.' ?></p>
     </div>
     <?php if ($pageView === 'tasks' && $requestTypeFilter === 'completed'): ?>
-    <div class="filter-print-controls">
-        <label for="completed-filter" class="filter-label">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
-            </svg>
-            <select id="completed-filter" class="filter-dropdown">
-                <option value="all" <?= $dateFilter === 'all' ? 'selected' : '' ?>>All Completed</option>
-                <option value="weekly" <?= $dateFilter === 'weekly' ? 'selected' : '' ?>>By Week</option>
-                <option value="monthly" <?= $dateFilter === 'monthly' ? 'selected' : '' ?>>By Month</option>
-            </select>
-        </label>
-        
-        <!-- Week Picker (shown when 'By Week' is selected) -->
-        <div id="week-picker-container" class="date-picker-container" style="display: none;">
-            <label for="week-picker" class="filter-label">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                </svg>
-                <input type="week" id="week-picker" class="date-picker-input" />
-            </label>
-        </div>
-        
-        <!-- Month Picker (shown when 'By Month' is selected) -->
-        <div id="month-picker-container" class="date-picker-container" style="display: none;">
-            <label for="month-picker" class="filter-label">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                </svg>
-                <input type="month" id="month-picker" class="date-picker-input" />
-            </label>
-        </div>
-        
-        <button type="button" id="print-completed-tasks" class="button small outline print-btn">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
-            </svg>
-            Print
+    <div class="heading-actions task-report-actions">
+        <button class="button" type="button" data-modal-open="completed-id-tasks" aria-haspopup="dialog">
+            ID Tasks (<?= count($completedIds) ?>)
         </button>
+        <?= view('components/task_print_controls', ['prefix' => '', 'dateFilter' => $dateFilter, 'disabled' => false]) ?>
     </div>
     <?php endif; ?>
 </header>
+
+<?php if ($pageView === 'tasks' && $requestTypeFilter === 'completed'): ?>
+    <?= view('components/completed_id_tasks', [
+        'completedIds' => $completedIds, 'importWindows' => $importWindows ?? null, 'reportName' => $reportName,
+    ]) ?>
+<?php endif ?>
 
 <?= view('components/request_tabs', [
     'tabTitle' => $pageView === 'visible' ? 'Visible request type views' : 'Task type views',
@@ -116,6 +85,7 @@ $taskRequestPages = [
     <!-- Print Header (hidden on screen, shown on print) -->
     <div class="print-header">
         <h1>My Completed Tasks Report</h1>
+        <p>Printed by <?= esc($reportName) ?></p>
         <p>Generated on <?= date('F d, Y h:i A') ?></p>
         <p id="print-filter-info">Filter: All Completed Tasks</p>
     </div>
@@ -135,11 +105,11 @@ $taskRequestPages = [
             </thead>
             <tbody>
             <?php foreach ($tasks as $task): 
-                $taskAssignedDate = date('Y-m-d', strtotime($task['assigned_at']));
-                $requestUrl = site_url(
-                    ($taskRequestPages[$task['request_type']] ?? 'staff/my-task')
-                    . '?highlight=' . rawurlencode((string) $task['request_id'])
-                );
+                $taskDate = $requestTypeFilter === 'completed' ? ($task['printed_at'] ?? $task['released_at'] ?? $task['assigned_at']) : $task['assigned_at'];
+                $taskTime = strtotime($taskDate);
+                $historyOnly = ! empty($task['imported']) || ! empty($task['print_task']);
+                $idTask = in_array($task['request_type'], ['id_request', 'replacement'], true);
+                $ready = $idTask && in_array($task['status'], ['ready_to_print', 'verified'], true);
                 $taskDetail = '';
                 // Determine task type display
                 $taskTypeLabel = 'Unknown';
@@ -156,19 +126,21 @@ $taskRequestPages = [
                     $taskTypeLabel = 'Institutional Email Repair';
                     $taskDetail = $task['institutional_email'] ?? '';
                 } elseif ($task['request_type'] === 'id_request') {
-                    $taskTypeLabel = 'ID Request';
-                    $taskDetail = 'New ID: ' . ($task['id_type'] ?? 'N/A');
+                    $taskTypeLabel = $historyOnly && ! $ready ? 'Completed ID' : 'ID Request';
+                    $taskDetail = $historyOnly ? '' : 'New ID: ' . ($task['id_type'] ?? 'N/A');
                 } elseif ($task['request_type'] === 'replacement') {
                     $taskTypeLabel = 'ID Replacement';
-                    $taskDetail = 'Lost ID: ' . ($task['or_number'] ?? 'N/A');
+                    $taskDetail = $historyOnly ? '' : 'Lost ID: ' . ($task['or_number'] ?? 'N/A');
                 } elseif ($task['request_type'] === 'reset') {
                     $taskTypeLabel = 'Password Reset';
                     $taskDetail = 'Channel: ' . ($task['office'] ?? 'N/A');
                 }
             ?>
-                <tr data-date="<?= esc($taskAssignedDate) ?>">
+                <tr data-date="<?= date('Y-m-d', $taskTime) ?>" data-week="<?= date('o-\WW', $taskTime) ?>"<?= $requestTypeFilter === 'completed' && $task['request_type'] === 'id_request' ? ' data-id-task' : '' ?>
+                    <?php if (! empty($task['imported'])): ?>data-request-type="completed_task" data-request-id="<?= esc($task['history_key'], 'attr') ?>"<?php endif ?>
+                    <?php if ($ready && isset($task['history_key'])): ?>data-request-type="ready_id" data-request-id="<?= esc($task['history_key'], 'attr') ?>"<?php endif ?>>
                     <td>
-                        <a class="row-main" href="<?= esc($requestUrl) ?>"><?= esc($task['request_no']) ?></a>
+                        <a class="row-main" href="<?= esc(staff_task_reference_url($task)) ?>"><?= esc($task['request_no']) ?></a>
                         <?php if (!empty($taskDetail)): ?>
                             <span class="row-detail"><?= esc($taskDetail) ?></span>
                         <?php endif; ?>
@@ -183,17 +155,22 @@ $taskRequestPages = [
                         <span class="row-detail"><?= esc($task['contact_number']) ?></span>
                     </td>
                     <td><?= esc($task['office']) ?></td>
-                    <td><span class="chip chip-<?= esc(strtolower($task['status'])) ?>"><?= esc(ucfirst($task['status'])) ?></span></td>
+                    <td><span class="chip chip-<?= $ready ? 'ready_to_print' : esc(strtolower($task['status'])) ?>"><?= $ready ? 'Ready to print' : esc(ucfirst($task['status'])) ?></span></td>
                     <td>
-                        <?= esc(format_manila_datetime($task['assigned_at'])) ?>
-                        <?php if (!empty($task['assigned_by_username'])): ?>
+                        <?= esc(format_manila_datetime($taskDate)) ?>
+                        <?php if (! $historyOnly && !empty($task['assigned_by_username'])): ?>
                             <span class="row-detail">By: <?= esc(staff_account_label($task, 'assigned_by_')) ?><?= $task['assignment_stage'] === 'supervisor' ? ' (Triads - ICT In-charge)' : '' ?></span>
                         <?php endif; ?>
                     </td>
                     <td>
                         <div class="row-actions">
+                            <?php if ($idTask): ?>
+                                <button type="button" class="button small outline" aria-haspopup="dialog"
+                                        data-modal-open="id-task-details" data-id-details="<?= esc(staff_id_task_details_url($task)) ?>">View Details</button>
+                            <?php endif ?>
+                            <?php if (! $historyOnly): ?>
                             <?php if ($task['assignment_stage'] === 'staff'): ?>
-                            <?php if ($task['request_type'] !== 'reset'): ?>
+                            <?php if (! $idTask && $task['request_type'] !== 'reset'): ?>
                             <button type="button"
                                     class="button small outline view-details-btn" 
                                     data-task-id="<?= $task['id'] ?>"
@@ -223,6 +200,7 @@ $taskRequestPages = [
                                     History
                                 </button>
                             <?php endif; ?>
+                            <?php endif ?>
                         </div>
                     </td>
                 </tr>
@@ -362,8 +340,26 @@ $taskRequestPages = [
 .small{font-size:12px}
 </style>
 
+<?php if ($pageView === 'tasks'): ?>
+<dialog id="id-task-details" class="modal modal-large" aria-labelledby="id-task-title">
+    <header class="modal-header">
+        <h2 id="id-task-title">ID Record Details</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">&times;</button>
+    </header>
+    <div class="modal-body">
+        <p role="status" class="muted" data-id-notice></p>
+        <div class="detail-grid" data-id-fields></div>
+        <div class="modal-footer">
+            <button type="button" class="button secondary" data-modal-close>Close</button>
+        </div>
+    </div>
+</dialog>
+<script defer src="<?= base_url('assets/js/id-task-details.js?v=1') ?>"></script>
+<?php endif ?>
+
 <!-- Route Task Modals -->
 <?php foreach ($tasks as $task): ?>
+<?php if (! empty($task['imported']) || ! empty($task['print_task'])) continue; ?>
 <?php if ($task['assignment_stage'] === 'staff' && ! in_array(strtolower(trim((string) $task['status'])), ['completed', 'closed', 'rejected', 'released', 'cancelled'], true)): ?>
 <dialog id="route-task-<?= $task['id'] ?>" class="modal modal-wide">
     <header class="modal-header">
@@ -450,7 +446,7 @@ $taskRequestPages = [
     </div>
 </dialog>
 
-<?php if ($task['assignment_stage'] === 'staff' && $task['request_type'] !== 'reset'): ?>
+<?php if ($task['assignment_stage'] === 'staff' && ! in_array($task['request_type'], ['reset', 'id_request', 'replacement'], true)): ?>
 <!-- Task Details Modal -->
 <dialog id="task-details-<?= $task['id'] ?>" class="modal modal-large">
     <header class="modal-header">
@@ -492,6 +488,32 @@ $taskRequestPages = [
     gap: 0.75rem;
     align-items: center;
     flex-wrap: wrap;
+}
+
+/* Keep the report controls together when portal search moves the heading actions. */
+.page-heading .task-report-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+}
+
+.task-report-actions .filter-print-controls {
+    display: contents;
+}
+
+.task-report-actions .button,
+.filter-print-controls .print-btn,
+.filter-print-controls .filter-dropdown,
+.filter-print-controls .date-picker-input {
+    height: 36px;
+    white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+    .page-heading:has(.task-report-actions) { flex-direction: column; }
+    .page-heading-tools:has(.task-report-actions) { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+    .page-heading-tools:has(.task-report-actions) .portal-search-widget { flex: 1 1 240px; }
 }
 
 .date-picker-container {
@@ -583,6 +605,8 @@ $taskRequestPages = [
         font-size: 8pt !important;
     }
 
+    #my-tasks-table tr[data-id-task],
+    #id-tasks-report .id-task-actions,
     #my-tasks-table th:last-child,
     #my-tasks-table td:last-child {
         display: none !important;
@@ -736,6 +760,13 @@ $taskRequestPages = [
 }
 
 /* Task Details Modal - Matching Service Request Details style */
+#id-task-details { width: min(800px, calc(100% - 32px)); }
+#id-task-details .modal-close { flex-shrink: 0; }
+#id-task-details :is(h2, .detail-section) { min-width: 0; overflow-wrap: anywhere; }
+#id-task-details dd { white-space: pre-wrap; }
+#id-task-details [data-id-notice]:empty { display: none; }
+.chip.chip-ready_to_print { background: #87ceeb; color: #123e56; }
+.chip.chip-printed { background: #ffff00; color: #343400; }
 .task-details-container {
     min-height: 300px;
 }
@@ -953,10 +984,11 @@ $taskRequestPages = [
         justify-content: space-between;
     }
     
+    .page-heading .task-report-actions,
     .filter-print-controls {
         width: 100%;
-        justify-content: space-between;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
+        gap: 8px;
     }
     
     .filter-label {
@@ -966,12 +998,13 @@ $taskRequestPages = [
     
     .filter-dropdown {
         width: 100%;
-        min-width: 120px;
+        min-width: 0;
     }
     
     .date-picker-container {
+        order: 1;
+        flex-basis: 100%;
         width: 100%;
-        margin-top: 0.5rem;
     }
     
     .date-picker-container .filter-label {
@@ -983,8 +1016,10 @@ $taskRequestPages = [
         min-width: auto;
     }
     
-    .print-btn {
-        flex-shrink: 0;
+    .task-report-actions .button,
+    .filter-print-controls .print-btn {
+        flex: none;
+        width: auto;
     }
     
     .task-info-details {
@@ -1013,6 +1048,13 @@ $taskRequestPages = [
         width: 100%;
     }
 }
+
+@media (max-width: 380px) {
+    .page-heading .task-report-actions { gap: 4px; }
+    .task-report-actions .filter-print-controls > .filter-label svg { display: none; }
+    .task-report-actions .button,
+    .task-report-actions .filter-dropdown { padding-inline: 6px; }
+}
 </style>
 
 <script <?= csp_script_nonce() ?>>
@@ -1025,177 +1067,82 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 }[character]));
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Completed Tasks Filter Functionality
-    const completedFilter = document.getElementById('completed-filter');
-    const weekPickerContainer = document.getElementById('week-picker-container');
-    const monthPickerContainer = document.getElementById('month-picker-container');
-    const weekPicker = document.getElementById('week-picker');
-    const monthPicker = document.getElementById('month-picker');
-    const tasksTable = document.getElementById('my-tasks-table');
-    
-    if (completedFilter && tasksTable) {
-        // Store original rows
-        const tbody = tasksTable.querySelector('tbody');
-        const allRows = Array.from(tbody.querySelectorAll('tr:not(.empty-row)'));
-        
-        // Initialize date pickers with current date
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-        
-        // Set month picker default
-        if (monthPicker) {
-            monthPicker.value = `${currentYear}-${currentMonth}`;
-        }
-        
-        // Set week picker default (format: YYYY-Www)
-        if (weekPicker) {
-            const weekNumber = getWeekNumber(now);
-            weekPicker.value = `${currentYear}-W${String(weekNumber).padStart(2, '0')}`;
-        }
-        
-        // Function to get ISO week number
-        function getWeekNumber(date) {
-            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-            const dayNum = d.getUTCDay() || 7;
-            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-            return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-        }
-        
-        // Toggle date picker visibility based on filter type
-        function updateDatePickerVisibility() {
-            const filterValue = completedFilter.value;
-            
-            if (weekPickerContainer && monthPickerContainer) {
-                weekPickerContainer.style.display = filterValue === 'weekly' ? 'flex' : 'none';
-                monthPickerContainer.style.display = filterValue === 'monthly' ? 'flex' : 'none';
-            }
-            
-            // Apply filter when changing filter type
-            applyCompletedFilter();
-        }
-        
-        function applyCompletedFilter() {
-            const filterValue = completedFilter.value;
-            let visibleCount = 0;
-            let filterText = 'All Completed Tasks';
-            
-            // Get selected week or month
-            let selectedWeek = weekPicker ? weekPicker.value : null;
-            let selectedMonth = monthPicker ? monthPicker.value : null;
-    
-            allRows.forEach(row => {
-                const rowDateStr = row.dataset.date || '';
-                if (!rowDateStr) {
-                    row.style.display = 'none';
-                    return;
-                }
-                
-                // Parse date string (format: YYYY-MM-DD)
-                const rowDate = new Date(rowDateStr + 'T00:00:00');
-                let shouldShow = false;
-    
-                if (filterValue === 'all') {
-                    shouldShow = true;
-                    filterText = 'All Completed Tasks';
-                } else if (filterValue === 'weekly' && selectedWeek) {
-                    // Parse week: YYYY-Www (e.g., 2025-W03)
-                    const [year, week] = selectedWeek.split('-W').map(Number);
-                    
-                    // Get the start and end of the selected week
-                    const weekStart = getDateOfISOWeek(week, year);
-                    const weekEnd = new Date(weekStart);
-                    weekEnd.setDate(weekEnd.getDate() + 6);
-                    weekEnd.setHours(23, 59, 59, 999);
-                    
-                    shouldShow = rowDate >= weekStart && rowDate <= weekEnd;
-                    
-                    // Format filter text
-                    const startStr = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                    const endStr = weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                    filterText = `Week ${week}, ${year} (${startStr} - ${endStr})`;
-                } else if (filterValue === 'monthly' && selectedMonth) {
-                    // Parse month: YYYY-MM
-                    const [year, month] = selectedMonth.split('-').map(Number);
-                    const rowYear = rowDate.getFullYear();
-                    const rowMonth = rowDate.getMonth() + 1;
-                    
-                    shouldShow = rowYear === year && rowMonth === month;
-                    
-                    // Format filter text
-                    const monthDate = new Date(year, month - 1, 1);
-                    filterText = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-                }
-    
-                if (shouldShow) {
-                    row.style.display = '';
-                    visibleCount++;
-                } else {
-                    row.style.display = 'none';
+    function setupTaskReport(prefix, tableId) {
+        const table = document.getElementById(tableId);
+        const period = document.getElementById(prefix + 'completed-filter');
+        if (!table || !period) return;
+
+        const week = document.getElementById(prefix + 'week-picker');
+        const month = document.getElementById(prefix + 'month-picker');
+        const search = document.querySelector('[data-table-search="' + tableId + '"]');
+        const print = document.getElementById(prefix + 'print-completed-tasks');
+        const summary = document.getElementById(prefix + 'print-filter-info');
+        const count = document.querySelector('[data-table-count="' + tableId + '"]');
+        const rows = table.querySelectorAll('tbody tr:not(.empty-row)');
+        const empty = table.querySelector('.empty-row');
+        week.value = '<?= date('o-\WW') ?>';
+        month.value = '<?= date('Y-m') ?>';
+
+        function applyFilters() {
+            const weekly = period.value === 'weekly';
+            const monthly = period.value === 'monthly';
+            week.closest('.date-picker-container').style.display = weekly ? 'flex' : 'none';
+            month.closest('.date-picker-container').style.display = monthly ? 'flex' : 'none';
+
+            // The shared search handler sets row.hidden. Intersect it with the selected period.
+            let visible = 0;
+            let printable = 0;
+            rows.forEach(row => {
+                const matches = weekly ? row.dataset.week === week.value
+                    : monthly ? row.dataset.date.startsWith(month.value) && month.value !== '' : true;
+                row.style.display = matches ? '' : 'none';
+                if (matches && !row.hidden) {
+                    visible++;
+                    if (!row.hasAttribute('data-id-task')) printable++;
                 }
             });
-    
-            // Update count in toolbar
-            const countElement = document.querySelector('[data-table-count="my-tasks-table"]');
-            if (countElement) {
-                countElement.textContent = visibleCount + ' shown';
-            }
-    
-            // Show/hide empty row
-            const emptyRow = tbody.querySelector('.empty-row');
-            if (emptyRow) {
-                if (visibleCount === 0) {
-                    emptyRow.style.display = '';
-                    emptyRow.querySelector('td').textContent = 'No tasks found for the selected period.';
-                } else {
-                    emptyRow.style.display = 'none';
-                }
-            }
-    
-            // Update print filter info
-            const printFilterInfo = document.getElementById('print-filter-info');
-            if (printFilterInfo) {
-                printFilterInfo.textContent = 'Filter: ' + filterText;
-            }
+            count.textContent = visible + ' shown';
+            if (empty) empty.hidden = visible > 0;
+            print.disabled = printable === 0;
+            print.title = visible > printable ? 'Use ID Tasks to print completed ID requests.' : '';
+
+            let label = prefix ? 'All ID Tasks' : 'All Completed Tasks';
+            if (weekly) label = week.value || 'Choose a week';
+            if (monthly) label = month.value
+                ? new Date(month.value + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                : 'Choose a month';
+            const query = search.value.trim();
+            summary.textContent = 'Filter: ' + label + (query ? ' · Search: ' + query : '') + ' · ' + printable + ' shown';
         }
-        
-        // Helper function to get the start date of an ISO week
-        function getDateOfISOWeek(week, year) {
-            const simple = new Date(year, 0, 1 + (week - 1) * 7);
-            const dow = simple.getDay();
-            const ISOweekStart = simple;
-            if (dow <= 4) {
-                ISOweekStart.setDate(simple.getDate() - simple.getDay() + 1);
-            } else {
-                ISOweekStart.setDate(simple.getDate() + 8 - simple.getDay());
-            }
-            ISOweekStart.setHours(0, 0, 0, 0);
-            return ISOweekStart;
-        }
-    
-        // Event listeners
-        completedFilter.addEventListener('change', updateDatePickerVisibility);
-        
-        if (weekPicker) {
-            weekPicker.addEventListener('change', applyCompletedFilter);
-        }
-        
-        if (monthPicker) {
-            monthPicker.addEventListener('change', applyCompletedFilter);
-        }
-    
-        // Initialize on page load
-        updateDatePickerVisibility();
+
+        [period, week, month].forEach(input => input.addEventListener('change', applyFilters));
+        search.addEventListener('input', applyFilters);
+        print.addEventListener('click', () => window.print());
+        applyFilters();
     }
-    
-    // Print Functionality
-    const printButton = document.getElementById('print-completed-tasks');
-    if (printButton) {
-        printButton.addEventListener('click', function() {
-            // Print dialog will use the updated filter info from applyCompletedFilter
-            window.print();
+
+    setupTaskReport('', 'my-tasks-table');
+    setupTaskReport('id-', 'completed-ids-table');
+
+    // Native dialogs are hidden by the portal's print stylesheet. Use a normal-flow copy
+    // so the ID report paginates without the dialog's scroll area or the main task list.
+    const idDialog = document.getElementById('completed-id-tasks');
+    const idReport = document.getElementById('id-tasks-report');
+    if (idDialog && idReport) {
+        const clearReport = () => idReport.querySelector('table')?.remove();
+        window.addEventListener('beforeprint', () => {
+            clearReport();
+            if (!idDialog.open) return;
+            const copy = document.getElementById('completed-ids-table').cloneNode(true);
+            copy.removeAttribute('id');
+            copy.removeAttribute('aria-labelledby');
+            copy.querySelectorAll('tbody tr').forEach(row => {
+                if (row.hidden || row.style.display === 'none') row.remove();
+            });
+            idReport.append(copy);
         });
+        window.addEventListener('afterprint', clearReport);
+        idDialog.addEventListener('close', clearReport);
     }
     
     // Handle route task form submission

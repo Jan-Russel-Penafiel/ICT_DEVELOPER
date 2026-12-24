@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\ServiceRequestForm;
+use App\Services\GoogleFormLink;
 use App\Services\PublicPortalService;
 use App\Validation\PortalRules;
 use RuntimeException;
@@ -15,6 +16,15 @@ final class PublicPortal extends BaseController
     public function register(string $token): string
     {
         $data = $this->portal->registrationPage($token);
+        $url = (string) ($data['link']['google_form_url'] ?? '');
+        if ($data['open'] && $url !== '') {
+            if (! GoogleFormLink::isResponderUrl($url)) {
+                throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+            }
+
+            $this->response->noCache();
+            return view('public/register', $data + ['embedUrl' => GoogleFormLink::embedUrl($url)]);
+        }
         $user = auth()->user();
         $data['defaults'] = $user !== null && $user->inGroup('requester')
             ? (new \App\Services\ClientRequestService())->formDefaults($user)

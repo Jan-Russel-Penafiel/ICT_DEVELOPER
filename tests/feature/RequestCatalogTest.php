@@ -154,6 +154,19 @@ final class RequestCatalogTest extends CIUnitTestCase
         self::assertStringContainsString('id="settings-modal"', $html);
     }
 
+    public function testMyStaffCreateAccountOpensFromThePageHeading(): void
+    {
+        $this->signIn('chief_ict');
+        helper('rbac');
+        \Config\Services::resetSingle('renderer');
+        $html = view('staff/my-staff/index', ['viewType' => 'supervised'], ['saveData' => false]);
+        $heading = explode('</header>', explode('<header class="page-heading">', $html, 2)[1], 2)[0];
+        self::assertStringContainsString('data-modal-open="create-staff-account-modal"', $heading);
+        self::assertSame(1, substr_count($html, 'data-modal-open="create-staff-account-modal"'));
+        self::assertStringContainsString('id="create-staff-account-modal"', $html);
+        self::assertStringContainsString('data-table-search="staff-table"', $html);
+    }
+
     private function seedStaffAccounts(): void
     {
         $db = db_connect();
@@ -233,7 +246,7 @@ final class RequestCatalogTest extends CIUnitTestCase
     {
         $db = db_connect();
         $db->query('CREATE TABLE ' . $db->prefixTable('campuses') . ' (id INTEGER PRIMARY KEY, code TEXT, name TEXT)');
-        $db->query('CREATE TABLE ' . $db->prefixTable('registration_links') . ' (id INTEGER PRIMARY KEY, campus_id INTEGER, token TEXT, school_year TEXT, opens_at TEXT, closes_at TEXT, is_active INTEGER, deleted_at TEXT)');
+        $db->query('CREATE TABLE ' . $db->prefixTable('registration_links') . ' (id INTEGER PRIMARY KEY, campus_id INTEGER, token TEXT, school_year TEXT, opens_at TEXT, closes_at TEXT, is_active INTEGER, google_form_url TEXT, deleted_at TEXT)');
         foreach (['id', 'repair', 'institutional-email', 'replacement', 'reset'] as $key) {
             $db->table('request_types')->insert(['form_key' => $key, 'label' => 'Renamed ' . $key]);
         }
@@ -687,8 +700,17 @@ final class RequestCatalogTest extends CIUnitTestCase
         self::assertSame('WiFi access', $types->choices()[$key]);
     }
 
+    private function createIdAssignmentTable(): void
+    {
+        $db = db_connect();
+        $db->query('CREATE TABLE ' . $db->prefixTable('task_assignments') . ' (
+            request_id INTEGER, request_type TEXT, assignment_stage TEXT, assigned_to_user_id INTEGER,
+            assigned_by_user_id INTEGER, assignment_notes TEXT, deleted_at TEXT)');
+    }
+
     public function testSingleAndBulkIdDeletionCanBeUndone(): void
     {
+        $this->createIdAssignmentTable();
         $this->signIn('ict_director');
         $table = db_connect()->table('id_requests');
         foreach (['new', 'replacement'] as $type) {
@@ -716,6 +738,7 @@ final class RequestCatalogTest extends CIUnitTestCase
 
     public function testArchiveHonorsCampusScope(): void
     {
+        $this->createIdAssignmentTable();
         $db = db_connect();
         $db->query('CREATE TABLE ' . $db->prefixTable('students') . ' (id INTEGER PRIMARY KEY, campus_id INTEGER)');
         $db->table('students')->insert(['id' => 1, 'campus_id' => 3]);

@@ -26,6 +26,9 @@ final class ActivityLogFilter implements FilterInterface
 
         $path = trim($request->getPath(), '/');
         $status = $response->getStatusCode();
+        if ($path === 'staff/ids/google/sync' && $status === 200) {
+            return; // The initial worksheet view is logged. Avoid an audit entry for every refresh.
+        }
         $method = strtoupper($request->getMethod());
         $action = match (true) {
             $status >= 400 => 'failed',

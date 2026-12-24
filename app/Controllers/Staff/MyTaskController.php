@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Models\CompletedIdRecordModel;
+use App\Models\IdRequestModel;
 use App\Models\RequestTypeModel;
 use App\Models\TaskAssignmentModel;
 use App\Services\RequestTabs;
+use App\Services\CompletedIdImport;
+use App\Services\IdTaskDetails;
 use App\Models\RepairRequestModel;
 use App\Models\InstitutionalEmailRequestModel;
 use App\Models\StaffProfileModel;
@@ -85,6 +89,8 @@ final class MyTaskController extends BaseController
         // Server-side filtering removed to allow instant filtering without page reload
 
         $assignments = $builder->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+        $assignedIds = (new IdRequestModel())->forAssignments($assignments, $userId);
+        $campusId = staff_campus_id();
 
         // Enrich assignments with request details
         $tasks = [];
@@ -154,15 +160,16 @@ final class MyTaskController extends BaseController
                     $tasks[] = $taskData;
                 }
             } elseif ($assignment['request_type'] === 'id_request' || $assignment['request_type'] === 'replacement') {
-                $idRequestModel = new \App\Models\IdRequestModel();
-                $idRequest = $idRequestModel
-                    ->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.campus_id, campuses.name as campus, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('students', 'students.id = id_requests.student_id')
-                    ->join('campuses', 'campuses.id = students.campus_id')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $idRequest = $assignedIds[$assignment['id']] ?? null;
                 
                 if ($idRequest) {
+                    $taskData['imported'] = IdRequestModel::isImportedRelease($assignment, $idRequest);
+                    if ($campusId !== null && (int) $idRequest['campus_id'] !== $campusId) {
+                        continue;
+                    }
+                    if ($taskData['imported']) {
+                        $taskData['history_key'] = 'legacy-' . $assignment['request_id'];
+                    }
                     $taskData['request_no'] = $idRequest['reference_no'];
                     $taskData['client_name'] = $idRequest['last_name'] . ', ' . $idRequest['first_name'];
                     $taskData['contact_number'] = $idRequest['student_no'];
@@ -170,6 +177,7 @@ final class MyTaskController extends BaseController
                     $taskData['status'] = $idRequest['status'];
                     $taskData['is_priority'] = 0;
                     $taskData['id_type'] = $idRequest['type'];
+                    $taskData['released_at'] = $idRequest['released_at'] ?? null;
                     $taskData['or_number'] = $idRequest['or_number'] ?? '';
                     $taskData['assigned_by_username'] = $idRequest['assigned_by_username'];
                     $taskData['assigned_by_full_name'] = $idRequest['assigned_by_full_name'];
@@ -181,7 +189,9 @@ final class MyTaskController extends BaseController
                         $completedTasks[] = $taskData;
                     }
                     
-                    $tasks[] = $taskData;
+                    if (! $taskData['imported']) {
+                        $tasks[] = $taskData;
+                    }
                 }
             } elseif ($assignment['request_type'] === 'reset') {
                 $resetRequest = (new \App\Models\ResetRequestModel())
@@ -233,17 +243,32 @@ final class MyTaskController extends BaseController
             'reset' => 'Password Resets',
         ] + (new RequestTypeModel())->customTabs();
         $filter = $this->request->getGet($visible ? 'visible_type' : 'type');
+        if (! $visible) {
+            $history = new CompletedIdRecordModel();
+            $tasks = array_merge($tasks, $history->readyForUser($userId, $campusId, $tasks));
+        }
         $tabs = RequestTabs::filter($visible ? $visibleRequests : $tasks, $labels, $filter);
         if (! $visible) {
+            $completedTasks = array_merge($completedTasks, $history->requestPrints($userId, $campusId, $completedTasks));
             $labels['completed'] = 'Completed Tasks';
-            $tabs['counts']['completed'] = count($completedTasks);
             if ($filter === 'completed') {
+                $completedTasks = array_merge($completedTasks, $history->forUser($userId, $campusId));
                 $tabs['selected'] = 'completed';
                 $tabs['records'] = $completedTasks;
             }
+            $tabs['counts']['completed'] = count($completedTasks)
+                + ($filter === 'completed' ? 0 : $history->countForUser($userId, $campusId));
         }
 
+        $showCompletedIds = ! $visible && $tabs['selected'] === 'completed';
+        $showImport = $showCompletedIds && $user->inGroup(...CompletedIdImport::GROUPS);
+
         return view('staff/my_task', [
+            'completedIds' => $showCompletedIds ? array_filter(
+                $completedTasks,
+                static fn (array $task): bool => $task['request_type'] === 'id_request'
+            ) : [],
+            'importWindows' => $showImport ? (new CompletedIdImport())->windows($campusId) : null,
             'title' => 'My Tasks',
             'pageView' => $pageView,
             'canViewVisibleRequests' => $canViewVisibleRequests,
@@ -256,6 +281,17 @@ final class MyTaskController extends BaseController
             'availableStaff' => $availableStaff,
             'unassignedRequests' => $visible ? $tabs['records'] : [],
         ]);
+    }
+
+    public function idDetails(string $source, int $id): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $this->response->noCache();
+        $details = (new IdTaskDetails())->forCurrentUser($source, $id);
+        if (! $details) {
+            return $this->response->setStatusCode(404)->setJSON(['message' => 'ID task unavailable.']);
+        }
+
+        return $this->response->setJSON($details);
     }
 
     /**

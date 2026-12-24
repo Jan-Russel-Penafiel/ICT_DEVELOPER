@@ -86,10 +86,12 @@ class ContentSecurityPolicy extends BaseConfig
     public $frameAncestors = 'none';
 
     /**
-     * Allow only self and the official campus Google Maps embed on the home page.
+     * Campus maps and published Google Forms.
      */
     public $frameSrc = [
         'self',
+        'https://docs.google.com/forms/',
+        'https://forms.gle',
         'https://maps.google.com',
         'https://www.google.com',
     ];

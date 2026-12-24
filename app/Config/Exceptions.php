@@ -62,6 +62,7 @@ class Exceptions extends BaseConfig
         'default_password',
         'secret',
         'token',
+        'refresh_token',
         'id_token',
         'access_token',
         'SMTPPass',

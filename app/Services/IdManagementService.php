@@ -33,8 +33,11 @@ final class IdManagementService
             ));
         }
 
+        $requests = $this->requests->accessibleRequests($campusId, $type, $filterByAssignedUserId, $supervisedStaffIds);
+        $printing = array_filter($requests, static fn ($row) => in_array($row['status'], ['verified', 'printed'], true));
         return [
-            'requests' => $this->requests->accessibleRequests($campusId, $type, $filterByAssignedUserId, $supervisedStaffIds),
+            'requests' => $requests,
+            'printAuthors' => $this->statusLogs->idPrintAuthors(array_column($printing, 'id')),
             'campuses' => $campuses,
             'registrationLinks' => $this->availableRegistrationLinks($campusId),
         ];
@@ -57,17 +60,24 @@ final class IdManagementService
     public function createLink(array $data, ?int $userId): void
     {
         $this->assertCampus((int) $data['campus_id']);
-        $this->links->insert($this->linkData($data) + [
+        $saved = $this->links->insert($this->linkData($data) + [
             'token' => bin2hex(random_bytes(24)),
             'created_by' => $userId,
         ]);
+        if (! $saved) {
+            throw new RuntimeException('Could not save the registration link. Please try again.');
+        }
     }
 
     public function updateLink(int $id, array $data): void
     {
-        $this->findLink($id);
+        $current = $this->findLink($id);
         $this->assertCampus((int) $data['campus_id']);
-        $this->links->update($id, $this->linkData($data) + ['is_active' => (int) $data['is_active']]);
+        $changes = $this->linkData($data + $current);
+        if ($changes['google_form_id'] !== $current['google_form_id'] || $changes['google_form_url'] !== $current['google_form_url']) {
+            $changes += ['form_response_count' => null, 'form_latest_at' => null, 'form_checked_at' => null];
+        }
+        $this->links->update($id, $changes + ['is_active' => (int) $data['is_active']]);
     }
 
     public function archiveLink(int $id): void
@@ -190,7 +200,11 @@ final class IdManagementService
 
         $db = db_connect();
         $db->transStart();
-        $this->requests->update($id, $extra + ['status' => $toStatus]);
+        if (! $this->requests->where('status', $request['status'])->where('deleted_at', null)
+            ->update($id, $extra + ['status' => $toStatus]) || $db->affectedRows() !== 1) {
+            $db->transRollback();
+            throw new RuntimeException('This request changed. Refresh the queue before updating its status.');
+        }
         $this->statusLogs->record('id_request', $id, $toStatus, (string) $request['status'], $userId);
         
         // Notify chairpersons and supervisor on status update
@@ -411,7 +425,7 @@ final class IdManagementService
         return $link;
     }
 
-    private function availableRegistrationLinks(?int $campusId): array
+    public function availableRegistrationLinks(?int $campusId): array
     {
         $links = $this->links->newestWithCampus();
         if ($campusId === null) {
@@ -448,7 +462,7 @@ final class IdManagementService
             $schoolYear .= ' - ' . ((int) $schoolYear + 1);
         }
 
-        return [
+        return GoogleFormLink::fields($data) + [
             'campus_id' => (int) $data['campus_id'],
             'school_year' => $schoolYear,
             'opens_at' => date('Y-m-d H:i:s', $opensAt),

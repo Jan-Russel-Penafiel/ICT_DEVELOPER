@@ -5,7 +5,7 @@ namespace Config;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
 use App\Filters\PortalCsrfFilter;
-use CodeIgniter\Filters\DebugToolbar;
+use App\Filters\PortalDebugToolbar;
 use CodeIgniter\Filters\ForceHTTPS;
 use CodeIgniter\Filters\Honeypot;
 use CodeIgniter\Filters\InvalidChars;
@@ -27,7 +27,7 @@ class Filters extends BaseFilters
     public array $aliases = [
         'csrf'          => PortalCsrfFilter::class,
         'portalinput'   => \App\Filters\PortalInputFilter::class,
-        'toolbar'       => DebugToolbar::class,
+        'toolbar'       => PortalDebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
         'secureheaders' => SecureHeaders::class,

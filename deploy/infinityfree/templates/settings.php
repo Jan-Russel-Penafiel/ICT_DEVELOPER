@@ -7,6 +7,7 @@ $_ENV['app.baseURL'] = 'https://ictdepartment.page.gd';
 $_ENV['app.indexPage'] = '';
 $_ENV['GOOGLE_CLIENT_ID'] = '';
 $_ENV['GOOGLE_CLIENT_SECRET'] = '';
+$_ENV['GOOGLE_FORMS_CREDENTIALS'] = ''; // Absolute path to a private service account JSON file.
 $_ENV['GOOGLE_REDIRECT_URI'] = 'https://ictdepartment.page.gd/auth/google/callback';
 $_ENV['database.default.hostname'] = '';
 $_ENV['database.default.username'] = '';

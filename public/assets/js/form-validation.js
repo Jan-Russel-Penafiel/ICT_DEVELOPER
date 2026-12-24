@@ -56,6 +56,22 @@
                 return 'Choose a non-empty JPG or PNG image up to 5 MB.';
             }
         }
+        if (key === 'completed_ids' && field.files.length) {
+            const file = field.files[0];
+            if (!/\.(csv|xlsx)$/i.test(file.name) || !file.size || file.size > 1024 * 1024) {
+                return 'Choose a non-empty CSV or XLSX file up to 1 MB.';
+            }
+        }
+        if (key === 'google_form_url' && !/^https:\/\/(?:forms\.gle\/[A-Za-z0-9_-]+|docs\.google\.com\/forms\/(?:u\/[0-9]+\/)?d\/(?:e\/)?[A-Za-z0-9_-]+\/viewform)\/?(?:\?[A-Za-z0-9._%&=+/-]+)?$/.test(value)) {
+            return 'Use the Google Forms responder link from forms.gle or docs.google.com.';
+        }
+        if (key === 'google_form_id' && !fields.google_form_url?.value.trim()) {
+            return 'Enter the Google Forms responder link for this form ID.';
+        }
+        if (key === 'google_form_id' && !/^[A-Za-z0-9_-]{10,200}$/.test(value)
+            && !/^https:\/\/docs\.google\.com\/forms\/(?:u\/[0-9]+\/)?d\/[A-Za-z0-9_-]{10,200}\/edit\/?(?:[?#]\S*)?$/.test(value)) {
+            return 'Paste the Google Forms editor URL ending in /edit or the form ID between /d/ and /edit.';
+        }
         if (['replacement_fee', 'acquisition_cost'].includes(key) && !/^[0-9]{1,8}(?:\.[0-9]{1,2})?$/.test(value)) {
             return 'Enter an amount from 0 to 99,999,999.99 with up to two decimal places.';
         }

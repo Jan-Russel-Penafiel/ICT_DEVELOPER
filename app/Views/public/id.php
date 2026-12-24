@@ -57,10 +57,17 @@ $serviceKey = $customService ? $selectedRequest : 'repair';
             <?php else: ?>
                 <div class="registration-link-list">
                     <?php foreach ($registrationLinks as $registrationLink): ?>
-                        <a class="registration-link" href="<?= site_url('register/' . $registrationLink['token']) ?>">
+                        <?php
+                        $formUrl = (string) ($registrationLink['google_form_url'] ?? '');
+                        $external = \App\Services\GoogleFormLink::isResponderUrl($formUrl);
+                        $destination = $external
+                            ? $formUrl
+                            : site_url('register/' . $registrationLink['token']);
+                        ?>
+                        <a class="registration-link" href="<?= esc($destination) ?>" <?= $external ? 'target="_blank" rel="noopener noreferrer"' : '' ?>>
                             <span class="registration-link-campus"><?= esc($registrationLink['campus_name']) ?></span>
                             <span class="registration-link-detail">School year <?= esc($registrationLink['school_year']) ?></span>
-                            <span class="registration-link-action">Register <span aria-hidden="true">&rarr;</span></span>
+                            <span class="registration-link-action"><?= $external ? 'Open Google Form' : 'Register' ?> <span aria-hidden="true"><?= $external ? '&darr;' : '&rarr;' ?></span></span>
                         </a>
                     <?php endforeach ?>
                 </div>

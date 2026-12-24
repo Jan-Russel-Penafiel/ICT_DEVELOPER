@@ -77,6 +77,7 @@ final class TasksMonitoringController extends BaseController
 
         // Build query for tasks
         $builder = $this->assignmentModel
+            ->withoutImportedReleases()
             ->select('task_assignments.*')
             ->where('task_assignments.assignment_stage', 'staff')
             ->distinct();

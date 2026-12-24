@@ -6,6 +6,10 @@ namespace App\Models;
 
 final class StudentModel extends BaseIctModel
 {
+    public const TASK_FIELDS = 'students.student_no, students.first_name, students.middle_name, students.last_name,
+        students.program_strand, students.year_level, students.section, students.contact_no, students.email,
+        students.photo_path, students.signature_path, students.consent_at';
+
     protected $table = 'students';
     protected $useSoftDeletes = true;
     protected $allowedFields = ['student_no', 'first_name', 'last_name', 'middle_name', 'campus_id', 'program_strand', 'year_level', 'section', 'contact_no', 'email', 'photo_path', 'signature_path', 'consent_at'];

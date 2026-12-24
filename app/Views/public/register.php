@@ -10,6 +10,8 @@ $defaults = $defaults ?? [];
     <p class="muted">School year <?= esc($link['school_year']) ?> &middot; ID release begins <?= esc(format_manila_date($link['release_date'])) ?></p>
     <?php if (! $open): ?>
         <div hidden data-swal-alert data-swal-icon="error" data-swal-title="Registration unavailable" data-swal-text="<?= esc('This link accepts submissions from ' . format_manila_datetime($link['opens_at']) . ' until ' . format_manila_datetime($link['closes_at']) . ', Manila time.', 'attr') ?>"></div>
+    <?php elseif (! empty($link['google_form_url']) && isset($embedUrl)): ?>
+        <?= view('components/google_registration', ['embedUrl' => $embedUrl]) ?>
     <?php else: ?>
         <button type="button" class="button" data-modal-open="registration-form">Start registration</button>
         <dialog id="registration-form" class="modal registration-modal" data-open-on-error>

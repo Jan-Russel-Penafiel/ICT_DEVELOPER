@@ -65,9 +65,22 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->get('links', 'Staff\IdController::links', ['filter' => 'group:ict_director,chief_ict,chief_mis,superstaff']);
     $routes->post('links', 'Staff\IdController::createLink', ['filter' => 'group:ict_director,superstaff']);
     $routes->post('links/(:num)/edit', 'Staff\IdController::updateLink/$1', ['filter' => 'group:ict_director']);
+    $routes->post('links/(:num)/refresh', 'Staff\IdController::refreshForm/$1', ['filter' => ['group:ict_director,superstaff', 'throttle:10,60,forms_refresh']]);
     $routes->post('links/(:num)/delete', 'Staff\IdController::deleteLink/$1', ['filter' => 'group:ict_director']);
     $routes->get('links/(:num)/qr', 'Staff\IdController::qr/$1', ['filter' => 'group:ict_director,ict']);
     $routes->get('ids', 'Staff\IdController::index', $queueView);
+    $routes->post('ids/google/connect', 'Staff\IdSheetController::connect', $queueView);
+    $routes->post('ids/google/disconnect', 'Staff\IdSheetController::disconnect', $queueView);
+    $routes->post('ids/google/open', 'Staff\IdSheetController::open', $queueView);
+    $routes->post('ids/google/sync', 'Staff\IdSheetController::sync', [
+        'filter' => [$queueView['filter'], 'throttle:30,60,id_sheet_sync'],
+    ]);
+    $routes->post('ids/google/edit', 'Staff\IdSheetController::edit', [
+        'filter' => ['group:' . implode(',', \App\Services\GoogleIdAccess::EDIT_GROUPS), 'throttle:20,60,id_sheet_edit'],
+    ]);
+    $routes->post('ids/google/import', 'Staff\IdSheetController::import', [
+        'filter' => ['group:' . implode(',', \App\Services\CompletedIdImport::GROUPS), 'throttle:10,60,id_import'],
+    ]);
     $routes->post('ids', 'Staff\IdController::createRequest', $queueCreate);
     $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict']);
     $routes->post('ids/(:num)/edit', 'Staff\IdController::updateRequest/$1', ['filter' => 'group:ict_director,ict']);
@@ -131,10 +144,14 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
 
     // My Task routes for operational staff members.
     $routes->get('my-task', 'Staff\MyTaskController::index', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,superstaff,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $idImport = 'group:' . implode(',', \App\Services\CompletedIdImport::GROUPS);
+    $routes->get('my-task/completed-ids/template', 'Staff\CompletedIdController::template', ['filter' => $idImport]);
+    $routes->post('my-task/completed-ids', 'Staff\CompletedIdController::import', ['filter' => [$idImport, 'throttle:10,60,id_import']]);
     $routes->post('my-task/route', 'Staff\MyTaskController::routeTask', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
     $routes->post('my-task/take', 'Staff\MyTaskController::takeTask', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
     $routes->get('my-task/routing-history/(:num)', 'Staff\MyTaskController::getRoutingHistory/$1', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
     $routes->get('my-task/task-details/(:num)', 'Staff\MyTaskController::getTaskDetails/$1', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
+    $routes->get('my-task/id-details/(request|import|sheet)/(:num)', 'Staff\MyTaskController::idDetails/$1/$2', ['filter' => 'group:ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict,staff']);
 
     // Accomplishments for ICT Director
     $routes->get('accomplished-reports', 'Staff\AccomplishedReportsController::index', ['filter' => 'group:ict_director']);

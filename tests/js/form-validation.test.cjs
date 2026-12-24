@@ -49,6 +49,32 @@ test('contact, student and name formats permit valid campus details', () => {
     assert.equal(submit({ account_email: 'a@example.org' }), 'account_email');
 });
 
+test('ID imports and Google form links reject invalid files and edit URLs', () => {
+    const file = { name: 'ids.csv', size: 500 };
+    const values = { completed_ids: { value: file.name, files: [file] } };
+    assert.equal(submit(values), null);
+    file.name = 'printedID.XLSX';
+    assert.equal(submit(values), null);
+    file.size = 1048577;
+    assert.equal(submit(values), 'completed_ids');
+    file.size = 500;
+    file.name = 'printedID.xlsm';
+    assert.equal(submit(values), 'completed_ids');
+    assert.equal(submit({ google_form_url: 'https://forms.gle/abc' }), null);
+    assert.equal(submit({ google_form_url: 'https://docs.google.com/forms/d/id/edit' }), 'google_form_url');
+    assert.equal(submit({ google_form_id: 'editor_id_test' }), 'google_form_id');
+});
+
+test('registration monitoring accepts a form ID or the editor URL for a published form', () => {
+    const google_form_url = 'https://docs.google.com/forms/d/e/1FAIpQLTest-ABC_DEF/viewform?usp=dialog';
+    for (const google_form_id of ['1Test_abc-123456789', ' https://docs.google.com/forms/u/0/d/1Test_abc-123456789/edit?usp=sharing#responses ']) {
+        assert.equal(submit({ google_form_url, google_form_id }), null);
+    }
+    for (const google_form_id of ['short', google_form_url, 'https://docs.google.com.invalid/forms/d/1Test_abc-123456789/edit']) {
+        assert.equal(submit({ google_form_url, google_form_id }), 'google_form_id');
+    }
+});
+
 test('required categories and enabled dependent fields are checked before submission', () => {
     const keys = ['service_type_network', 'service_type_others'];
     const values = { service_type_network: { checked: false }, service_type_others: { checked: false },

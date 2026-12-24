@@ -19,6 +19,15 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
+    public static function toolbar(?Toolbar $config = null, bool $getShared = true): \CodeIgniter\Debug\Toolbar
+    {
+        if ($getShared) {
+            return static::getSharedInstance('toolbar', $config);
+        }
+
+        return new \App\Libraries\DebugToolbar($config ?? config(Toolbar::class));
+    }
+
     /**
      * Return the RBAC service instance
      *

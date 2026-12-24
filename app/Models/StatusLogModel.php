@@ -29,4 +29,21 @@ final class StatusLogModel extends BaseIctModel
             ->orderBy('created_at', 'ASC')
             ->findAll();
     }
+
+    public function idPrintAuthors(array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+        $latest = $this->db->table('status_logs')->selectMax('id')
+            ->where('entity_type', 'id_request')->whereIn('entity_id', $ids)
+            ->whereIn('to_status', ['verified', 'printed'])->groupBy('entity_id');
+        $groups = $this->db->prefixTable('auth_groups_users');
+        $rows = $this->select('entity_id, to_status, status_logs.created_at, actor.full_name, actor.username')
+            ->select('(SELECT GROUP_CONCAT(agu.`group`) FROM ' . $groups . ' agu WHERE agu.user_id = actor.id) roles', false)
+            ->join('users actor', 'actor.id = status_logs.user_id')
+            ->whereIn('status_logs.id', $latest)->findAll();
+
+        return array_column($rows, null, 'entity_id');
+    }
 }
