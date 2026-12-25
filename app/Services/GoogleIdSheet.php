@@ -92,6 +92,9 @@ final class GoogleIdSheet
         }
         $rows = (new CompletedIdWorkbook())->fromGoogleValues($values, $columns);
         $selection = (new CompletedIdImport())->campusRows($rows, (int) $link['campus_id']);
+        foreach (IdPrintStatus::invalidStudentNumberRows($selection['rows']) as $line => $_) {
+            $selection['rows'][$line]['wrong_input'] = true;
+        }
         $worksheetKeys = IdPrintStatus::worksheetKeys($link, $id, $sheetId);
         $nextColumn = max(array_map('count', $values));
         $properties = array_column(array_column($metadata['sheets'], 'properties'), null, 'sheetId');
@@ -168,7 +171,9 @@ final class GoogleIdSheet
             // Keep the other toolbar styles when generating the status label and fill.
             [$payload, $mask] = $edits[$line]['status'] ?? [$fill, []];
             $payload['userEnteredFormat']->backgroundColorStyle = $fill['userEnteredFormat']->backgroundColorStyle;
-            $payload['userEnteredValue'] = ['stringValue' => IdPrintStatus::LABELS[$status]];
+            $payload['userEnteredValue'] = $status === 'clear'
+                ? null
+                : ['stringValue' => IdPrintStatus::LABELS[$status]];
             $edits[$line]['status'] = [$payload, array_unique([...$mask, ...$fillMask, 'userEnteredValue'])];
         }
         foreach ($this->gridRows($current, array_keys($edits), 'userEnteredValue', $token) as $line => $cells) {

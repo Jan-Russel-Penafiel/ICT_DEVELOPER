@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
-use App\Services\CompletedIdImport;
+use App\Models\EmailNotificationQueueModel;
 use App\Services\GoogleIdAccess;
 use App\Services\GoogleIdSheet;
+use App\Services\IdPrintStatus;
+use App\Services\CompletedIdWorkbook;
 use App\Validation\PortalRules;
 use DomainException;
+use RuntimeException;
 
 final class IdSheetController extends BaseController
 {
@@ -70,7 +73,7 @@ final class IdSheetController extends BaseController
         $input = $this->request->getPost('lines');
         $lines = is_string($input) && strlen($input) <= 1000 ? json_decode($input, true, 3) : null;
         if (! $source || ! $token || ! is_string($scope)) {
-            return $this->response->setStatusCode(403)->setJSON(['message' => 'Refresh ID Queue to resume Google access.']);
+            return $this->response->setStatusCode(403)->setJSON(['message' => 'Refresh ID Management to resume Google access.']);
         }
         if (! is_array($lines) || ! array_is_list($lines) || count($lines) > 100 || array_filter($lines, static fn ($id) => ! is_int($id))) {
             return $this->response->setStatusCode(422)->setJSON(['message' => 'Invalid worksheet range.']);
@@ -152,37 +155,78 @@ final class IdSheetController extends BaseController
         return $respond($count === 1 ? 'Cell saved to Google Sheets.' : "{$count} cells saved to Google Sheets.", 200);
     }
 
-    public function import()
+    public function sendWrongInput()
     {
-        $return = redirect()->to('staff/ids');
+        $this->response->noCache();
         $userId = (int) auth()->id();
-        $token = $this->access->token($userId);
         $source = session('id_sheet_source');
         $expected = session('id_sheet_preview');
-        session()->remove('id_sheet_preview');
-        if (! $token || ! $source || ! $expected || ! hash_equals($expected, (string) $this->request->getPost('preview'))
-            || $this->request->getPost('consent') !== '1') {
-            return $return->with('error', 'Refresh the sheet, review the campus roster and confirm consent and release.');
+        $preview = $this->request->getPost('preview');
+        $line = $this->request->getPost('line');
+        if (! $this->access->canEdit($userId)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false, 'message' => $this->access->refreshError() ?? 'Google Sheets editing permission is required.',
+            ]);
+        }
+        if (! $source || ! $expected || ! is_string($preview) || ! hash_equals($expected, $preview)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false, 'message' => 'Refresh the worksheet before sending a notification.',
+            ]);
+        }
+        if (! PortalRules::validId($line) || (int) $line > CompletedIdWorkbook::MAX_ROWS + 1) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false, 'message' => 'Choose a valid worksheet row.',
+            ]);
         }
 
         try {
-            $campus = staff_campus_id();
-            $preview = $this->sheets->preview($source, $campus, $token);
-            if (! hash_equals($expected, $preview['fingerprint'])) {
-                throw new DomainException('The sheet or registration window changed. Review the refreshed rows before importing.');
+            $token = $this->access->token($userId);
+            if (! $token) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false, 'message' => $this->access->refreshError() ?? 'Reconnect Google to continue.',
+                ]);
             }
-            $result = (new CompletedIdImport())->importSheet($preview['rows'], $source['linkId'], $campus, $userId,
-                (string) $this->request->getPost('roster_released_at'));
+            $current = $this->sheets->preview($source, staff_campus_id(), $token);
+            if (! hash_equals($preview, $current['fingerprint'])) {
+                return $this->response->setStatusCode(409)->setJSON([
+                    'success' => false, 'message' => 'Refresh the worksheet before sending a notification.',
+                ]);
+            }
+            $line = (int) $line;
+            if (! isset($current['rows'][$line])) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false, 'message' => 'That worksheet row is no longer available.',
+                ]);
+            }
+            if (! isset(IdPrintStatus::invalidStudentNumberRows($current['rows'])[$line])) {
+                return $this->response->setStatusCode(409)->setJSON([
+                    'success' => false, 'message' => 'This row no longer has an invalid or duplicate student number.',
+                ]);
+            }
+            $row = $current['rows'][$line];
+            $email = trim((string) ($row['email'] ?? ''));
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false, 'message' => 'This row has no valid email address.',
+                ]);
+            }
+            if ((new EmailNotificationQueueModel())->enqueueWrongInput($email) === false) {
+                throw new RuntimeException('Could not queue the wrong-input email.');
+            }
         } catch (DomainException $error) {
-            return $return->with('error', $error->getMessage() . ' No records imported.');
+            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => $error->getMessage()]);
         } catch (\Throwable $error) {
-            log_message('error', 'Google ID import failed for staff {id} ({type}).', ['id' => $userId, 'type' => $error::class]);
-            return $return->with('error', 'Could not import the sheet. Check the data and try again.');
+            log_message('error', 'Wrong-input email could not be queued by staff {id} ({type}).', [
+                'id' => $userId, 'type' => $error::class,
+            ]);
+            return $this->response->setStatusCode(503)->setJSON([
+                'success' => false, 'message' => 'The notification could not be queued. Try again shortly.',
+            ]);
         }
 
-        $count = $result['count'];
-        $skipped = array_sum(array_map('count', $result['skipped']));
-        return $return->with('id_import_skipped', $result['skipped'])
-            ->with($count ? 'success' : 'error', "Saved {$count} released IDs in Completed Tasks. Skipped {$skipped} campus rows.");
+        log_activity('sent', 'ids', "Queued wrong-input email for worksheet row {$line}", $source['linkId'], $userId);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Email queued for sending.']);
     }
+
 }

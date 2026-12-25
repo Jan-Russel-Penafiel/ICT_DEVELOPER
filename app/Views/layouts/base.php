@@ -604,7 +604,7 @@ if ($isLoginPage) {
                 <?php elseif (auth()->user()->inGroup('triads')): ?>
                     <a href="<?= site_url('staff/triads/requests') ?>"><svg class="nav-icon"><use href="#icon-task"></use></svg><span>Request Supervision</span></a>
                 <?php elseif (auth()->user()->inGroup('superstaff')): ?>
-                    <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
+                    <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID Management</span></a>
                     <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
                     <a href="<?= site_url('staff/accounts') ?>"><svg class="nav-icon"><use href="#icon-accounts"></use></svg><span>Accounts</span></a>
                     <a href="<?= site_url('staff/resets') ?>"><svg class="nav-icon"><use href="#icon-reset"></use></svg><span>Resets</span></a>
@@ -624,7 +624,7 @@ if ($isLoginPage) {
                     <?php endif ?>
                     
                     <?php if ($canViewRequestQueues): ?>
-                        <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID queue</span></a>
+                        <a href="<?= site_url('staff/ids') ?>"><svg class="nav-icon"><use href="#icon-card"></use></svg><span>ID Management</span></a>
                         <a href="<?= site_url('staff/replacements') ?>"><svg class="nav-icon"><use href="#icon-replace"></use></svg><span>Replacement</span></a>
                     <?php endif ?>
                     
@@ -846,9 +846,10 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 (function() {
     const notificationBadge = document.querySelector('.notification-badge');
 
-    // Update notification count
+    let countPending = false;
     function updateNotificationCount() {
-        if (!notificationBadge) return;
+        if (!notificationBadge || document.hidden || countPending) return;
+        countPending = true;
 
         fetch('<?= site_url(auth()->user()->inGroup('requester') ? 'client/notifications/unread-count' : 'staff/notifications/unread-count') ?>', {
             headers: {
@@ -866,7 +867,8 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
                 }
             }
         })
-        .catch(error => console.error('Failed to fetch notification count:', error));
+        .catch(error => console.error('Failed to fetch notification count:', error))
+        .finally(() => { countPending = false; });
     }
 
     const recentNotificationsUrl = <?= json_encode(site_url((auth()->user()->inGroup('requester') ? 'client/notifications' : 'staff/notifications') . '/recent?limit=50'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -985,8 +987,15 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         }
     }
 
-    // Initial load
+    // The dashboard already queried this count while rendering.
+    <?php if (! empty($isDashboardPage) && isset($unread)): ?>
+    if (notificationBadge && <?= (int) $unread ?> > 0) {
+        notificationBadge.textContent = '<?= min(99, (int) $unread) ?>';
+        notificationBadge.style.display = 'inline-block';
+    }
+    <?php else: ?>
     updateNotificationCount();
+    <?php endif ?>
     pollRecentNotifications();
     requestDesktopNotificationPermissionOnStartup();
 

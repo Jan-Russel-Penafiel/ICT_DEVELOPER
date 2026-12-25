@@ -38,9 +38,10 @@
     const address = sheet.querySelector('[data-address]');
     const value = sheet.querySelector('[data-value]');
     const toolbar = initIdSheetToolbar(sheet, table);
-    const range = initIdSheetRange(table, headings, offset, toolbar, address, activate);
     let selected = null;
     let editor = null;
+    const range = initIdSheetRange(table, headings, offset, toolbar, address, activate,
+        line => editor?.excludeRow(line));
 
     function editCell(cell) {
         if (!cell?.classList.contains('editable-cell')) return;
@@ -119,40 +120,20 @@
     const records = new Map(all);
     let live;
     const search = sheet.querySelector('[data-sheet-search]');
-    const previous = sheet.querySelector('[data-previous]');
-    const next = sheet.querySelector('[data-next]');
-    const pageSize = 100;
     if (sheet.querySelector('[data-sheet-editor]')) {
         editor = initIdSheetEditor(sheet, table, headings, toolbar, records, selectCell, render);
     }
     let matches = all;
     const highlight = new URLSearchParams(window.location.search).get('highlight');
     const isTarget = record => record.print_id && highlight === 'sheet-' + record.print_id;
-    const targetIndex = all.findIndex(([, record]) => isTarget(record));
-    let start = Math.floor(Math.max(0, targetIndex) / pageSize) * pageSize;
-
-    function createRequest(record) {
-        const form = document.querySelector('#id-create form');
-        if (!form) return;
-        form.reset();
-        for (const name of fields) {
-            if (!name) continue;
-            const input = form.elements.namedItem(name);
-            if (input) input.value = record[name] || '';
-        }
-        if (record.extension) form.elements.last_name.value += ' ' + record.extension;
-        form.elements.registration_link_id.value = sheet.dataset.window;
-        form.elements.consent.checked = false;
-        document.querySelector('[data-modal-open="id-create"]')?.click();
-    }
+    let targetRowPending = all.some(([, record]) => isTarget(record));
 
     function render() {
         hideStatusTooltip();
         editor?.close();
         selectCell(null);
         body.replaceChildren();
-        const visible = matches.slice(start, start + pageSize);
-        for (const [line, record] of visible) {
+        for (const [line, record] of matches) {
             const row = body.insertRow();
             row.dataset.line = line;
             if (isTarget(record)) row.dataset.assistantTarget = highlight;
@@ -180,37 +161,49 @@
                     cell.dataset.printStatus = record.status === 'Printed' ? 'printed' : 'ready_to_print';
                 }
             }
-            if (table.querySelector('[data-create]')) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'button small outline';
-                button.textContent = 'Add to queue';
-                button.disabled = !!editor?.dirty();
-                button.addEventListener('click', () => createRequest(record));
-                row.insertCell().append(button);
+            if (sheet.dataset.wrongInputUrl) {
+                const action = row.insertCell();
+                if (record.wrong_input) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'button small outline';
+                    button.dataset.wrongInput = '';
+                    button.dataset.line = line;
+                    button.textContent = 'Send notice';
+                    const email = document.createElement('input');
+                    email.type = 'email';
+                    email.required = true;
+                    email.value = typeof record.email === 'string' ? record.email.trim() : '';
+                    button.disabled = !email.checkValidity();
+                    button.title = button.disabled
+                        ? 'No valid email address is available in this row.'
+                        : 'Email the student about the student-number issue.';
+                    action.append(button);
+                }
             }
         }
-        if (visible.length) {
+        if (matches.length) {
             body.rows[0].cells[1].tabIndex = 0;
         } else {
             const cell = body.insertRow().insertCell();
             cell.colSpan = headings.length;
             cell.textContent = 'No matching rows in this campus.';
         }
-        previous.disabled = start === 0;
-        next.disabled = start + pageSize >= matches.length;
-        sheet.querySelector('[data-page]').textContent = matches.length
-            ? (start + 1) + '–' + (start + visible.length) + ' of ' + matches.length : '0 rows';
-        sheet.querySelector('.sheet-scroll').scrollTop = 0;
+        sheet.querySelector('[data-page]').textContent = matches.length + (matches.length === 1
+            ? ' record displayed' : ' records displayed');
+        const scroll = sheet.querySelector('.sheet-scroll');
+        scroll.scrollTop = 0;
+        if (targetRowPending) {
+            body.querySelector('tr[data-assistant-target]')?.scrollIntoView({block: 'center'});
+            targetRowPending = false;
+        }
         live?.page();
     }
 
-    previous.addEventListener('click', () => { start -= pageSize; render(); });
-    next.addEventListener('click', () => { start += pageSize; render(); });
     let sortHeading = null;
     const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
 
-    function updateRows(keepPage = false) {
+    function updateRows() {
         const term = search.value.trim().toLowerCase();
         const current = ([line, record], field) => editor?.read(line, field) ?? record[field] ?? '';
         matches = all.filter(entry => entry[0].includes(term) ||
@@ -220,7 +213,6 @@
             const direction = sortHeading.getAttribute('aria-sort') === 'ascending' ? 1 : -1;
             matches.sort((a, b) => direction * collator.compare(current(a, field), current(b, field)));
         }
-        start = keepPage === true ? Math.min(start, Math.max(0, Math.floor((matches.length - 1) / pageSize) * pageSize)) : 0;
         render();
     }
 
@@ -235,6 +227,34 @@
             updateRows();
         });
     });
+    body.addEventListener('click', async event => {
+        const button = event.target.closest('button[data-wrong-input]');
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        button.textContent = 'Sending';
+        const data = new FormData();
+        data.set('line', button.dataset.line);
+        data.set('preview', sheet.dataset.preview);
+        const csrf = document.querySelector('meta[name="csrf-hash"]');
+        const header = document.querySelector('meta[name="csrf-header"]');
+        const headers = {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'};
+        if (csrf && header) headers[header.content] = csrf.content;
+        try {
+            const response = await fetch(sheet.dataset.wrongInputUrl, {
+                method: 'POST', body: data, headers, redirect: 'error', cache: 'no-store',
+            });
+            const result = await response.json();
+            if (!response.ok || result.success !== true) {
+                throw new Error(typeof result.message === 'string' ? result.message : 'Could not queue the notification.');
+            }
+            button.textContent = 'Queued';
+            button.title = result.message;
+        } catch (error) {
+            button.disabled = false;
+            button.textContent = 'Retry';
+            button.title = error instanceof Error ? error.message : 'Could not queue the notification.';
+        }
+    });
     render();
     live = initIdSheetSync(sheet, table, toolbar, editor, range, (rows, outside) => {
         const scroll = sheet.querySelector('.sheet-scroll');
@@ -246,11 +266,13 @@
         all = Object.entries(rows);
         records.clear();
         for (const [line, row] of all) records.set(line, row);
-        sheet.querySelector('.table-count').textContent = all.length + ' campus rows';
+        const rowCount = sheet.querySelector('[data-sheet-row-count]');
+        rowCount.textContent = all.length + ' rows';
+        rowCount.setAttribute('aria-label', all.length + ' campus rows');
         sheet.querySelector('[data-outside]').textContent = outside;
         const count = document.querySelector('[data-import-count]');
         if (count) count.textContent = all.length;
-        updateRows(true);
+        updateRows();
         scroll.scrollLeft = scrollLeft;
         scroll.scrollTop = scrollTop;
     });

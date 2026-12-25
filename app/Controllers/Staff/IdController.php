@@ -123,30 +123,6 @@ final class IdController extends BaseController
         return redirect()->to('staff/links')->with('success', 'Google Forms response totals refreshed.');
     }
 
-    public function createRequest()
-    {
-        $data = $this->request->getPost();
-        $rules = PortalRules::STUDENT + [
-            'registration_link_id' => 'required|is_natural_no_zero',
-            'consent' => 'required|in_list[1]',
-        ];
-        if (! $this->validateData($data, $rules)) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors())->with('open_modal', 'id-create');
-        }
-
-        try {
-            $reference = $this->publicPortal->createIdRequestByStaff(
-                $data,
-                auth()->id(),
-                staff_campus_id()
-            );
-        } catch (RuntimeException $exception) {
-            return redirect()->back()->withInput()->with('error', $exception->getMessage())->with('open_modal', 'id-create');
-        }
-
-        return redirect()->to('staff/ids?view=queue')->with('success', "ID request {$reference} created and assigned to you.");
-    }
-
     public function createLink()
     {
         $data = $this->request->getPost();

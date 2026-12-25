@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Models\AssignmentDetails;
 use App\Models\TaskAssignmentModel;
-use App\Models\RepairRequestModel;
-use App\Models\InstitutionalEmailRequestModel;
-use App\Models\IdRequestModel;
 use App\Models\StaffProfileModel;
 
 /**
@@ -19,24 +17,18 @@ use App\Models\StaffProfileModel;
 final class TasksMonitoringController extends BaseController
 {
     private TaskAssignmentModel $assignmentModel;
-    private RepairRequestModel $repairModel;
-    private InstitutionalEmailRequestModel $institutionalEmailModel;
-    private IdRequestModel $idRequestModel;
     private StaffProfileModel $profileModel;
 
     public function __construct()
     {
         $this->assignmentModel = new TaskAssignmentModel();
-        $this->repairModel = new RepairRequestModel();
-        $this->institutionalEmailModel = new InstitutionalEmailRequestModel();
-        $this->idRequestModel = new IdRequestModel();
         $this->profileModel = new StaffProfileModel();
     }
 
     /**
      * Display tasks monitoring with filtering by staff, status, and date
      */
-    public function index(): string
+    public function index(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         $user = auth()->user();
         
@@ -69,18 +61,11 @@ final class TasksMonitoringController extends BaseController
             'chief_mis' => count($staffGroups['chief_mis']),
         ];
 
-        // Debug: log staff members available for the tabs.
-        log_message('debug', 'Staff members available for task monitoring: ' . count($staffMembers));
-        foreach ($staffMembers as $staff) {
-            log_message('debug', 'Staff: ' . $staff['username'] . ' (ID: ' . $staff['user_id'] . ')');
-        }
-
         // Build query for tasks
         $builder = $this->assignmentModel
             ->withoutImportedReleases()
             ->select('task_assignments.*')
-            ->where('task_assignments.assignment_stage', 'staff')
-            ->distinct();
+            ->where('task_assignments.assignment_stage', 'staff');
 
         // Load only tasks for the selected team.
         $staffIds = array_column($staffGroups[$roleFilter] ?? [], 'user_id');
@@ -90,17 +75,15 @@ final class TasksMonitoringController extends BaseController
             $builder->where('1=0', null, false);
         }
 
-        // Apply date filters
-        if ($monthFilter && $yearFilter) {
-            $startDate = date('Y-m-01', strtotime("{$yearFilter}-{$monthFilter}-01"));
-            $endDate = date('Y-m-t', strtotime("{$yearFilter}-{$monthFilter}-01"));
-            $builder->where('DATE(task_assignments.assigned_at) >=', $startDate);
-            $builder->where('DATE(task_assignments.assigned_at) <=', $endDate);
-        } elseif ($yearFilter) {
-            $builder->where('YEAR(task_assignments.assigned_at)', $yearFilter);
+        if ($yearFilter !== '') {
+            [$start, $end] = TaskAssignmentModel::assignmentPeriod((int) $yearFilter, (int) $monthFilter);
+            $builder->where('task_assignments.assigned_at >=', $start)
+                ->where('task_assignments.assigned_at <', $end);
         }
 
         $assignments = $builder->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+
+        $details = (new AssignmentDetails())->forAssignments($assignments);
 
         // Enrich assignments with request details
         $allTasks = [];
@@ -109,15 +92,14 @@ final class TasksMonitoringController extends BaseController
         $tasksByStaff = [];
         
         foreach ($assignments as $assignment) {
+            if (! isset($details[$assignment['id']])) {
+                continue;
+            }
             $taskData = $assignment;
             $isCompleted = false;
             
             if ($assignment['request_type'] === 'repair_request') {
-                $repairRequest = $this->repairModel
-                    ->select('repair_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles, assigned_to.username as assigned_to_username, COALESCE(NULLIF(assigned_to.full_name, \'\'), assigned_to.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_to.id) as assigned_to_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->join('users assigned_to', 'assigned_to.id = ' . (int) ($assignment['assigned_to_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $repairRequest = $details[$assignment['id']] ?? null;
                 
                 if ($repairRequest) {
                     $taskData['request_no'] = $repairRequest['request_no'];
@@ -151,11 +133,7 @@ final class TasksMonitoringController extends BaseController
                     $allTasks[] = $taskData;
                 }
             } elseif ($assignment['request_type'] === 'institutional_email_request') {
-                $emailRequest = $this->institutionalEmailModel
-                    ->select('institutional_email_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles, assigned_to.username as assigned_to_username, COALESCE(NULLIF(assigned_to.full_name, \'\'), assigned_to.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_to.id) as assigned_to_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->join('users assigned_to', 'assigned_to.id = ' . (int) ($assignment['assigned_to_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $emailRequest = $details[$assignment['id']] ?? null;
 
                 if ($emailRequest) {
                     $taskData['request_no'] = $emailRequest['request_no'];
@@ -184,13 +162,7 @@ final class TasksMonitoringController extends BaseController
                     $allTasks[] = $taskData;
                 }
             } elseif ($assignment['request_type'] === 'id_request' || $assignment['request_type'] === 'replacement') {
-                $idRequest = $this->idRequestModel
-                    ->select('id_requests.*, students.student_no, students.first_name, students.last_name, students.campus_id, campuses.name as campus, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles, assigned_to.username as assigned_to_username, COALESCE(NULLIF(assigned_to.full_name, \'\'), assigned_to.username) as assigned_to_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_to.id) as assigned_to_roles')
-                    ->join('students', 'students.id = id_requests.student_id')
-                    ->join('campuses', 'campuses.id = students.campus_id')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->join('users assigned_to', 'assigned_to.id = ' . (int) ($assignment['assigned_to_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $idRequest = $details[$assignment['id']] ?? null;
                 
                 if ($idRequest) {
                     $taskData['request_no'] = $idRequest['reference_no'];

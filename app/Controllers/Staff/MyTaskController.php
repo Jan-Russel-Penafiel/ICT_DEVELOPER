@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Staff;
 
 use App\Controllers\BaseController;
+use App\Models\AssignmentDetails;
 use App\Models\CompletedIdRecordModel;
 use App\Models\IdRequestModel;
 use App\Models\RequestTypeModel;
@@ -72,7 +73,7 @@ final class MyTaskController extends BaseController
         if (! $canViewVisibleRequests && $pageView === 'visible') {
             return redirect()->to(site_url('staff/my-task'));
         }
-        $dateFilter = $this->request->getGet('date_filter') ?? 'all'; // all, weekly, monthly
+        $dateFilter = $this->request->getGet('date_filter') ?? 'all'; // all, daily, weekly, monthly
 
         // Get all task assignments for this staff member
         $builder = $this->assignmentModel
@@ -88,7 +89,8 @@ final class MyTaskController extends BaseController
         // Note: Date filtering is now handled client-side in JavaScript for better UX
         // Server-side filtering removed to allow instant filtering without page reload
 
-        $assignments = $builder->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+        $assignments = $pageView === 'visible' ? [] : $builder->orderBy('task_assignments.assigned_at', 'DESC')->findAll();
+        $details = (new AssignmentDetails())->forAssignments($assignments, $userId);
         $assignedIds = (new IdRequestModel())->forAssignments($assignments, $userId);
         $campusId = staff_campus_id();
 
@@ -101,10 +103,7 @@ final class MyTaskController extends BaseController
             $isCompleted = false;
             
             if ($assignment['request_type'] === 'repair_request') {
-                $repairRequest = $this->repairModel
-                    ->select('repair_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $repairRequest = $details[$assignment['id']] ?? null;
                 
                 if ($repairRequest) {
                     $taskData['request_no'] = $repairRequest['request_no'];
@@ -134,10 +133,7 @@ final class MyTaskController extends BaseController
                     $tasks[] = $taskData;
                 }
             } elseif ($assignment['request_type'] === 'institutional_email_request') {
-                $emailRequest = $this->institutionalEmailModel
-                    ->select('institutional_email_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $emailRequest = $details[$assignment['id']] ?? null;
 
                 if ($emailRequest) {
                     $taskData['request_no'] = $emailRequest['request_no'];
@@ -194,10 +190,7 @@ final class MyTaskController extends BaseController
                     }
                 }
             } elseif ($assignment['request_type'] === 'reset') {
-                $resetRequest = (new \App\Models\ResetRequestModel())
-                    ->select('reset_requests.*, assigned_by.username as assigned_by_username, COALESCE(NULLIF(assigned_by.full_name, \'\'), assigned_by.username) as assigned_by_full_name, (SELECT GROUP_CONCAT(agu.group SEPARATOR \',\') FROM auth_groups_users agu WHERE agu.user_id = assigned_by.id) as assigned_by_roles')
-                    ->join('users assigned_by', 'assigned_by.id = ' . (int) ($assignment['assigned_by_user_id'] ?? 0), 'left')
-                    ->find($assignment['request_id']);
+                $resetRequest = $details[$assignment['id']] ?? null;
 
                 if ($resetRequest) {
                     $taskData['request_no'] = $resetRequest['ref_no'];

@@ -1,10 +1,12 @@
-function initIdSheetRange(table, headings, offset, toolbar, address, activate) {
+function initIdSheetRange(table, headings, offset, toolbar, address, activate, excludeRow = () => {}) {
     const body = table.tBodies[0];
     let anchor = null;
     let end = null;
     let dragging = false;
     let wholeRows = true;
+    let ignoreClick = false;
     let marked = [];
+    let selectedCells = [];
     const classes = ['sheet-range', 'range-top', 'range-bottom', 'range-left', 'range-right', 'range-end', 'range-header'];
 
     function valid(cell) {
@@ -15,6 +17,7 @@ function initIdSheetRange(table, headings, offset, toolbar, address, activate) {
     function clear() {
         for (const element of marked) element.classList.remove(...classes);
         marked = [];
+        selectedCells = [];
         toolbar.setRange([]);
     }
 
@@ -60,10 +63,48 @@ function initIdSheetRange(table, headings, offset, toolbar, address, activate) {
                 cells.at(-1).classList.add('range-right');
             }
         }
+        selectedCells = cells;
         if (cells.length) {
             cells.at(-1).classList.add('range-end');
             address.textContent = name(cells[0]) + (cells.length > 1 ? ':' + name(cells.at(-1)) : '');
             toolbar.setRange(cells);
+        }
+    }
+
+    function showSelectedRows(cells) {
+        clear();
+        const rows = new Map();
+        for (const cell of cells) {
+            if (!rows.has(cell.parentElement)) rows.set(cell.parentElement, []);
+            rows.get(cell.parentElement).push(cell);
+        }
+        for (const [row, rowCells] of rows) {
+            mark(row.cells[0], 'range-header');
+            for (const cell of rowCells) mark(cell, 'sheet-range');
+            rowCells[0].classList.add('range-top', 'range-bottom', 'range-left');
+            rowCells.at(-1).classList.add('range-top', 'range-bottom', 'range-right');
+        }
+        selectedCells = cells;
+        anchor = cells[0];
+        end = cells.at(-1);
+        wholeRows = true;
+        address.textContent = 'Rows ' + [...rows.keys()].map(row => row.dataset.line).join(', ');
+        toolbar.setRange(cells);
+    }
+
+    function toggleRow(row) {
+        const selected = selectedCells.some(cell => cell.parentElement === row);
+        if (selected) excludeRow(row.dataset.line);
+        const next = selected
+            ? selectedCells.filter(cell => cell.parentElement !== row)
+            : [...selectedCells, ...[...row.cells].filter(valid)];
+        if (next.length) {
+            showSelectedRows(next);
+        } else {
+            clear();
+            anchor = null;
+            end = null;
+            address.textContent = '';
         }
     }
 
@@ -89,7 +130,19 @@ function initIdSheetRange(table, headings, offset, toolbar, address, activate) {
 
     body.addEventListener('pointerdown', event => {
         const cell = event.target.closest('td');
-        if (event.button !== 0 || event.pointerType === 'touch' || !valid(cell)) return;
+        const rowHeader = event.target.closest('th[scope="row"]');
+        const row = valid(cell) ? cell.parentElement
+            : rowHeader?.parentElement.parentElement === body && !rowHeader.parentElement.hidden
+                ? rowHeader.parentElement : null;
+        ignoreClick = false;
+        if (event.button !== 0 || event.pointerType === 'touch') return;
+        if (event.ctrlKey && anchor && wholeRows && selectedCells.length && row) {
+            event.preventDefault();
+            toggleRow(row);
+            ignoreClick = true;
+            return;
+        }
+        if (!valid(cell)) return;
         event.preventDefault();
         if (event.shiftKey && anchor) extend(cell);
         else activate(cell, !event.altKey);
@@ -102,10 +155,17 @@ function initIdSheetRange(table, headings, offset, toolbar, address, activate) {
         window.addEventListener(type, () => { dragging = false; });
     }
     body.addEventListener('click', event => {
+        if (ignoreClick) {
+            ignoreClick = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
         if (!valid(event.target.closest('td'))) return;
         if (event.shiftKey && anchor) extend(event.target.closest('td'));
         else if (!event.pointerType || event.pointerType === 'touch') activate(event.target.closest('td'), !event.altKey);
     });
+    body.addEventListener('keydown', () => { ignoreClick = false; }, true);
     function move(vertical, horizontal) {
         if (!end) return;
         let r = end.parentElement.sectionRowIndex + vertical;

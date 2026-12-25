@@ -1,5 +1,14 @@
 <IfModule mod_headers.c>
-    <FilesMatch "\.(?i:css|js|woff2?|png|jpg|jpeg|webp|svg|ico)$">
+    <FilesMatch "\.(?i:css|js|woff2?|png|jpg|jpeg|webp|avif|svg|ico)$">
         Header set Cache-Control "public, max-age=300"
     </FilesMatch>
+</IfModule>
+
+<IfModule mod_filter.c>
+    <IfModule mod_brotli.c>
+        AddOutputFilterByType BROTLI_COMPRESS text/css text/javascript application/javascript image/svg+xml
+    </IfModule>
+    <IfModule mod_deflate.c>
+        AddOutputFilterByType DEFLATE text/css text/javascript application/javascript image/svg+xml
+    </IfModule>
 </IfModule>

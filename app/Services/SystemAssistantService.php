@@ -248,7 +248,8 @@ final class SystemAssistantService
             ],
         ];
 
-        $results = [];
+        $queries = [];
+        $routes = [];
         foreach ($specifications as $specification) {
             $builder = $db->table($specification['table'] . ' r')
                 ->select('r.id, r.' . $specification['reference'] . ' AS reference, r.status, r.created_at')
@@ -275,16 +276,9 @@ final class SystemAssistantService
             };
             $this->applySearchTerms($builder, $specification['search_fields'], $terms, $flagFields, $categoryAliases);
 
-            foreach ($builder->orderBy('r.created_at', 'DESC')->get(20)->getResultArray() as $row) {
-                $results[] = [
-                    'id' => (int) $row['id'],
-                    'reference' => (string) $row['reference'],
-                    'type' => $specification['label'],
-                    'status' => (string) $row['status'],
-                    'date' => (string) ($row['created_at'] ?? ''),
-                    'href' => $this->resultUrl($specification['type'], (int) $row['id'], $isRequester, $isTriads, $specification['path']),
-                ];
-            }
+            $type = $specification['type'];
+            $routes[$type] = [$specification['label'], $specification['path']];
+            $queries[] = $this->searchBranch($builder, $type);
         }
 
         foreach ([
@@ -319,26 +313,38 @@ final class SystemAssistantService
                 'campuses.name',
             ], $terms, [], $categoryAliases);
 
-            foreach ($builder->orderBy('r.created_at', 'DESC')->get(20)->getResultArray() as $row) {
-                $type = $idType['type'] === 'replacement' ? 'replacement' : 'id_request';
-                $results[] = [
-                    'id' => (int) $row['id'],
-                    'reference' => (string) $row['reference'],
-                    'type' => $idType['label'],
-                    'status' => (string) $row['status'],
-                    'date' => (string) ($row['created_at'] ?? ''),
-                    'href' => $this->resultUrl($type, (int) $row['id'], $isRequester, $isTriads, 'staff/' . ($type === 'replacement' ? 'replacements' : 'ids')),
-                ];
-            }
+            $routes[$assignmentType] = [$idType['label'], 'staff/' . ($assignmentType === 'replacement' ? 'replacements' : 'ids')];
+            $queries[] = $this->searchBranch($builder, $assignmentType);
         }
 
-        usort($results, static fn (array $left, array $right): int => strcmp($right['date'], $left['date']));
+        $combined = array_shift($queries);
+        foreach ($queries as $branch) {
+            $combined->unionAll($branch);
+        }
 
-        return array_slice(array_map(static function (array $result): array {
-            unset($result['id']);
+        $rows = $db->newQuery()->fromSubquery($combined, 'matches_found')
+            ->orderBy('created_at', 'DESC')->orderBy('source_type')->orderBy('id', 'DESC')
+            ->get(25)->getResultArray();
+        $results = [];
+        foreach ($rows as $row) {
+            $type = $row['source_type'];
+            [$label, $path] = $routes[$type];
+            $results[] = [
+                'reference' => (string) $row['reference'],
+                'type' => $label,
+                'status' => (string) $row['status'],
+                'date' => (string) ($row['created_at'] ?? ''),
+                'href' => $this->resultUrl($type, (int) $row['id'], $isRequester, $isTriads, $path),
+            ];
+        }
 
-            return $result;
-        }, $results), 0, 25);
+        return $results;
+    }
+
+    private function searchBranch(BaseBuilder $builder, string $type): BaseBuilder
+    {
+        return $builder->select(db_connect()->escape($type) . ' AS source_type', false)
+            ->orderBy('r.created_at', 'DESC')->orderBy('r.id', 'DESC')->limit(20);
     }
 
     /**
@@ -354,6 +360,12 @@ final class SystemAssistantService
     ): void
     {
         foreach ($terms as $term) {
+            // A matching category already matches every record in this scoped branch.
+            foreach ($categoryAliases as $alias) {
+                if (str_contains($alias, $term)) {
+                    continue 2;
+                }
+            }
             $builder->groupStart();
             foreach ($fields as $index => $field) {
                 if ($index === 0) {
@@ -366,12 +378,6 @@ final class SystemAssistantService
             foreach ($flagFields as $label => $field) {
                 if (str_contains($label, $term)) {
                     $builder->orWhere($field, 1);
-                }
-            }
-            foreach ($categoryAliases as $alias) {
-                if (str_contains($alias, $term)) {
-                    $builder->orWhere('r.id >', 0);
-                    break;
                 }
             }
             $builder->groupEnd();

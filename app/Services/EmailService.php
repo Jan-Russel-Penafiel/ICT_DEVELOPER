@@ -16,9 +16,9 @@ final class EmailService
 {
     private EmailConfig $config;
 
-    public function __construct()
+    public function __construct(?EmailConfig $config = null)
     {
-        $this->config = config('Email');
+        $this->config = $config ?? config('Email');
     }
 
     /**
@@ -143,6 +143,25 @@ final class EmailService
         <p><strong>Request number:</strong> {$requestNo}</p>
         <p><strong>Status:</strong> {$fromStatus} &rarr; <strong>{$toStatus}</strong></p>
         <p>This is an automated notification from SKSU ICT Service Management System. Do not reply to this email.</p>
+    </div>
+</body>
+</html>
+HTML;
+
+        return $this->sendEmail($recipientEmail, $subject, $message);
+    }
+
+    public function sendWrongInputNotification(string $recipientEmail): bool
+    {
+        $subject = 'Action needed: Student ID information';
+        $message = <<<'HTML'
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <p>Hello,</p>
+        <p>We found an issue with the student number in your ID record (it may be missing, invalid, or duplicated). Please contact your campus ID office to verify and correct your information. If you believe this notice is in error, please contact the ID office.</p>
+        <p>SKSU ICT</p>
     </div>
 </body>
 </html>
@@ -548,27 +567,41 @@ HTML;
      */
     public function isConfigured(): bool
     {
-        return !empty($this->config->SMTPHost) 
-            && !empty($this->config->SMTPUser) 
-            && !empty($this->config->SMTPPass)
-            && $this->config->SMTPUser !== 'your-email@gmail.com'
-            && $this->config->SMTPPass !== 'your-app-password-here';
+        return $this->getConfigurationStatus()['configured'];
     }
 
-    /**
-     * Get configuration status with details
-     */
+    public function checkSmtpConnection(): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+
+        try {
+            $mail = $this->createMailer();
+
+            return $mail->smtpConnect();
+        } catch (Exception) {
+            return false;
+        } finally {
+            if (isset($mail)) {
+                $mail->smtpClose();
+            }
+        }
+    }
+
     public function getConfigurationStatus(): array
     {
-        $status = [
-            'configured' => $this->isConfigured(),
-            'checks' => [
-                'smtp_host' => !empty($this->config->SMTPHost),
-                'smtp_user' => !empty($this->config->SMTPUser) && $this->config->SMTPUser !== 'your-email@gmail.com',
-                'smtp_pass' => !empty($this->config->SMTPPass) && $this->config->SMTPPass !== 'your-app-password-here',
-                'from_email' => !empty($this->config->fromEmail),
-                'from_name' => !empty($this->config->fromName),
-            ],
+        $checks = [
+            'smtp_host' => trim($this->config->SMTPHost) !== '',
+            'smtp_port' => $this->config->SMTPPort > 0 && $this->config->SMTPPort <= 65535,
+            'smtp_user' => ! in_array(trim($this->config->SMTPUser), ['', 'your-email@gmail.com'], true),
+            'smtp_pass' => ! in_array(trim($this->config->SMTPPass), ['', 'your-app-password-here'], true),
+            'from_email' => filter_var($this->config->fromEmail, FILTER_VALIDATE_EMAIL) !== false,
+        ];
+
+        return [
+            'configured' => ! in_array(false, $checks, true),
+            'checks' => $checks + ['from_name' => trim($this->config->fromName) !== ''],
             'config' => [
                 'smtp_host' => $this->config->SMTPHost,
                 'smtp_port' => $this->config->SMTPPort,
@@ -578,7 +611,5 @@ HTML;
                 'from_name' => $this->config->fromName,
             ]
         ];
-
-        return $status;
     }
 }

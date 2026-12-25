@@ -91,7 +91,7 @@ class Filters extends BaseFilters
             // 'honeypot',
             'securityheaders',
             'activitylog' => ['except' => [
-                'login', 'login/*', 'logout', 'auth/google', 'auth/google/*',
+                'health/live', 'health/ready', 'login', 'login/*', 'logout', 'auth/google', 'auth/google/*',
                 'client/activity-logs', 'staff/activity-logs',
                 'client/notifications/unread-count', 'client/notifications/recent',
                 'staff/notifications/unread-count', 'staff/notifications/recent',

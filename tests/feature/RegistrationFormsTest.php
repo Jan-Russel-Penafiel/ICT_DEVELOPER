@@ -1048,6 +1048,9 @@ final class RegistrationFormsTest extends CIUnitTestCase
         self::assertStringContainsString('Allow Google Sheets editing', $html);
         self::assertStringNotContainsString('id-sheet-permission', $html);
         self::assertStringNotContainsString('Enable editing', $html);
+        self::assertStringNotContainsString('Import released IDs into Completed Tasks', $html);
+        self::assertStringNotContainsString('data-create', $html);
+        self::assertStringNotContainsString('id-create', $html);
         $this->assertSheetToolbar($html);
         self::assertStringContainsString('class="sheet-sort"', $html);
         self::assertStringNotContainsString('data-edit-cell', $html);
@@ -1114,6 +1117,10 @@ final class RegistrationFormsTest extends CIUnitTestCase
             'requests' => [], 'campuses' => [], 'registrationLinks' => [],
         ]);
         self::assertStringContainsString('id-requests-table', $queue);
+        self::assertStringContainsString('ID Management', $queue);
+        self::assertStringNotContainsString('id-create', $queue);
+        self::assertStringNotContainsString('data-create', $queue);
+        self::assertStringNotContainsString('Import released IDs into Completed Tasks', $queue);
         $this->assertSheetToolbar($queue);
         self::assertStringContainsString('data-sheet-tab="0"', $queue);
         self::assertStringContainsString('data-sheet-tab="9"', $queue);
@@ -1128,7 +1135,7 @@ final class RegistrationFormsTest extends CIUnitTestCase
         self::assertSame(0, $xpath->query('//*[@class="sheet-menubar"]//input[@type="color"]')->length);
         foreach (['color', 'backgroundColor'] as $tool) {
             $options = $xpath->query('//select[@data-tool="' . $tool . '"]/option');
-            self::assertSame(['#87ceeb', '#ffff00'], array_map(static fn ($option) => $option->getAttribute('value'), iterator_to_array($options)));
+            self::assertSame(['#87ceeb', '#ffff00', '#ffffff'], array_map(static fn ($option) => $option->getAttribute('value'), iterator_to_array($options)));
         }
         self::assertSame(1, $xpath->query('//*[@class="sheet-legend"]')->length);
         self::assertSame(1, $xpath->query(
@@ -1176,7 +1183,7 @@ final class RegistrationFormsTest extends CIUnitTestCase
     }
 
     #[DataProvider('queueRoles')]
-    public function testEveryQueueRoleCanSeeAnotherStaffMembersPrintHistoryAndSaveSheetData(string $role): void
+    public function testEveryQueueRoleCanSeeAnotherStaffMembersPrintHistoryButCannotChangeTheirStatus(string $role): void
     {
         $this->signIn($role);
         $db = db_connect();
@@ -1213,6 +1220,8 @@ final class RegistrationFormsTest extends CIUnitTestCase
         $page->initController(service('request'), service('response'), service('logger'));
         $html = $page->index();
         self::assertStringContainsString('Save to Google Sheets', $html);
+        self::assertStringContainsString('data-wrong-input-action', $html);
+        self::assertStringContainsString('data-wrong-input-url', $html);
         self::assertStringContainsString('data-can-highlight', $html);
         $document = new DOMDocument();
         $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -1221,7 +1230,7 @@ final class RegistrationFormsTest extends CIUnitTestCase
         self::assertSame(1, $xpath->query($dialog . '/header[@class="modal-header"]/button[@data-modal-close]')->length);
         $form = $dialog . '/div[@class="modal-body"]/form[@class="grid"]';
         $options = $xpath->query($form . '//select[@data-save-color][@required]/option');
-        self::assertSame(['', '#87ceeb', '#ffff00'], array_map(static fn ($option) => $option->getAttribute('value'), iterator_to_array($options)));
+        self::assertSame(['', '#87ceeb', '#ffff00', '#ffffff'], array_map(static fn ($option) => $option->getAttribute('value'), iterator_to_array($options)));
         self::assertSame(1, $xpath->query($form . '/div[@class="modal-footer full"]/button[@data-modal-close]')->length);
         self::assertSame(1, $xpath->query($form . '/div[@class="modal-footer full"]/button[@type="submit"]')->length);
         self::assertStringContainsString('data-editable', $html);
@@ -1238,17 +1247,13 @@ final class RegistrationFormsTest extends CIUnitTestCase
         $editor = new \App\Controllers\Staff\IdSheetController(sheets: $sheets);
         $editor->initController($request, service('response'), service('logger'));
         $response = $editor->edit();
-        self::assertSame(200, $response->getStatusCode(), $response->getBody());
-        $updates = array_column(json_decode((string) $handler->getLastRequest()->getBody(), true)['requests'], 'updateCells');
-        self::assertSame('Jane', $updates[0]['rows'][0]['values'][0]['userEnteredValue']['stringValue']);
-        self::assertSame('Printed', $updates[1]['rows'][0]['values'][0]['userEnteredValue']['stringValue']);
-        self::assertSame(5, (int) $db->table('id_sheet_statuses')->get()->getRowArray()['changed_by']);
+        self::assertSame(422, $response->getStatusCode(), $response->getBody());
+        self::assertStringContainsString('staff member who set the current print status', $response->getBody());
+        $status = $db->table('id_sheet_statuses')->where('student_no', '001-23')->get()->getRowArray();
+        self::assertSame('ready_to_print', $status['status']);
+        self::assertSame(6, (int) $status['changed_by']);
         self::assertSame(1, $db->table('id_sheet_statuses')->countAllResults());
-        $values[1][4] = 'Jane';
-        $values[1][6] = 'Printed';
-        $handler->append($this->tabsResponse(), new Response(200, [], json_encode(['values' => $values])));
-        $otherWindow = $sheets->preview(['linkId' => 2] + $source, 2, 'test-only');
-        self::assertSame(staff_account_label(['full_name' => 'Current Staff', 'roles' => $role]), $otherWindow['rows'][2]['status_by']);
+        self::assertSame(1, $handler->count(), 'A rejected status change must not write to Google Sheets.');
     }
 
     #[DataProvider('queueRoles')]
@@ -1630,7 +1635,7 @@ final class RegistrationFormsTest extends CIUnitTestCase
             $updates = array_column($writes, 'updateCells');
             foreach ($updates as $update) {
                 $cell = $update['rows'][0]['values'][0];
-                if (isset($cell['userEnteredValue'])) {
+                if (array_key_exists('userEnteredValue', $cell)) {
                     self::assertSame(6, $update['start']['columnIndex']);
                     if ($update['start']['rowIndex'] === 1) {
                         self::assertTrue($cell['userEnteredFormat']['textFormat']['bold']);
@@ -1638,7 +1643,7 @@ final class RegistrationFormsTest extends CIUnitTestCase
                         self::assertSame(strtolower($color), \App\Services\IdSheetFormat::read($cell['userEnteredFormat'])['backgroundColor']);
                         self::assertSame(1, substr_count($update['fields'], 'backgroundColorStyle'));
                     }
-                    $values[$update['start']['rowIndex']][6] = $cell['userEnteredValue']['stringValue'];
+                    $values[$update['start']['rowIndex']][6] = $cell['userEnteredValue']['stringValue'] ?? '';
                 }
             }
 
@@ -1673,6 +1678,16 @@ final class RegistrationFormsTest extends CIUnitTestCase
         $printed = $save('#ffff00');
         self::assertSame('Test Printer (ICT Staff)', $printed['rows'][3]['status_by']);
         self::assertNotEmpty($printed['rows'][2]['status_at']);
+        $writeAttempted = false;
+        try {
+            \App\Services\IdPrintStatus::save($printed, [2 => 'ready_to_print'], 6, static function () use (&$writeAttempted): void {
+                $writeAttempted = true;
+            });
+            self::fail('A different staff member changed the current print status.');
+        } catch (DomainException $error) {
+            self::assertStringContainsString('staff member who set the current print status', $error->getMessage());
+        }
+        self::assertFalse($writeAttempted);
         \App\Services\IdPrintStatus::save($printed, [2 => 'printed'], 6, static fn () => null);
         self::assertSame(2, $history->countForUser(5, 2));
         self::assertSame(0, $history->countForUser(6, 2));
@@ -1697,6 +1712,50 @@ final class RegistrationFormsTest extends CIUnitTestCase
         self::assertNull(\App\Services\IdPrintStatus::printTab($target, $located['link'], 'different_file', $tabs));
         self::assertNull(\App\Services\IdPrintStatus::printTab($target, $located['link'], $source['sheet'], [9 => "IDs '26"]));
         $this->get('staff/my-task')->assertDontSee('ID-PRINT-');
+        $save('#ffffff');
+        self::assertSame(['STATUS', '', ''], array_column($values, 6));
+        self::assertSame(0, $history->countForUser(5, 2));
+        self::assertSame(6, $db->table('status_logs')->countAllResults());
+        $clearRequests = json_decode((string) $handler->getLastRequest()->getBody(), true)['requests'];
+        $clearCell = array_values(array_filter(array_column($clearRequests, 'updateCells'), static fn ($update) =>
+            $update['start']['rowIndex'] === 1 && $update['start']['columnIndex'] === 6))[0];
+        self::assertNull($clearCell['rows'][0]['values'][0]['userEnteredValue']);
+        self::assertSame('#ffffff', \App\Services\IdSheetFormat::read($clearCell['rows'][0]['values'][0]['userEnteredFormat'])['backgroundColor']);
+        $statuses = $db->table('id_sheet_statuses')->orderBy('student_no')->get()->getResultArray();
+        self::assertSame(['cleared', 'cleared'], array_column($statuses, 'status'));
+    }
+
+    public function testIdRequestStatusChangesBelongToTheCurrentSetterOrAssignedStaff(): void
+    {
+        $db = db_connect();
+        $requestId = 7001;
+        $db->table('status_logs')->insert([
+            'entity_type' => 'id_request', 'entity_id' => $requestId, 'from_status' => null,
+            'to_status' => 'submitted', 'user_id' => null,
+        ]);
+        $service = new IdManagementService();
+        $ownerGuard = new \ReflectionMethod(IdManagementService::class, 'assertStatusOwner');
+        $ownerGuard->setAccessible(true);
+
+        try {
+            $ownerGuard->invoke($service, ['id' => $requestId, 'status' => 'submitted'], 6, false);
+            self::fail('A non-assigned staff member made the first status change.');
+        } catch (RuntimeException $error) {
+            self::assertStringContainsString('currently assigned staff member', $error->getMessage());
+        }
+        $ownerGuard->invoke($service, ['id' => $requestId, 'status' => 'submitted'], 5, true);
+
+        $db->table('status_logs')->insert([
+            'entity_type' => 'id_request', 'entity_id' => $requestId, 'from_status' => 'submitted',
+            'to_status' => 'verified', 'user_id' => 5,
+        ]);
+        try {
+            $ownerGuard->invoke($service, ['id' => $requestId, 'status' => 'verified'], 6, true);
+            self::fail('A different staff member changed a status set by another staff member.');
+        } catch (RuntimeException $error) {
+            self::assertStringContainsString('staff member who set this request status', $error->getMessage());
+        }
+        $ownerGuard->invoke($service, ['id' => $requestId, 'status' => 'verified'], 5, false);
     }
 
     public function testPrintReferenceOpensVerifiedTabOrFallsBackToOwnHistory(): void
@@ -1791,6 +1850,81 @@ final class RegistrationFormsTest extends CIUnitTestCase
         self::assertSame([], \App\Services\IdPrintStatus::changes([
             ['line' => 2, 'format' => ['color' => '#ffff00', 'backgroundColor' => '#ffcc00']],
         ], [2 => $row]));
+        self::assertSame([2 => true, 3 => true, 4 => true, 5 => true], \App\Services\IdPrintStatus::invalidStudentNumberRows([
+            2 => ['student_no' => 'ID-1'],
+            3 => ['student_no' => ''],
+            4 => ['student_no' => 'NO-DIGITS'],
+            5 => ['student_no' => 'id-1'],
+            6 => ['student_no' => '2027/003'],
+        ]));
+    }
+
+    public function testPrintStatusErrorExplainsWhyTheStudentNumberIsInvalid(): void
+    {
+        $change = ['line' => 114, 'field' => 'student_no', 'format' => ['backgroundColor' => '#ffff00']];
+        $cases = [
+            [[114 => ['student_no' => '']], 'Row 114 has a blank student number.'],
+            [[114 => ['student_no' => 'NO-DIGITS']], 'Row 114 has an invalid student number format. Start with a letter or digit, include at least one digit, and use only letters, digits, spaces, periods, slashes, underscores, or hyphens.'],
+            [[114 => ['student_no' => str_repeat('1', 51)]], 'Row 114 has a student number longer than the 50-character limit.'],
+            [
+                [70 => ['student_no' => '26812'], 114 => ['student_no' => '26812']],
+                'Row 114 has a duplicate student number; the same number also appears in row 70.',
+            ],
+        ];
+
+        foreach ($cases as [$rows, $expected]) {
+            try {
+                \App\Services\IdPrintStatus::changes([$change], $rows);
+                self::fail('An invalid student number was accepted for print status.');
+            } catch (DomainException $error) {
+                self::assertSame($expected, $error->getMessage());
+            }
+        }
+    }
+
+    public function testWrongStudentNumberActionQueuesNoticeToTheRowEmail(): void
+    {
+        $this->signIn('ict');
+        $db = db_connect();
+        $db->table('staff_profiles')->insert(['user_id' => 5, 'campus_id' => 2]);
+        $source = ['linkId' => 1, 'sheet' => 'test_sheet_123', 'tab' => 'Roster'];
+        $this->mockSheetSession($source, true);
+        $values = [
+            ['CAMPUS', 'ID NUMBER', 'LASTNAME', 'COURSE', 'FIRST NAME', 'CONTACT NUMBER', 'EMAIL ADDRESS'],
+            ['MAIN', 'NO-DIGITS', 'Reyes', 'BSIT', 'Jan', '09123456789', 'student@example.test'],
+        ];
+        $read = static fn () => new Response(200, [], json_encode(['values' => $values]));
+        $handler = new MockHandler([
+            $this->tabsResponse(), $read(), $this->tabsResponse(), $read(),
+        ]);
+        $sheets = new \App\Services\GoogleIdSheet(new Client(['handler' => $handler]));
+        $preview = $sheets->preview($source, 2, 'test-only');
+        self::assertTrue($preview['rows'][2]['wrong_input']);
+        session()->set('id_sheet_preview', $preview['fingerprint']);
+        $db->query('CREATE TABLE ' . $db->prefixTable('email_notification_queue') . ' (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NULL, recipient_email TEXT NULL,
+            recipient_name TEXT NULL, notification_type TEXT NOT NULL, payload TEXT NOT NULL,
+            status TEXT NOT NULL, attempts INTEGER NOT NULL, available_at TEXT NOT NULL,
+            reserved_at TEXT NULL, sent_at TEXT NULL, last_error TEXT NULL, created_at TEXT NULL, updated_at TEXT NULL
+        )');
+        try {
+            $request = $this->createMock(\CodeIgniter\HTTP\IncomingRequest::class);
+            $request->method('getPost')->willReturnCallback(static fn ($key) => match ($key) {
+                'line' => '2', 'preview' => $preview['fingerprint'], default => null,
+            });
+            $controller = new \App\Controllers\Staff\IdSheetController(sheets: $sheets);
+            $controller->initController($request, service('response'), service('logger'));
+            $response = $controller->sendWrongInput();
+
+            self::assertSame(200, $response->getStatusCode());
+            self::assertTrue(json_decode($response->getBody(), true)['success']);
+            $job = $db->table('email_notification_queue')->get()->getRowArray();
+            self::assertSame('student@example.test', $job['recipient_email']);
+            self::assertSame('wrong_input', $job['notification_type']);
+            self::assertSame('pending', $job['status']);
+        } finally {
+            $db->query('DROP TABLE IF EXISTS ' . $db->prefixTable('email_notification_queue'));
+        }
     }
 
     public function testReadySheetDetailsReadOnlyMatchingStudentAndFallBackToSavedData(): void
@@ -1969,9 +2103,12 @@ final class RegistrationFormsTest extends CIUnitTestCase
     {
         $this->signIn('staff');
         $this->get('staff/my-task/completed-ids/template')->assertRedirect();
-        foreach (['staff/my-task/completed-ids', 'staff/links/1/refresh', 'staff/ids/google/connect', 'staff/ids/google/import'] as $path) {
+        foreach (['staff/my-task/completed-ids', 'staff/links/1/refresh', 'staff/ids/google/connect'] as $path) {
             $this->withHeaders([csrf_header() => csrf_hash()])->post($path)->assertRedirect();
         }
+        $postRoutes = array_keys(service('routes')->loadRoutes()->getRoutes('POST'));
+        self::assertNotContains('staff/ids', $postRoutes);
+        self::assertNotContains('staff/ids/google/import', $postRoutes);
         self::assertSame(0, db_connect()->table('students')->countAllResults());
     }
 }

@@ -242,6 +242,18 @@ final class RequestCatalogTest extends CIUnitTestCase
         self::assertNull(auth()->getProvider()->findById(6));
     }
 
+    public function testSubmitRequestHandlesIncompleteCatalog(): void
+    {
+        $html = view('public/id', [
+            'requestChoices' => ['track' => 'Request tracking'],
+            'activeRequest' => 'repair',
+        ]);
+
+        self::assertStringContainsString('<option value="track"', $html);
+        self::assertStringNotContainsString('<option value="repair"', $html);
+        self::assertStringContainsString('data-request-panel="repair" hidden', $html);
+    }
+
     public function testSubmitRequestShowsCurrentCatalogAndSelectedService(): void
     {
         $db = db_connect();

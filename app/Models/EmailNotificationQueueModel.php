@@ -59,6 +59,27 @@ final class EmailNotificationQueueModel extends BaseIctModel
         return $id === false ? false : (int) $id;
     }
 
+    public function enqueueWrongInput(string $recipientEmail): int|false
+    {
+        $recipientEmail = trim($recipientEmail);
+        if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException('A valid student email address is required.');
+        }
+
+        $id = $this->insert([
+            'user_id' => null,
+            'recipient_email' => $recipientEmail,
+            'recipient_name' => '',
+            'notification_type' => 'wrong_input',
+            'payload' => '{}',
+            'status' => 'pending',
+            'attempts' => 0,
+            'available_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $id === false ? false : (int) $id;
+    }
+
     /**
      * Atomically reserve the next available job for one worker.
      */

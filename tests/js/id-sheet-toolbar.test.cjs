@@ -180,3 +180,25 @@ test('a range highlight changes only the fill of mapped cells and undoes as one 
     controls.redo.run();
     assert.equal(cells[3].style.backgroundColor, '#abcdff');
 });
+
+test('excluding a row drops draft print colors but keeps confirmed formats and other undoable edits', () => {
+    const {row, controls, toolbar} = openSheet();
+    const cell = row(3, 0, '2');
+    toolbar.receive({3: {year_level: {backgroundColor: '#87ceeb', bold: true}}});
+    toolbar.onFormat(() => {});
+    toolbar.select(cell);
+    toolbar.setRange([cell]);
+    controls.backgroundColor.value = '#ffff00';
+    controls.backgroundColor.run();
+    controls.italic.run();
+
+    toolbar.excludeRows(['3']);
+
+    assert.equal(cell.style.backgroundColor, '#87ceeb');
+    assert.equal(cell.style.fontWeight, 'bold');
+    assert.equal(cell.style.fontStyle, 'italic');
+    assert.equal(controls.undo.disabled, false);
+    controls.undo.run();
+    assert.equal(cell.style.fontStyle, '');
+    assert.equal(cell.style.backgroundColor, '#87ceeb');
+});

@@ -134,6 +134,7 @@ final class IdManagementService
         $isAssignedHighRiskSupervisor = $supervisorAssignment !== null
             && (int) $supervisorAssignment['assigned_to_user_id'] === $userId
             && strtolower((string) ($supervisorAssignment['risk_level'] ?? '')) === 'high';
+        $this->assertStatusOwner($request, $userId, $isAssignedStaff);
 
         if ($user !== null && $user->inGroup('chief_ict', 'chief_mis', 'mit_chairperson', 'mis_chairperson')) {
             if (! $isAssignedHighRiskSupervisor) {
@@ -271,11 +272,17 @@ final class IdManagementService
                 ->first();
             if ($request !== null) {
                 $id = (int) $request['id'];
-                $this->requests->update($id, [
+                $assignment = (new \App\Models\TaskAssignmentModel())->getCurrentAssignment($id, 'replacement', 'staff');
+                $isAssignedStaff = $assignment !== null
+                    && (int) $assignment['assigned_to_user_id'] === $userId;
+                $this->assertStatusOwner($request, $userId, $isAssignedStaff);
+                if (! $this->requests->where('status', $request['status'])->where('deleted_at', null)->update($id, [
                     'status' => 'paid',
                     'or_number' => $orNumber,
                     'paid_at' => $now,
-                ]);
+                ]) || $db->affectedRows() !== 1) {
+                    throw new RuntimeException('This request changed. Refresh the queue before recording payment.');
+                }
             } else {
                 $activePaid = $this->requests->where('student_id', $student['id'])
                     ->where('type', 'replacement')
@@ -334,12 +341,19 @@ final class IdManagementService
             if (! in_array($currentStatus, ['submitted', 'processing', 'needs_correction'], true)) {
                 throw new RuntimeException('Only pending replacement requests can be marked as paid.');
             }
+            $request['status'] = $currentStatus;
+            $assignment = (new \App\Models\TaskAssignmentModel())->getCurrentAssignment($id, 'replacement', 'staff');
+            $isAssignedStaff = $assignment !== null
+                && (int) $assignment['assigned_to_user_id'] === $userId;
+            $this->assertStatusOwner($request, $userId, $isAssignedStaff);
 
-            $this->requests->update($id, [
+            if (! $this->requests->where('status', $currentStatus)->where('deleted_at', null)->update($id, [
                 'status' => 'paid',
                 'or_number' => $orNumber,
                 'paid_at' => $now,
-            ]);
+            ]) || $db->affectedRows() !== 1) {
+                throw new RuntimeException('This request changed. Refresh the queue before recording payment.');
+            }
 
             $this->statusLogs->record('id_request', $id, 'paid', (string) $locked['status'], $userId);
 
@@ -390,6 +404,26 @@ final class IdManagementService
             ],
             $requestType
         );
+    }
+
+    private function assertStatusOwner(array $request, ?int $userId, bool $isAssignedStaff): void
+    {
+        $latest = $this->statusLogs->latestForEntity('id_request', (int) $request['id']);
+        if (
+            $latest !== null
+            && strtolower((string) $latest['to_status']) === strtolower((string) $request['status'])
+            && $latest['user_id'] !== null
+        ) {
+            if ($userId === null || (int) $latest['user_id'] !== $userId) {
+                throw new RuntimeException('Only the staff member who set this request status can change it.');
+            }
+
+            return;
+        }
+
+        if (! $isAssignedStaff) {
+            throw new RuntimeException('Only the currently assigned staff member can make the first status change.');
+        }
     }
 
     private function generateOfficialReceiptNumber(): string

@@ -92,7 +92,7 @@ $choice = static function (string $key, string $label, array $options) use ($ico
                 <?php if ($tool === 'color'): ?><span aria-hidden="true">A</span><?php else: $icon('fill'); endif ?>
                 <select data-tool="<?= $tool ?>" aria-label="<?= $title ?>">
                     <?php foreach (\App\Services\IdPrintStatus::COLORS as $color => $status): ?>
-                        <option value="<?= $color ?>"><?= $status === 'printed' ? 'Yellow' : 'Sky Blue' ?><?= $tool === 'backgroundColor' ? ' – ' . esc(\App\Services\IdPrintStatus::LABELS[$status]) : '' ?></option>
+                        <option value="<?= $color ?>"><?= $status === 'printed' ? 'Yellow' : ($status === 'clear' ? 'White' : 'Sky Blue') ?><?= $tool === 'backgroundColor' ? ' – ' . esc(\App\Services\IdPrintStatus::LABELS[$status]) : '' ?></option>
                     <?php endforeach ?>
                 </select>
             </label>

@@ -23,43 +23,47 @@ final class DashboardRequestModel
     {
         $db = db_connect();
         $totals = ['open' => 0, 'closed' => 0];
-        $categories = [];
-        $recent = [];
+        $counts = $recent = null;
+        $open = array_fill_keys(array_keys(self::SOURCES), 0);
 
-        foreach (self::SOURCES as $type => [$table, $reference, $label, $closedStatuses]) {
+        foreach (self::SOURCES as $type => [$table, $reference]) {
             $requests = $this->scopedRequests($db, $table, $type, $userId, $role);
-            $open = 0;
-            $statusCounts = (clone $requests)->select('status')
+            $source = $db->escape($type) . ' AS source_type';
+            $statusCounts = (clone $requests)->select($source, false)->select('status')
                 ->selectCount('id', 'total')
-                ->groupBy('status')
-                ->get()
-                ->getResultArray();
+                ->groupBy('status');
+            $counts = $counts === null ? $statusCounts : $counts->unionAll($statusCounts);
 
-            foreach ($statusCounts as $status) {
-                $count = (int) $status['total'];
-                if (in_array(strtolower((string) $status['status']), $closedStatuses, true)) {
-                    $totals['closed'] += $count;
-                } else {
-                    $open += $count;
-                }
-            }
-
-            $totals['open'] += $open;
-            $categories[] = ['label' => $label, 'open' => $open];
-
-            $rows = $requests->select($reference . ' AS reference, status')
+            // Limit each scoped source before merging so the final sort has at most 30 rows.
+            $rows = $requests->select($source, false)->select($reference . ' AS reference, status')
                 ->select('COALESCE(updated_at, created_at) AS changed_at', false)
                 ->orderBy('changed_at', 'DESC')
                 ->orderBy('id', 'DESC')
-                ->limit(self::RECENT_LIMIT)
-                ->get()
-                ->getResultArray();
+                ->limit(self::RECENT_LIMIT);
+            $recent = $recent === null ? $rows : $recent->unionAll($rows);
+        }
 
-            foreach ($rows as $row) {
-                $recent[] = $row + ['label' => $label];
+        foreach ($counts->get()->getResultArray() as $row) {
+            $type = $row['source_type'];
+            $count = (int) $row['total'];
+            if (in_array(strtolower((string) $row['status']), self::SOURCES[$type][3], true)) {
+                $totals['closed'] += $count;
+            } else {
+                $open[$type] += $count;
             }
         }
 
+        $totals['open'] = array_sum($open);
+        $categories = [];
+        foreach ($open as $type => $count) {
+            $categories[] = ['label' => self::SOURCES[$type][2], 'open' => $count];
+        }
+        $recent = array_map(static function (array $row): array {
+            $row['label'] = self::SOURCES[$row['source_type']][2];
+            unset($row['source_type']);
+
+            return $row;
+        }, $recent->get()->getResultArray());
         usort($recent, static fn (array $a, array $b): int => strcmp((string) $b['changed_at'], (string) $a['changed_at']));
 
         return [

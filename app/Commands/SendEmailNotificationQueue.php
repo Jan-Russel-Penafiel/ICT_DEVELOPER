@@ -90,6 +90,15 @@ class SendEmailNotificationQueue extends BaseCommand
         }
 
         $emailService = new EmailService();
+        if ($job['notification_type'] === 'wrong_input') {
+            $recipientEmail = trim((string) ($job['recipient_email'] ?? ''));
+            if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
+                throw new RuntimeException('Wrong-input email notification has no valid recipient address.');
+            }
+
+            return $emailService->sendWrongInputNotification($recipientEmail);
+        }
+
         if ($job['notification_type'] === 'requester_status_update') {
             $recipientEmail = trim((string) ($job['recipient_email'] ?? ''));
             if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {

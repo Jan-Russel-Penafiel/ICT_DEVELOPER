@@ -32,12 +32,13 @@ final class AuthGroupsTest extends CIUnitTestCase
         }
     }
 
-    public function testIdStaffCanViewRepairsWithoutRepairMutationPermissions(): void
+    public function testIdStaffCanUpdateAssignedRepairsWithoutManagementOrDeletePermissions(): void
     {
         $authGroups = new AuthGroups();
 
         $this->assertContains('repairs.view', $authGroups->matrix['id_staff']);
-        $this->assertNotContains('repairs.update', $authGroups->matrix['id_staff']);
+        $this->assertContains('repairs.update', $authGroups->matrix['id_staff']);
+        $this->assertNotContains('repairs.manage', $authGroups->matrix['id_staff']);
         $this->assertNotContains('repairs.delete', $authGroups->matrix['id_staff']);
     }
 

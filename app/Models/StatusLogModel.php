@@ -30,6 +30,15 @@ final class StatusLogModel extends BaseIctModel
             ->findAll();
     }
 
+    public function latestForEntity(string $entityType, int $entityId): ?array
+    {
+        return $this->select('id, to_status, user_id')
+            ->where('entity_type', $entityType)
+            ->where('entity_id', $entityId)
+            ->orderBy('id', 'DESC')
+            ->first();
+    }
+
     public function idPrintAuthors(array $ids): array
     {
         if (! $ids) {

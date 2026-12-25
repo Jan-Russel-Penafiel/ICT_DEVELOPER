@@ -1,0 +1,25 @@
+# Optional, dedicated cache network. Only the app can reach this unpublished service.
+services:
+  app:
+    environment:
+      ICT_REDIS_HOST: redis
+      ICT_REDIS_PORT: "6379"
+      ICT_REDIS_PASSWORD: "${ICT_REDIS_PASSWORD:?Set a random hex ICT_REDIS_PASSWORD}"
+    networks: [default, directory]
+  redis:
+    image: redis:7.4-alpine
+    user: redis
+    environment:
+      ICT_REDIS_PASSWORD: "${ICT_REDIS_PASSWORD:?Set a random hex ICT_REDIS_PASSWORD}"
+    networks: [directory]
+    restart: unless-stopped
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$ICT_REDIS_PASSWORD" in *[!a-fA-F0-9]*|'') exit 1;; esac
+        test "$${#ICT_REDIS_PASSWORD}" -ge 32
+        printf 'requirepass %s\n' "$$ICT_REDIS_PASSWORD" | exec redis-server - --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+networks:
+  directory:
+    internal: true

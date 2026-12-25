@@ -141,13 +141,13 @@ $editor = staff_can(...\App\Services\GoogleIdAccess::EDIT_GROUPS);
     $campusName = array_column($registrationLinks, 'campus', 'id')[$source['linkId']] ?? '';
     ?>
     <section class="table-workspace id-sheet" data-window="<?= (int) $source['linkId'] ?>"
-             data-sync-url="<?= site_url('staff/ids/google/sync') ?>" data-scope="<?= esc($preview['scope']) ?>"
+         data-sync-url="<?= site_url('staff/ids/google/sync') ?>" <?= $sheetEditing ? 'data-wrong-input-url="' . esc(site_url('staff/ids/google/wrong-input'), 'attr') . '"' : '' ?> data-scope="<?= esc($preview['scope']) ?>"
              data-preview="<?= esc($preview['fingerprint']) ?>">
         <header class="table-toolbar">
             <div class="table-title">
-                <h2><?= esc($campusName) ?> · <?= esc(($preview['title'] ?? '') ?: 'Google Sheets') ?> · <?= esc($activeTab) ?></h2>
-                <span class="table-count"><?= $total ?> campus rows</span>
-                <span class="sheet-live" data-live role="status">Connecting…</span>
+                <h2><?= esc($campusName) ?></h2>
+                <span class="table-count" data-sheet-row-count aria-label="<?= $total ?> campus rows"><?= $total ?> rows</span>
+                <span class="sheet-live" data-live role="status">Connecting</span>
             </div>
             <div class="table-tools">
                 <?= view('components/id_sheet_legend', ['canHighlight' => $sheetEditing]) ?>
@@ -180,7 +180,7 @@ $editor = staff_can(...\App\Services\GoogleIdAccess::EDIT_GROUPS);
                             <select name="print_status" required data-save-color>
                                 <option value="">Select print status</option>
                                 <?php foreach (\App\Services\IdPrintStatus::COLORS as $color => $status): ?>
-                                    <option value="<?= $color ?>"><?= $status === 'printed' ? 'Yellow' : 'Sky Blue' ?> – <?= esc(\App\Services\IdPrintStatus::LABELS[$status]) ?></option>
+                                    <option value="<?= $color ?>"><?= $status === 'printed' ? 'Yellow' : ($status === 'clear' ? 'White' : 'Sky Blue') ?> – <?= esc(\App\Services\IdPrintStatus::LABELS[$status]) ?></option>
                                 <?php endforeach ?>
                             </select>
                         </label>
@@ -205,7 +205,7 @@ $editor = staff_can(...\App\Services\GoogleIdAccess::EDIT_GROUPS);
                         <?php $editable = $sheetEditing && isset($preview['columns'][$key]) && in_array($key, \App\Services\GoogleIdSheet::EDITABLE, true); ?>
                         <th scope="col" data-field="<?= $key ?>" <?= $editable ? 'data-editable' : '' ?> <?= $key === 'status' || isset($preview['columns'][$key]) ? 'data-mapped' : '' ?>><button type="button" class="sheet-sort" title="Sort by <?= esc($heading) ?>"><?= esc($heading) ?></button></th>
                     <?php endforeach ?>
-                    <?php if ($canCreateRequest): ?><th scope="col" data-create>Request</th><?php endif ?>
+                    <?php if ($sheetEditing): ?><th scope="col" data-wrong-input-action>Notify</th><?php endif ?>
                 </tr></thead>
                 <tbody></tbody>
             </table>
@@ -213,29 +213,9 @@ $editor = staff_can(...\App\Services\GoogleIdAccess::EDIT_GROUPS);
         <div class="sheet-controls">
             <span class="muted"><?= $sheetEditing ? 'Double-click to edit · Tab moves across · Enter moves down · ' : '' ?><?= esc($preview['link']['school_year']) ?> · <span data-outside><?= $preview['outside'] ?></span> other campus rows hidden</span>
             <div class="row-actions">
-                <button type="button" class="button small outline" data-previous>Previous</button>
                 <output data-page aria-live="polite"></output>
-                <button type="button" class="button small outline" data-next>Next</button>
             </div>
         </div>
         <script type="application/json" id="roster-values" <?= csp_script_nonce() ?>><?= json_encode($preview['rows'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) ?></script>
     </section>
-    <?= view('components/completed_id_skipped') ?>
-    <?php if ($total && staff_can(...\App\Services\CompletedIdImport::GROUPS) && ! empty($preview['link']['release_date']) && $preview['link']['release_date'] <= date('Y-m-d')): ?>
-        <details class="sheet-settings">
-            <summary>Import released IDs into Completed Tasks</summary>
-            <form method="post" action="<?= site_url('staff/ids/google/import') ?>" class="sheet-fields">
-                <?= csrf_field() ?>
-                <input type="hidden" name="preview" value="<?= esc($preview['fingerprint']) ?>">
-                <label>Handover time (Manila) for rows without a release time
-                    <input type="datetime-local" name="roster_released_at" max="<?= date('Y-m-d\TH:i') ?>">
-                </label>
-                <label class="checkbox-label"><input type="checkbox" name="consent" value="1" required>
-                    I confirm consent and release for all <span data-import-count><?= $total ?></span> campus rows, including rows outside this search or page.
-                </label>
-                <button class="button">Import released IDs</button>
-            </form>
-            <p class="muted">Existing students are skipped. If Received by is blank, the student is recorded as the receiver.</p>
-        </details>
-    <?php endif ?>
 <?php endif ?>

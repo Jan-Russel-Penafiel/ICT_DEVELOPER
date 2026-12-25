@@ -53,7 +53,7 @@ class GoogleAuth extends BaseController
             } catch (\DomainException $error) {
                 return $return->with('error', $error->getMessage());
             } catch (\Throwable $error) {
-                log_message('warning', 'ID Queue Google authorization failed ({type}).', ['type' => $error::class]);
+                log_message('warning', 'ID Management Google authorization failed ({type}).', ['type' => $error::class]);
                 return $return->with('error', 'Could not connect Google. Check the OAuth configuration and retry.');
             }
 

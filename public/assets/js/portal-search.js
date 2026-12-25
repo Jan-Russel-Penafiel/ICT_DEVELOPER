@@ -134,7 +134,7 @@
         }
     };
 
-    input.addEventListener('input', () => {
+    input.addEventListener('input', event => {
         window.clearTimeout(debounceTimer);
         if (activeController) {
             activeController.abort();
@@ -145,7 +145,8 @@
             search(input.value.trim(), searchId);
             return;
         }
-        debounceTimer = window.setTimeout(() => search(input.value.trim(), searchId), 450);
+        if (event.isComposing) return;
+        debounceTimer = window.setTimeout(() => search(input.value.trim(), searchId), 300);
     });
 
     form.addEventListener('submit', event => {

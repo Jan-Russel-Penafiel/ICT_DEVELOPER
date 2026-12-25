@@ -72,4 +72,15 @@ final class EmailNotificationQueueModelTest extends CIUnitTestCase
         $this->assertSame('pending', $jobs[0]['status']);
         $this->assertNull($jobs[0]['user_id']);
     }
+
+    public function testWrongInputNoticeIsQueuedForTheRowEmail(): void
+    {
+        $id = (new EmailNotificationQueueModel())->enqueueWrongInput('student@example.test');
+        $job = (new EmailNotificationQueueModel())->find($id);
+
+        $this->assertSame('student@example.test', $job['recipient_email']);
+        $this->assertSame('wrong_input', $job['notification_type']);
+        $this->assertSame('pending', $job['status']);
+        $this->assertNull($job['user_id']);
+    }
 }

@@ -8,7 +8,7 @@ const script = fs.readFileSync(path.join(__dirname, '../../public/assets/js/id-s
 
 function openEditor({saveResult = {success: true}} = {}) {
     const timers = [];
-    const state = {writes: [], format: null};
+    const state = {writes: [], format: null, excluded: []};
     function target() {
         const listeners = {};
         return {
@@ -117,6 +117,7 @@ function openEditor({saveResult = {success: true}} = {}) {
         toolbar: {
             onFormat(handler) { state.format = handler; },
             onSelection(handler) { state.select = handler; },
+            excludeRows(lines) { state.excluded.push([...lines]); },
             setValue() {}, resetCloud() {}, rawValue: () => 'Old',
         },
         records: new Map([['2', {first_name: 'Old'}]]),
@@ -208,6 +209,22 @@ test('pasted values and print colors wait for one explicit Save to Google Sheets
     assert.equal(editor.dirty(), false);
     assert.equal(status.textContent, 'Saved');
     assert.equal(save.disabled, true);
+});
+
+test('excluding a row removes its pending print color while keeping other row edits', () => {
+    const {editor, error, input, state, status} = openEditor();
+    input.dispatch('input');
+    state.format([{line: 2, field: 'first_name', format: {backgroundColor: '#ffff00'}}]);
+    error.textContent = 'Row 2 needs a valid, unique student number before changing print status.';
+    error.hidden = false;
+
+    editor.excludeRow('2');
+
+    assert.deepEqual(state.excluded, [['2']]);
+    assert.equal(editor.read('2', 'first_name'), 'New');
+    assert.equal(editor.dirty(), true);
+    assert.equal(status.textContent, '1 unsaved change');
+    assert.equal(error.hidden, true);
 });
 
 test('rejected manual saves retain the draft without retrying automatically', async () => {

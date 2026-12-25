@@ -194,6 +194,10 @@ class Database extends Config
     {
         parent::__construct();
 
+        if (ENVIRONMENT === 'production' && PHP_SAPI !== 'cli') {
+            $this->default['pConnect'] = filter_var(env('ICT_DB_PERSISTENT', $this->default['pConnect']), FILTER_VALIDATE_BOOL);
+        }
+
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that
         // we don't overwrite live data on accident.

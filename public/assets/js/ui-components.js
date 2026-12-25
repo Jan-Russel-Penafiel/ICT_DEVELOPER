@@ -27,11 +27,13 @@
                 const filterValue = select.value.toLowerCase();
                 return select.dataset.exact === 'true' ? cellValue === filterValue : cellValue.includes(filterValue);
             });
-            row.hidden = !matchesSearch || !matchesFilters;
+            const hidden = !matchesSearch || !matchesFilters;
+            if (row.hidden !== hidden) row.hidden = hidden;
             if (!row.hidden) visible++;
         });
         document.querySelectorAll(`[data-filter-count="${table.id}"], [data-table-count="${table.id}"]`)
             .forEach((count) => { count.textContent = `${visible} shown`; });
+        table.dispatchEvent(new Event('ict:table-filtered'));
     }
 
     document.querySelectorAll('[data-table-search]').forEach((input) => {

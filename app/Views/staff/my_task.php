@@ -1072,6 +1072,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const period = document.getElementById(prefix + 'completed-filter');
         if (!table || !period) return;
 
+        const day = document.getElementById(prefix + 'day-picker');
         const week = document.getElementById(prefix + 'week-picker');
         const month = document.getElementById(prefix + 'month-picker');
         const search = document.querySelector('[data-table-search="' + tableId + '"]');
@@ -1080,33 +1081,51 @@ document.addEventListener('DOMContentLoaded', function() {
         const count = document.querySelector('[data-table-count="' + tableId + '"]');
         const rows = table.querySelectorAll('tbody tr:not(.empty-row)');
         const empty = table.querySelector('.empty-row');
+        const periods = { daily: new Map(), weekly: new Map(), monthly: new Map() };
+        for (const row of rows) {
+            const keys = { daily: row.dataset.date, weekly: row.dataset.week, monthly: row.dataset.date.slice(0, 7) };
+            for (const [periodName, value] of Object.entries(keys)) {
+                const index = periods[periodName];
+                if (!index.has(value)) index.set(value, []);
+                index.get(value).push(row);
+            }
+        }
+        let current = rows;
+        day.value = '<?= date('Y-m-d') ?>';
         week.value = '<?= date('o-\WW') ?>';
         month.value = '<?= date('Y-m') ?>';
 
         function applyFilters() {
+            const daily = period.value === 'daily';
             const weekly = period.value === 'weekly';
             const monthly = period.value === 'monthly';
+            day.closest('.date-picker-container').style.display = daily ? 'flex' : 'none';
             week.closest('.date-picker-container').style.display = weekly ? 'flex' : 'none';
             month.closest('.date-picker-container').style.display = monthly ? 'flex' : 'none';
 
-            // The shared search handler sets row.hidden. Intersect it with the selected period.
+            const key = daily ? day.value : weekly ? week.value : month.value;
+            const next = periods[period.value] ? periods[period.value].get(key) ?? [] : rows;
+            if (current !== next) {
+                for (const row of current) row.style.display = 'none';
+                for (const row of next) row.style.display = '';
+                current = next;
+            }
+
+            // The shared text search independently controls row.hidden.
             let visible = 0;
             let printable = 0;
-            rows.forEach(row => {
-                const matches = weekly ? row.dataset.week === week.value
-                    : monthly ? row.dataset.date.startsWith(month.value) && month.value !== '' : true;
-                row.style.display = matches ? '' : 'none';
-                if (matches && !row.hidden) {
-                    visible++;
-                    if (!row.hasAttribute('data-id-task')) printable++;
-                }
-            });
+            for (const row of current) {
+                if (row.hidden) continue;
+                visible++;
+                if (!row.hasAttribute('data-id-task')) printable++;
+            }
             count.textContent = visible + ' shown';
             if (empty) empty.hidden = visible > 0;
             print.disabled = printable === 0;
             print.title = visible > printable ? 'Use ID Tasks to print completed ID requests.' : '';
 
             let label = prefix ? 'All ID Tasks' : 'All Completed Tasks';
+            if (daily) label = day.value || 'Choose a date';
             if (weekly) label = week.value || 'Choose a week';
             if (monthly) label = month.value
                 ? new Date(month.value + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
@@ -1115,8 +1134,8 @@ document.addEventListener('DOMContentLoaded', function() {
             summary.textContent = 'Filter: ' + label + (query ? ' · Search: ' + query : '') + ' · ' + printable + ' shown';
         }
 
-        [period, week, month].forEach(input => input.addEventListener('change', applyFilters));
-        search.addEventListener('input', applyFilters);
+        [period, day, week, month].forEach(input => input.addEventListener('change', applyFilters));
+        table.addEventListener('ict:table-filtered', applyFilters);
         print.addEventListener('click', () => window.print());
         applyFilters();
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\CampusDirectoryCache;
+
 final class CampusModel extends BaseIctModel
 {
     protected $table = 'campuses';
@@ -11,7 +13,9 @@ final class CampusModel extends BaseIctModel
 
     public function alphabetical(): array
     {
-        return $this->where('code !=', 'SHS')->orderBy('name')->findAll();
+        return (new CampusDirectoryCache())->remember(
+            fn (): array => $this->select('id, code, name')->where('code !=', 'SHS')->orderBy('name')->findAll()
+        );
     }
 
     public function exists(int $campusId): bool

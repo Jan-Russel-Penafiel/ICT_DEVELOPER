@@ -26,6 +26,18 @@ final class TaskAssignmentModel extends BaseIctModel
     protected $useTimestamps = true;
     protected $dateFormat = 'datetime';
 
+    /** Half-open boundaries keep the assignee/stage/date index usable. */
+    public static function assignmentPeriod(int $year, int $month = 0): array
+    {
+        if ($year < 1000 || $year > 9999 || $month < 0 || $month > 12) {
+            throw new \InvalidArgumentException('Invalid assignment period.');
+        }
+        $start = new \DateTimeImmutable(sprintf('%04d-%02d-01 00:00:00', $year, max(1, $month)));
+        $end = $start->modify($month === 0 ? '+1 year' : '+1 month');
+
+        return [$start->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s')];
+    }
+
     public function withoutImportedReleases(): self
     {
         $imports = $this->db->table('id_requests')->select('id')

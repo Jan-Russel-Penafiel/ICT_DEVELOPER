@@ -38,3 +38,5 @@ writable/uploads/*
 writable/debugbar/*
 !writable/debugbar/index.html
 php_errors.log
+
+writable/perf-*

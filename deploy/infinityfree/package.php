@@ -100,6 +100,7 @@ function packageTree(ZipArchive $zip, string $source, string $target, array $ext
 packageTree($zip, 'app', 'portal-private/app', ['php', 'html', 'css', 'js']);
 packageTree($zip, "$stage/vendor", 'portal-private/vendor');
 packageTree($zip, 'public/assets', 'assets', ['css', 'js', 'txt', 'md']);
+$zip->addFile('public/assets/.htaccess', 'assets/.htaccess');
 foreach (['favicon.ico', 'robots.txt', 'ccslogo.png', 'ict.png', 'ict.jpg', 'sksu.png'] as $file) {
     $zip->addFile("public/$file", $file);
 }

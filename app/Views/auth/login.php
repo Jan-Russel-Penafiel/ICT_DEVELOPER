@@ -2,31 +2,28 @@
 
 <?= $this->section('content') ?>
 <style <?= csp_style_nonce() ?>>
-    main.wrap{width:100%;margin:0}
-    body{background:#ffffff}
+    body.is-login-page{
+        min-height:100vh;
+        min-height:100dvh;
+        display:grid;
+        grid-template-rows:auto 1fr;
+        background:#fff;
+    }
+    body.is-login-page #main-content.wrap{display:grid;width:100%;margin:0}
 
-    /* Brand background pattern using emerald palette */
     .login-page{
-        min-height:calc(100vh - 50px);
-        min-height:calc(100dvh - 50px);
         display:grid;
         place-items:center;
-        padding:28px 16px;
+        padding:0 16px 16px;
         background:#fff;
         position:relative;
         overflow:hidden;
     }
 
     .login-card{
-        width:min(640px,100%);
-        padding:32px 36px;
-        border-radius:20px;
-        background:#ffffff;
-        border:1px solid #d1fae5;
-        box-shadow:
-            0 24px 60px rgba(6,78,59,.12),
-            0 8px 24px rgba(6,78,59,.08),
-            inset 0 1px 0 rgba(255,255,255,.8);
+        width:min(420px,100%);
+        padding:16px;
+        background:transparent;
         animation:cardEntrance .55s cubic-bezier(.16,1,.3,1) forwards;
         opacity:0;
         transform:translateY(16px) scale(.98);
@@ -56,14 +53,14 @@
         color:#064e3b;
     }
     .login-sub{
-        margin:0 0 28px;
+        margin:0 0 18px;
         text-align:center;
         color:#52635a;
         font-size:14px;
         line-height:1.5;
     }
 
-    .login-card form{display:grid;gap:16px}
+    .login-card form{display:grid;gap:12px}
 
     /* Form field wrapper */
     .field{display:grid;gap:6px}
@@ -186,7 +183,7 @@
         display:flex;
         align-items:center;
         gap:12px;
-        margin:20px 0;
+        margin:14px 0;
         color:#607069;
         font-size:12px;
     }
@@ -284,13 +281,24 @@
 
     /* Mobile refinements */
     @media (max-width:480px){
-        .login-card{padding:24px 20px;border-radius:16px}
+        .login-card{padding:12px 4px}
         .login-logo{width:56px;height:56px;border-radius:14px}
         .login-logo img{width:46px;height:46px}
         .login-card h1{font-size:24px}
         .input-wrapper input{min-height:46px;padding-right:44px}
         .submit-btn{min-height:48px}
         .form-options{flex-direction:column;align-items:flex-start;gap:8px}
+    }
+    @media (max-height:640px){
+        .login-page{padding-bottom:0}
+        .login-card{padding-block:6px}
+        .login-logo{margin-bottom:8px}
+        .login-sub{margin-bottom:10px}
+        .login-divider{margin:8px 0}
+    }
+    /* Keep the floating assistant clear of the last sign-in option. */
+    @media (max-width:520px) and (max-height:660px){
+        .google-signin{width:min(100%,100vw - 128px);margin-inline:auto}
     }
 </style>
 
@@ -300,7 +308,7 @@
             <img src="<?= base_url('ict.png') ?>" alt="">
         </div>
         <h1>Account sign in</h1>
-        <p class="login-sub">Staff and clients can sign in to the SKSU-IOMS Service Portal with their SKSU account.</p>
+        <p class="login-sub">Staff and clients sign in using their SKSU accounts.</p>
 
         <form method="post" id="loginForm">
             <?= csrf_field() ?>

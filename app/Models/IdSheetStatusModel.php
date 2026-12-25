@@ -21,7 +21,7 @@ final class IdSheetStatusModel extends BaseIctModel
             ->orderBy('student_no')->orderBy('changed_at', 'DESC')->orderBy('id_sheet_statuses.id', 'DESC');
         if ($lockNumbers) {
             // Serialize simultaneous fills of the same student without locking staff profiles.
-            $query->select('id, student_no, status')->whereIn('student_no', $lockNumbers);
+            $query->select('id, student_no, status, changed_by')->whereIn('student_no', $lockNumbers);
             $sql = $query->getCompiledSelect();
             $records = $this->db->query($sql . ($this->db->DBDriver === 'MySQLi' ? ' FOR UPDATE' : ''))->getResultArray();
         } else {
@@ -50,11 +50,18 @@ final class IdSheetStatusModel extends BaseIctModel
             $row = $current['rows'][$line];
             $key = strtolower($row['student_no']);
             $previous = $existing[$key] ?? null;
-            if (($previous['status'] ?? null) === $status) {
+            if ($status === 'clear' && ! $previous) {
                 continue;
             }
+            $storedStatus = $status === 'clear' ? 'cleared' : $status;
+            if (($previous['status'] ?? null) === $storedStatus) {
+                continue;
+            }
+            if ($previous && (int) ($previous['changed_by'] ?? 0) !== $userId) {
+                throw new DomainException("Only the staff member who set the current print status can change it (row {$line}).");
+            }
             $data = [
-                'status' => $status, 'changed_by' => $userId, 'changed_at' => $now,
+                'status' => $storedStatus, 'changed_by' => $userId, 'changed_at' => $now,
                 'student_name' => mb_substr(trim($row['last_name'] . ', ' . $row['first_name'], ', '), 0, 162),
             ];
             if ($previous) {
@@ -67,7 +74,7 @@ final class IdSheetStatusModel extends BaseIctModel
             }
             $transitions[$key] = [
                 'entity_type' => 'id_sheet', 'user_id' => $userId, 'created_at' => $now,
-                'from_status' => $previous['status'] ?? null, 'to_status' => $status,
+                'from_status' => $previous['status'] ?? null, 'to_status' => $storedStatus,
             ];
         }
         if (! $transitions) {

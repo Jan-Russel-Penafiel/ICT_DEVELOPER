@@ -5,10 +5,15 @@
         </svg>
         <select id="<?= esc($prefix) ?>completed-filter" class="filter-dropdown" aria-label="Report period">
             <option value="all" <?= $dateFilter === 'all' ? 'selected' : '' ?>><?= $prefix === '' ? 'All Completed' : 'All ID Tasks' ?></option>
+            <option value="daily" <?= $dateFilter === 'daily' ? 'selected' : '' ?>>By Date</option>
             <option value="weekly" <?= $dateFilter === 'weekly' ? 'selected' : '' ?>>By Week</option>
             <option value="monthly" <?= $dateFilter === 'monthly' ? 'selected' : '' ?>>By Month</option>
         </select>
     </label>
+
+    <div class="date-picker-container" style="display: none;">
+        <input type="date" aria-label="Report date" id="<?= esc($prefix) ?>day-picker" class="date-picker-input" />
+    </div>
 
     <!-- Week Picker (shown when 'By Week' is selected) -->
     <div id="<?= esc($prefix) ?>week-picker-container" class="date-picker-container" style="display: none;">

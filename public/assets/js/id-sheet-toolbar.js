@@ -318,8 +318,33 @@ function initIdSheetToolbar(sheet, table) {
         restore(cell);
     }
 
+    function excludeRows(lines) {
+        const excluded = new Set(lines.map(String));
+        for (const [id, format] of formats) {
+            const line = id.slice(0, id.indexOf(':'));
+            if (!excluded.has(line) || !Object.prototype.hasOwnProperty.call(format, 'backgroundColor')) continue;
+            delete format.backgroundColor;
+            if (Object.keys(format).length) formats.set(id, format);
+            else formats.delete(id);
+        }
+        for (const stack of [undo, redo]) {
+            for (let index = stack.length - 1; index >= 0; index--) {
+                stack[index] = stack[index].filter(step => {
+                    if (!excluded.has(String(step.line))) return true;
+                    step.names = step.names.filter(name => name !== 'backgroundColor');
+                    return step.names.length > 0;
+                });
+                if (!stack[index].length) stack.splice(index, 1);
+            }
+        }
+        for (const cell of table.tBodies[0].querySelectorAll('td[data-format-id]')) {
+            if (excluded.has(String(cell.parentElement.dataset.line))) display(cell, effective(key(cell)));
+        }
+        sync();
+    }
+
     return {
-        select, restore, rawValue, setValue, receive, resetCloud,
+        select, restore, rawValue, setValue, receive, resetCloud, excludeRows,
         resetRows() {
             formats.clear();
             remote.clear();

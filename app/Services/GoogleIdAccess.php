@@ -64,18 +64,18 @@ final class GoogleIdAccess
         session()->remove(self::STATE);
         if (! $pending || $pending['user'] !== $userId || $pending['expires'] < time()
             || ! hash_equals($pending['state'], $state)) {
-            throw new DomainException('Google authorization expired or could not be matched. Connect again from ID Queue.');
+            throw new DomainException('Google authorization expired or could not be matched. Connect again from ID Management.');
         }
         if ($error === 'access_denied') {
             throw new DomainException('Google access was declined. If Google says the app is in testing, ask the project owner to add your Google account under Google Auth Platform > Audience > Test users. Then reconnect with that account.');
         }
         if ($error !== null || trim($code) === '') {
-            throw new DomainException('Google authorization was not completed. Connect again from ID Queue.');
+            throw new DomainException('Google authorization was not completed. Connect again from ID Management.');
         }
 
         $connection = $this->connection($userId);
         if (($pending['connection'] ?? null) !== hash('sha256', $connection['refresh_token'] ?? '')) {
-            throw new DomainException('Your Google connection changed in another session. Refresh ID Queue to continue.');
+            throw new DomainException('Your Google connection changed in another session. Refresh ID Management to continue.');
         }
         $result = $this->client()->fetchAccessTokenWithAuthCode($code);
         if (empty($result['access_token']) || ! is_string($result['access_token'])
@@ -335,7 +335,7 @@ final class GoogleIdAccess
             $db->table(self::CONNECTIONS)->where('user_id', $userId)
                 ->where('refresh_token', $existing['refresh_token'])->update($data);
             if ($db->affectedRows() !== 1 && ($this->connection($userId)['refresh_token'] ?? '') !== $refreshToken) {
-                throw new DomainException('Your Google connection changed in another session. Refresh ID Queue to continue.');
+                throw new DomainException('Your Google connection changed in another session. Refresh ID Management to continue.');
             }
             return;
         }

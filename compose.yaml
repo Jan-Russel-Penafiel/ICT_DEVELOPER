@@ -9,6 +9,7 @@ services:
       - "${APP_PORT:-8080}:80"
     environment:
       CI_ENVIRONMENT: "${CI_ENVIRONMENT:-production}"
+      ICT_DB_PERSISTENT: "${ICT_DB_PERSISTENT:-false}"
       app_baseURL: "${APP_BASE_URL:-http://localhost:8080/}"
       database_default_hostname: db
       database_default_database: "${MYSQL_DATABASE:-ict}"

@@ -11,8 +11,8 @@ use RuntimeException;
 
 final class IdPrintStatus
 {
-    public const COLORS = ['#87ceeb' => 'ready_to_print', '#ffff00' => 'printed'];
-    public const LABELS = ['ready_to_print' => 'Ready to print', 'printed' => 'Printed'];
+    public const COLORS = ['#87ceeb' => 'ready_to_print', '#ffff00' => 'printed', '#ffffff' => 'clear'];
+    public const LABELS = ['ready_to_print' => 'Ready to print', 'printed' => 'Printed', 'clear' => 'Undo print status'];
 
     public static function worksheet(array $link, string $spreadsheet, int $tab): string
     {
@@ -50,12 +50,15 @@ final class IdPrintStatus
     public static function annotate(array &$rows, array $worksheetKeys): void
     {
         $saved = (new IdSheetStatusModel())->forWorksheet($worksheetKeys);
-        $counts = array_count_values(array_map('strtolower', array_column($rows, 'student_no')));
+        $counts = array_count_values(array_map(
+            static fn (array $row): string => self::studentNumberKey($row['student_no'] ?? ''),
+            $rows,
+        ));
         foreach ($rows as &$row) {
-            $key = strtolower($row['student_no']);
+            $key = self::studentNumberKey($row['student_no'] ?? '');
             $previous = $saved[$key] ?? null;
             // An edit made outside the portal has no verifiable portal author.
-            if ($previous && $counts[$key] === 1
+            if ($previous && in_array($previous['status'], ['ready_to_print', 'printed'], true) && $counts[$key] === 1
                 && strcasecmp(trim($row['status'] ?? ''), self::LABELS[$previous['status']]) === 0) {
                 $row['status_by'] = staff_account_label($previous);
                 $row['status_at'] = format_manila_datetime($previous['changed_at']);
@@ -64,10 +67,70 @@ final class IdPrintStatus
         }
     }
 
+    public static function invalidStudentNumberRows(array $rows): array
+    {
+        return array_fill_keys(array_keys(self::studentNumberIssues($rows)), true);
+    }
+
+    private static function studentNumberIssues(array $rows): array
+    {
+        $issues = [];
+        $validNumbers = [];
+        $validator = service('validation');
+        foreach ($rows as $line => $row) {
+            $studentNo = trim((string) ($row['student_no'] ?? ''));
+            if (! $validator->reset()->setRules(['student_no' => PortalRules::STUDENT['student_no']])->run($row)) {
+                $rawStudentNo = (string) ($row['student_no'] ?? '');
+                $issues[$line] = ['type' => $studentNo === '' ? 'blank'
+                    : (mb_strlen($rawStudentNo) > 50 ? 'too_long' : 'format')];
+                continue;
+            }
+            $validNumbers[self::studentNumberKey($studentNo)][] = $line;
+        }
+        foreach ($validNumbers as $lines) {
+            if (count($lines) < 2) {
+                continue;
+            }
+            sort($lines, SORT_NUMERIC);
+            foreach ($lines as $line) {
+                $issues[$line] = ['type' => 'duplicate', 'lines' => $lines];
+            }
+        }
+        ksort($issues, SORT_NUMERIC);
+
+        return $issues;
+    }
+
+    private static function studentNumberKey(mixed $studentNo): string
+    {
+        return strtolower(trim((string) $studentNo));
+    }
+
+    private static function studentNumberError(int|string $line, array $issue): string
+    {
+        if ($issue['type'] === 'duplicate') {
+            $otherLines = array_values(array_filter(
+                $issue['lines'],
+                static fn (int|string $duplicateLine): bool => (string) $duplicateLine !== (string) $line,
+            ));
+
+            return "Row {$line} has a duplicate student number; the same number also appears in row"
+                . (count($otherLines) === 1 ? ' ' : 's ') . implode(', ', $otherLines) . '.';
+        }
+        if ($issue['type'] === 'blank') {
+            return "Row {$line} has a blank student number.";
+        }
+        if ($issue['type'] === 'too_long') {
+            return "Row {$line} has a student number longer than the 50-character limit.";
+        }
+
+        return "Row {$line} has an invalid student number format. Start with a letter or digit, include at least one digit, and use only letters, digits, spaces, periods, slashes, underscores, or hyphens.";
+    }
+
     public static function changes(array $changes, array $rows): array
     {
         $statuses = [];
-        $counts = array_count_values(array_map('strtolower', array_column($rows, 'student_no')));
+        $issues = self::studentNumberIssues($rows);
         foreach ($changes as $change) {
             $color = strtolower($change['format']['backgroundColor'] ?? '');
             if (! isset(self::COLORS[$color])) {
@@ -81,9 +144,8 @@ final class IdPrintStatus
                 continue;
             }
             $row = $rows[$line];
-            if (! service('validation')->reset()->setRules(['student_no' => PortalRules::STUDENT['student_no']])->run($row)
-                || $counts[strtolower($row['student_no'])] !== 1) {
-                throw new DomainException("Row {$line} needs a valid, unique student number before changing print status.");
+            if (isset($issues[$line])) {
+                throw new DomainException(self::studentNumberError($line, $issues[$line]));
             }
             if (! in_array(strtolower($row['status'] ?? ''), ['', 'ready to print', 'printed'], true)) {
                 throw new DomainException("Row {$line} already has another status. Check the worksheet before changing it.");

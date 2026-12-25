@@ -4,6 +4,8 @@ use CodeIgniter\Router\RouteCollection;
 use Config\AuthGroups;
 
 /** @var RouteCollection $routes */
+$routes->get('health/live', 'HealthController::live');
+$routes->get('health/ready', 'HealthController::ready');
 $routes->get('/', 'Home::index');
 $routes->get('id', 'Home::id');
 $routes->post('assistant/chat', 'AssistantController::chat', ['filter' => 'throttle:10,60,public_assistant']);
@@ -78,10 +80,9 @@ $routes->group('staff', ['filter' => ['auth', 'staffonly']], static function ($r
     $routes->post('ids/google/edit', 'Staff\IdSheetController::edit', [
         'filter' => ['group:' . implode(',', \App\Services\GoogleIdAccess::EDIT_GROUPS), 'throttle:20,60,id_sheet_edit'],
     ]);
-    $routes->post('ids/google/import', 'Staff\IdSheetController::import', [
-        'filter' => ['group:' . implode(',', \App\Services\CompletedIdImport::GROUPS), 'throttle:10,60,id_import'],
+    $routes->post('ids/google/wrong-input', 'Staff\IdSheetController::sendWrongInput', [
+        'filter' => ['group:' . implode(',', \App\Services\GoogleIdAccess::EDIT_GROUPS), 'throttle:10,60,id_sheet_wrong_input'],
     ]);
-    $routes->post('ids', 'Staff\IdController::createRequest', $queueCreate);
     $routes->post('ids/(:num)/status', 'Staff\IdController::changeStatus/$1', ['filter' => 'group:ict_director,ict,id_staff,chief_ict,chief_mis,it_officer,information_system_analyst,technical_staff_ict']);
     $routes->post('ids/(:num)/edit', 'Staff\IdController::updateRequest/$1', ['filter' => 'group:ict_director,ict']);
     $routes->post('ids/(:num)/delete', 'Staff\IdController::deleteRequest/$1', ['filter' => 'group:ict_director']);

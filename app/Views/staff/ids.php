@@ -1,18 +1,17 @@
 <?= $this->extend('layouts/base') ?>
 <?= $this->section('head') ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/id-sheet.css?v=20') ?>">
-<script defer src="<?= base_url('assets/js/id-sheet-toolbar.js?v=10') ?>"></script>
-<script defer src="<?= base_url('assets/js/id-sheet-editor.js?v=11') ?>"></script>
-<script defer src="<?= base_url('assets/js/id-sheet-range.js?v=3') ?>"></script>
-<script defer src="<?= base_url('assets/js/id-sheet-sync.js?v=1') ?>"></script>
-<script defer src="<?= base_url('assets/js/id-sheet.js?v=20') ?>"></script>
+<link rel="stylesheet" href="<?= base_url('assets/css/id-sheet.css?v=23') ?>">
+<script defer src="<?= base_url('assets/js/id-sheet-toolbar.js?v=11') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet-editor.js?v=12') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet-range.js?v=8') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet-sync.js?v=3') ?>"></script>
+<script defer src="<?= base_url('assets/js/id-sheet.js?v=26') ?>"></script>
 <?= $this->endSection() ?>
 <?= $this->section('content') ?>
 <?php
 $requests = $requests ?? [];
 $campuses = $campuses ?? [];
 $registrationLinks = $registrationLinks ?? [];
-$canCreateRequest = staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict');
 $idStatusTransitions = [
     'submitted' => ['verified', 'needs_correction', 'rejected'],
     'needs_correction' => ['verified', 'rejected'],
@@ -23,17 +22,16 @@ $idStatusTransitions = [
 ?>
 <header class="page-heading">
     <div>
-        <h1>ID queue</h1>
-        <p class="muted">Review, produce, and release student identification requests.</p>
+        <h1>ID Management</h1>
+        <p class="muted">Manage student ID requests and registration spreadsheets.</p>
     </div>
     <div class="row-actions heading-actions">
-        <?php if ($canCreateRequest): ?>
+        <?php if (staff_can('ict_director', 'ict', 'id_staff', 'it_officer', 'information_system_analyst', 'technical_staff_ict')): ?>
             <?php if (staff_can('ict_director', 'ict')): ?>
                 <form method="get" action="<?= site_url('staff/ids/export') ?>">
                     <button type="submit" class="button">Export CSV</button>
                 </form>
             <?php endif ?>
-            <button type="button" class="button" data-modal-open="id-create">Add Request</button>
             <?= view('components/recycle_bin', ['queue' => 'ids']) ?>
         <?php endif ?>
         <button type="button" class="button" data-modal-open="id-sheet-open">Open a Google Sheet</button>
@@ -44,7 +42,7 @@ $idStatusTransitions = [
     'googleConnected' => $googleConnected ?? false, 'googlePaused' => $googlePaused ?? false, 'source' => $source ?? null,
     'queueView' => $queueView ?? empty($preview), 'tabs' => $tabs ?? [], 'sheetEditing' => $sheetEditing ?? false,
     'preview' => $preview ?? null, 'sheetError' => $sheetError ?? null,
-    'registrationLinks' => $registrationLinks, 'canCreateRequest' => $canCreateRequest,
+    'registrationLinks' => $registrationLinks,
 ]) ?>
 <?php if ($queueView ?? empty($preview)): ?>
 <?= view('components/filter_bar', [
@@ -214,46 +212,6 @@ $idStatusTransitions = [
     <?php endif; ?>
 <?php endforeach ?>
 
-<?php if ($canCreateRequest): ?>
-<dialog id="id-create" class="modal modal-wide" data-open-on-error>
-    <header class="modal-header">
-        <h2>Create ID request</h2>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
-    </header>
-    <div class="modal-body">
-        <form method="post" class="grid" action="<?= site_url('staff/ids') ?>">
-            <?= csrf_field() ?>
-            <label>Registration / release cycle
-                <select name="registration_link_id" required>
-                    <option value="">Select registration cycle</option>
-                    <?php foreach ($registrationLinks as $registrationLink): ?>
-                        <option value="<?= esc((string) $registrationLink['id']) ?>" <?= (string) old('registration_link_id') === (string) $registrationLink['id'] ? 'selected' : '' ?>>
-                            <?= esc($registrationLink['campus']) ?> · <?= esc($registrationLink['school_year']) ?> · release <?= esc(format_manila_date($registrationLink['release_date'])) ?> (<?= esc($registrationLink['status']) ?>)
-                        </option>
-                    <?php endforeach ?>
-                </select>
-            </label>
-            <label>Student number<input name="student_no" maxlength="50" value="<?= esc(old('student_no')) ?>" required></label>
-            <label>First name<input name="first_name" maxlength="80" value="<?= esc(old('first_name')) ?>" required></label>
-            <label>Last name<input name="last_name" maxlength="80" value="<?= esc(old('last_name')) ?>" required></label>
-            <label>Middle name<input name="middle_name" maxlength="80" value="<?= esc(old('middle_name')) ?>"></label>
-            <label>Program / strand<input name="program_strand" maxlength="120" value="<?= esc(old('program_strand')) ?>" required></label>
-            <label>Year level<input name="year_level" maxlength="30" value="<?= esc(old('year_level')) ?>" required></label>
-            <label>Section<input name="section" maxlength="50" value="<?= esc(old('section')) ?>" required></label>
-            <label>Contact number<input name="contact_no" type="tel" maxlength="30" value="<?= esc(old('contact_no')) ?>" required></label>
-            <label class="full">Email address<input type="email" name="email" maxlength="160" value="<?= esc(old('email')) ?>"></label>
-            <label class="full checkbox-label">
-                <input type="checkbox" name="consent" value="1" <?= old('consent') ? 'checked' : '' ?> required>
-                I confirm the student's consent for their information to be processed for Campus ID registration.
-            </label>
-            <div class="modal-footer full">
-                <button type="button" class="button secondary" data-modal-close>Cancel</button>
-                <button class="button">Add Request</button>
-            </div>
-        </form>
-    </div>
-</dialog>
-<?php endif; ?>
 <?php foreach ($requests as $item): ?>
     <?php if (staff_can('ict_director', 'ict')): ?><dialog id="id-edit-<?= esc((string)$item['id']) ?>" class="modal modal-wide">
             <header class="modal-header">

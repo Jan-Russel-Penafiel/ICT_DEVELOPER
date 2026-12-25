@@ -35,7 +35,7 @@ final class GoogleFormsMonitor
 
         $path = (string) env('GOOGLE_FORMS_CREDENTIALS', '');
         if ($token === null && $this->credentials === null && ($path === '' || ! is_file($path) || ! is_readable($path))) {
-            throw new RuntimeException('Connect Google from ID Queue or configure Google Forms service account credentials to refresh responses.');
+            throw new RuntimeException('Connect Google from ID Management or configure Google Forms service account credentials to refresh responses.');
         }
 
         try {

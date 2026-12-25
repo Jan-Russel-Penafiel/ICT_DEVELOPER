@@ -1,6 +1,19 @@
 function initIdSheetSync(sheet, table, toolbar, editor, range, replaceRows) {
     const status = sheet.querySelector('[data-live]');
-    const visible = () => [...table.tBodies[0].rows].map(row => Number(row.dataset.line)).filter(Boolean);
+    const scroll = sheet.querySelector('.sheet-scroll');
+    const visible = () => {
+        const viewport = scroll.getBoundingClientRect();
+
+        return [...table.tBodies[0].rows]
+            .filter(row => {
+                if (row.hidden) return false;
+                const bounds = row.getBoundingClientRect();
+                return bounds.bottom > viewport.top && bounds.top < viewport.bottom;
+            })
+            .slice(0, 100)
+            .map(row => Number(row.dataset.line))
+            .filter(Boolean);
+    };
     let timer;
     let request;
     let retry = 10000;
@@ -22,7 +35,7 @@ function initIdSheetSync(sheet, table, toolbar, editor, range, replaceRows) {
     async function refresh(afterSave = false) {
         if (!afterSave && document.hidden) return;
         if (!afterSave && busy()) {
-            report(editor?.dirty() ? 'Pending changes' : 'Updates paused', true);
+            report(editor?.dirty() ? 'Pending' : 'Paused', true);
             return schedule(2500);
         }
         request?.abort();
@@ -47,7 +60,7 @@ function initIdSheetSync(sheet, table, toolbar, editor, range, replaceRows) {
             const result = await response.json();
             if (controller !== request || (!afterSave && document.hidden)) return;
             if ([403, 409].includes(response.status)) {
-                report(result.message || 'Refresh to reconnect', true);
+                report(response.status === 403 ? 'Reconnect' : 'Refresh', true);
                 return;
             }
             if (!response.ok || typeof result.preview !== 'string' || !result.formats) throw new Error();
@@ -68,7 +81,7 @@ function initIdSheetSync(sheet, table, toolbar, editor, range, replaceRows) {
             schedule(visible().join() === lines.join() ? retry : 1200);
         } catch {
             if (controller !== request) return;
-            report('Updates paused · Retrying', true);
+            report('Retrying', true);
             retry = Math.min(60000, retry * 2);
             schedule(retry);
         } finally {
@@ -85,6 +98,7 @@ function initIdSheetSync(sheet, table, toolbar, editor, range, replaceRows) {
         if (document.hidden && !editor?.busy()) cancel();
         else schedule(200);
     });
+    scroll.addEventListener('scroll', () => schedule(800), {passive: true});
     window.addEventListener('online', () => schedule(300));
     sheet.addEventListener('sheet-saving', cancel);
     editor?.afterSave(() => refresh(true));

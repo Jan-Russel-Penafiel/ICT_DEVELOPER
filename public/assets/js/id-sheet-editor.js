@@ -29,6 +29,7 @@ function initIdSheetEditor(sheet, table, headings, toolbar, records, selectCell,
             if (headings[cell.cellIndex].hasAttribute('data-mapped')) lines.add(cell.parentElement.dataset.line);
         }
         selection = lines.size === 1 ? 'Row ' + lines.values().next().value : lines.size ? lines.size + ' rows' : '';
+        if (!saving) message('');
         if (!saving && !dirty()) {
             save.disabled = !selection;
             status.textContent = selection ? selection + ' selected' : 'No changes';
@@ -71,6 +72,19 @@ function initIdSheetEditor(sheet, table, headings, toolbar, records, selectCell,
         sheet.querySelectorAll('[data-roster] tbody button.button').forEach(button => { button.disabled = dirty(); });
         document.querySelectorAll('.sheet-settings form.sheet-fields button').forEach(button => { button.disabled = dirty(); });
         message(tooMany ? 'Save up to ' + limit + ' edited cells or ' + printLimit + ' rows of print colors at once.' : '');
+    }
+
+    function excludeRow(line) {
+        for (const [key, item] of changes) {
+            if (String(item.line) !== String(line) || !item.format
+                || !Object.prototype.hasOwnProperty.call(item.format, 'backgroundColor')) continue;
+            delete item.format.backgroundColor;
+            if (Object.keys(item.format).length === 0) delete item.format;
+            if (item.value === undefined && !item.format) changes.delete(key);
+        }
+        toolbar.excludeRows([line]);
+        message('');
+        sync();
     }
 
     function stage(cell, text) {
@@ -331,7 +345,7 @@ function initIdSheetEditor(sheet, table, headings, toolbar, records, selectCell,
     }
 
     return {
-        open, close, read, changed, dirty, rowButton, busy: () => saving || dirty() || !!inputs.length,
+        open, close, read, changed, dirty, rowButton, excludeRow, busy: () => saving || dirty() || !!inputs.length,
         afterSave(callback) { refreshSaved = callback; },
     };
 }

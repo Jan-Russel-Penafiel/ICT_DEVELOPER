@@ -13,7 +13,7 @@
         <?php else: ?>
             <form class="grid" method="post" action="<?= site_url('staff/my-task/completed-ids') ?>" enctype="multipart/form-data">
                 <?= csrf_field() ?>
-                <p class="full">Import IDs already handed out. Each release is saved in your completed ID history only. No task assignment or ID Queue request is created.</p>
+                <p class="full">Import IDs already handed out. Each release is saved in your completed ID history only. No task assignment or ID request is created.</p>
                 <label class="full">Registration window
                     <select name="registration_link_id" required>
                         <option value="">Choose campus and school year</option>

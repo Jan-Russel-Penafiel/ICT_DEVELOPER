@@ -1579,7 +1579,16 @@ function bootstrap() {
     initContinuousScrollAnimations();
     initServiceCardTiltAndSpotlight();
     initWorkflowStepInteractions();
-    initThreeModels();
+    if (prefersReducedMotion || navigator.connection?.saveData) return;
+    const startModels = () => {
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(initThreeModels, { timeout: 1500 });
+        } else {
+            window.setTimeout(initThreeModels, 0);
+        }
+    };
+    if (document.readyState === 'complete') startModels();
+    else window.addEventListener('load', startModels, { once: true });
 }
 
 if (document.readyState === 'loading') {

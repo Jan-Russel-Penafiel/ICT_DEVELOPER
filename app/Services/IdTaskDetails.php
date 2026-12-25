@@ -38,7 +38,7 @@ final class IdTaskDetails
             if ($live) {
                 $row += $live;
             } else {
-                $notice = 'Showing saved details. Open the original spreadsheet in ID Queue to see all fields for a matching row.';
+                $notice = 'Showing saved details. Open the original spreadsheet in ID Management to see all fields for a matching row.';
                 $row['full_name'] = $row['student_name'];
             }
         } elseif ($source === 'import') {
